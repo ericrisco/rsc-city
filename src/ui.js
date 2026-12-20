@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,10 +25,10 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
         <p><span class="live"></span><span class="livetxt">${demo ? 'Modo demo' : 'Puerto espacial · en directo'}</span></p>
       </div>
     </header>
-    <div class="styles card">${themes.map((t) => `<button data-s="${t.id}" class="${t.id === style ? 'on' : ''}" title="${t.name}"><span>${t.icon}</span><em>${t.name}</em></button>`).join('')}</div>
-    <button class="play card" title="Bajar a la ciudad y moverte tú (tecla G)"><span>🕹️</span><b>Jugar</b><small>G</small></button>
+    <div class="styles card">${themes.map((t) => `<button data-s="${t.id}" class="${t.id === style ? 'on' : ''}" title="${t.name}"><span>${icon(t.icon, { size: 15 })}</span><em>${t.name}</em></button>`).join('')}</div>
+    <button class="play card" title="Bajar a la ciudad y moverte tú (tecla G)"><span>${icon('play', { size: 18 })}</span><b>Jugar</b><small>G</small></button>
     <section class="totals card"></section>
-    <nav class="projects card"><h2>Proyectos <button class="allp" title="Ver todos los proyectos y elegir cuáles salen (P)">Filtrar ↗</button></h2><ul></ul><div class="hiddenp"></div></nav>
+    <nav class="projects card"><h2>Proyectos <button class="allp" title="Ver todos los proyectos y elegir cuáles salen (P)">${icon('filter', { size: 12 })} Filtrar</button></h2><ul></ul><div class="hiddenp"></div></nav>
     <aside class="panel card"></aside>
     <div class="controls">
       <button data-a="rl" title="Girar (Q)">⟲</button>
@@ -92,7 +93,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
         const dots = Object.entries(counts).filter(([, v]) => v).sort((a, b) => ORDER[a[0]] - ORDER[b[0]])
           .map(([s, v]) => `<span class="chip ${s}">${v}</span>`).join('');
         return `<li data-id="${esc(p.id)}" class="${p.id === openId ? 'on' : ''}">
-          <span class="tier">${'▮'.repeat(p.tier)}</span><span class="pname">${esc(p.name)}</span><span class="chips">${dots}</span><button class="hide" title="Quitar de la ciudad">✕</button></li>`;
+          <span class="tier">${'▮'.repeat(p.tier)}</span><span class="pname">${esc(p.name)}</span><span class="chips">${dots}</span><button class="hide" title="Quitar de la ciudad">${icon('eyeOff', { size: 13 })}</button></li>`;
       }).join('');
       $('.hiddenp').textContent = state.hiddenCount ? `${state.hiddenCount} fuera de la ciudad · gestionar` : '';
     },
@@ -101,7 +102,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
       panel.classList.add('show');
       const agents = [...project.agents].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.lastActivity - a.lastActivity);
       panel.innerHTML = `
-        <button class="back">← Volver a la ciudad <kbd>Esc</kbd></button>
+        <button class="back">${icon('back', { size: 14 })} Volver a la ciudad <kbd>Esc</kbd></button>
         <h2>${esc(project.name)}</h2>
         <p class="path">${esc(project.path)}</p>
         <div class="meta">
@@ -110,7 +111,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
           <span><b>${project.agents.length}</b> mesas</span>
           <span><b>${project.sessions}</b> sesiones (30 d)</span>
         </div>
-        ${project.brain ? `<button class="brain-btn"><span>🧠</span><div><b>Bajar al cerebro</b><small>${fmt(project.brain.notes)} notas en el sótano · Obsidian</small></div><kbd>↓</kbd></button>` : ''}
+        ${project.brain ? `<button class="brain-btn"><span>${icon('brain', { size: 22, stroke: 1.6 })}</span><div><b>Bajar al cerebro</b><small>${fmt(project.brain.notes)} notas en el sótano · Obsidian</small></div><kbd>${icon('down', { size: 12 })}</kbd></button>` : ''}
         <div class="aheader"><h4>Agentes</h4><button class="mini" data-act="new">＋ Nuevo agente</button></div>
         <ul class="agents">
           ${agents.map((a) => `
@@ -119,13 +120,13 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
               <div class="ainfo">
                 <div class="atop"><b>${esc(agentName(a.id))}</b><span class="pill ${a.status}">${STATUS_LABEL[a.status]}</span></div>
                 <div class="arow">
-                  <button class="mini" data-act="chat" data-id="${esc(a.id)}" title="Escribirle">💬 Hablar</button>
-                  ${['home', 'idle', 'done'].includes(a.status) ? `<button class="mini call" data-act="call" data-id="${esc(a.id)}" title="Que vuelva a su mesa">📣 Llamar</button>` : ''}
+                  <button class="mini" data-act="chat" data-id="${esc(a.id)}" title="Escribirle">${icon('chat', { size: 13 })} Hablar</button>
+                  ${['home', 'idle', 'done'].includes(a.status) ? `<button class="mini call" data-act="call" data-id="${esc(a.id)}" title="Que vuelva a su mesa">${icon('call', { size: 13 })} Llamar</button>` : ''}
                 </div>
                 <div class="atitle">${esc(a.title || a.prompt || 'Sin título')}</div>
                 <div class="aact">${esc(a.activity)}</div>
                 <div class="afoot">${esc(timeAgo(now - a.lastActivity))}${a.branch ? ` · ${esc(a.branch)}` : ''}${a.model ? ` · ${esc(a.model)}` : ''}${a.subagents?.length ? ` · ${a.subagents.length} subagente${a.subagents.length > 1 ? 's' : ''}` : ''}</div>
-                ${(a.subagents || []).map((s) => `<div class="sub" data-agent="${esc(a.id + '/' + s.id)}">↳ ${esc(s.activity)}</div>`).join('')}
+                ${(a.subagents || []).map((s) => `<div class="sub" data-agent="${esc(a.id + '/' + s.id)}">${icon('screen', { size: 12 })} ${esc(s.activity)}</div>`).join('')}
               </div>
             </li>`).join('')}
         </ul>`;
@@ -134,8 +135,8 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
       if (!project) return;
       panel.classList.add('show');
       panel.innerHTML = `
-        <button class="back up-btn">↑ Subir a la oficina <kbd>Esc</kbd></button>
-        <h2>🧠 Cerebro de ${esc(project.name)}</h2>
+        <button class="back up-btn">${icon('up', { size: 14 })} Subir a la oficina <kbd>Esc</kbd></button>
+        <h2>${icon('brain', { size: 18 })} Cerebro de ${esc(project.name)}</h2>
         <p class="path">${esc(project.path)}/02-DOCS</p>
         ${stats ? `
         <div class="bstats">
@@ -152,10 +153,13 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
         <p class="hint">Las notas blancas que laten se han editado en las últimas 24 h.</p>`
         : '<p class="hint">Leyendo el cerebro…</p>'}`;
     },
-    toast(text, kind) {
+    toast(text, kind, ico) {
       const t = document.createElement('div');
       t.className = `toast ${kind}`;
-      t.textContent = text;
+      t.innerHTML = icon(ico || { help: 'hand', done: 'ok' }[kind] || 'alert', { size: 15 });
+      const s = document.createElement('span');
+      s.textContent = text;
+      t.appendChild(s);
       const box = $('.toasts');
       box.appendChild(t);
       while (box.children.length > 3) box.firstChild.remove();

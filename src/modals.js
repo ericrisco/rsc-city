@@ -1,7 +1,9 @@
 // Ventanas sobre la ciudad: hablar con un agente, ver todos los proyectos y leer una nota del cerebro.
+import { icon } from './icons.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { agentName } from './ui.js';
 
+const clipTxt = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('es-ES');
 const logo = (p) => `/logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
@@ -55,7 +57,7 @@ export function markdown(src, { wikilink } = {}) {
     if ((m = line.match(/^(#{1,4})\s+(.*)$/))) { flush(); out.push(`<h${m[1].length + 1}>${inline(m[2])}</h${m[1].length + 1}>`); continue; }
     if ((m = line.match(/^\s*[-*]\s+(?:\[( |x)\]\s+)?(.*)$/))) {
       if (!list || list.tag !== 'ul') { flush(); list = { tag: 'ul', items: [] }; }
-      list.items.push((m[1] ? (m[1] === 'x' ? '☑ ' : '☐ ') : '') + inline(m[2]));
+      list.items.push((m[1] ? (m[1] === 'x' ? icon('task', { size: 13 }) + ' ' : icon('box', { size: 13 }) + ' ') : '') + inline(m[2]));
       continue;
     }
     if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
@@ -145,13 +147,13 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
         <div class="mname"><b>${esc(name)}</b>${agent ? `<span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
           <span class="seg"><button data-p="claude" class="on">Claude Code</button><button data-p="codex">Codex</button></span>`}</div>
         <div class="msub">${esc(agent?.title || agent?.prompt || 'Empieza una sesión nueva en este proyecto')}</div>
-        <div class="mpath">${esc(project.name)} · ${esc(agent?.cwd || project.path)}${agent?.branch ? ` · ⎇ ${esc(agent.branch)}` : ''}</div>
+        <div class="mpath">${esc(project.name)} · ${esc(agent?.cwd || project.path)}${agent?.branch ? ` · ${icon('branch', { size: 11 })} ${esc(agent.branch)}` : ''}</div>
       </div>
       <div class="mactions">
-        ${canSummon ? '<button class="btn summon" title="Que vuelva a su mesa">📣 Llamar</button>' : ''}
-        ${agent ? '<button class="btn clear" title="Empezar una sesión nueva en la misma carpeta">🧹 Limpiar contexto</button>' : ''}
-        ${agent ? '<button class="btn danger del" title="Mover la sesión a la papelera">🗑 Borrar</button>' : ''}
-        <button class="x" title="Cerrar (Esc)">✕</button>
+        ${canSummon ? `<button class="btn summon" title="Que vuelva a su mesa">${icon('call', { size: 14 })} Llamar</button>` : ''}
+        ${agent ? `<button class="btn clear" title="Empezar una sesión nueva en la misma carpeta">${icon('clear', { size: 14 })} Limpiar contexto</button>` : ''}
+        ${agent ? `<button class="btn danger del" title="Mover la sesión a la papelera">${icon('trash', { size: 14 })} Borrar</button>` : ''}
+        <button class="x" title="Cerrar (Esc)">${icon('x', { size: 16 })}</button>
       </div>
     </header>
     <div class="mbody">
@@ -161,13 +163,13 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
           <div class="cbar">
             <label>Modelo <select class="model"></select></label>
             <label>Modo <select class="mode"></select></label>
-            <button class="tts ${speak ? 'on' : ''}" title="Leer en voz alta las respuestas">🔊 Voz</button>
+            <button class="tts ${speak ? 'on' : ''}" title="Leer en voz alta las respuestas">${icon('voice', { size: 14 })} Voz</button>
             <span class="ctx"></span>
           </div>
           <div class="cin">
             <textarea rows="2" placeholder="Escribe a ${esc(name)}…  (Enter envía · Mayús+Enter salto de línea)"></textarea>
-            <button class="mic" title="Dictar por voz">🎙</button>
-            <button class="send" title="Enviar">➤</button>
+            <button class="mic" title="Dictar por voz">${icon('mic', { size: 17 })}</button>
+            <button class="send" title="Enviar">${icon('send', { size: 17 })}</button>
           </div>
           <div class="cwarn"></div>
         </div>
@@ -185,10 +187,20 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
   const input = $('textarea');
   let tab = 'skills';
 
+  // indicador mientras el agente trabaja: logo, spinner y lo que está haciendo ahora
+  function thinkingEl() {
+    const d = document.createElement('div');
+    d.className = 'msg thinking';
+    d.innerHTML = `<img src="${logo(provider)}" alt=""><div class="tpill">${icon('spin', { size: 14, cls: 'spin' })}<span class="t">Pensando</span><i class="dots"><b></b><b></b><b></b></i></div>`;
+    msgs.appendChild(d);
+    msgs.scrollTop = msgs.scrollHeight;
+    return d;
+  }
+
   function bubble(role, text, extra = '') {
     const d = document.createElement('div');
     d.className = `msg ${role} ${extra}`;
-    if (role === 'tool') d.innerHTML = `<span>⚙</span>${esc(text)}`;
+    if (role === 'tool') d.innerHTML = `${icon('tool', { size: 13 })}<span class="t">${esc(text)}</span>`;
     else if (role === 'assistant') d.innerHTML = `<img src="${logo(provider)}" alt=""><div class="md">${markdown(text)}</div>`;
     else if (role === 'user') d.innerHTML = `<div class="md">${esc(text).replace(/\n/g, '<br>')}</div>`;
     else d.innerHTML = text;
@@ -232,10 +244,10 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
   function warn() {
     const mode = $('.mode').value;
     const w = [];
-    if (/bypass/i.test(mode)) w.push('⚠ Bypass: el agente puede ejecutar y escribir sin pedir permiso.');
+    if (/bypass/i.test(mode)) w.push('Bypass: el agente puede ejecutar y escribir sin pedir permiso.');
     if (agent?.status === 'working' && !fresh && sessionId === agent.id) w.push(provider === 'claude' ? 'Está trabajando en otra terminal: tu mensaje irá a una copia de la sesión (fork) para no pisarle.' : 'Está trabajando en otra terminal: espera a que termine o limpia el contexto.');
     if (mode === 'plan') w.push('Modo plan: propone, no toca ficheros.');
-    $('.cwarn').innerHTML = w.map((x) => `<div>${esc(x)}</div>`).join('');
+    $('.cwarn').innerHTML = w.map((x) => `<div>${icon('warn', { size: 13 })}<span>${esc(x)}</span></div>`).join('');
     $('.ctx').textContent = fresh ? 'Contexto limpio · sesión nueva' : sessionId ? `sesión ${sessionId.slice(0, 8)}` : '';
   }
 
@@ -265,7 +277,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
     const prefs = { model: $('.model').value, mode: $('.mode').value };
     localStorage.setItem('rsc-prefs-' + provider, JSON.stringify(prefs));
     setBusy(true);
-    const thinking = bubble('tool', 'Pensando…', 'live');
+    const thinking = thinkingEl();
     let lastText = '';
     const onEvent = (ev) => {
       if (ev.type === 'init') {
@@ -276,10 +288,10 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
         fresh = false;
         if (ev.mcps?.length && info) { info.live = ev; for (const x of info.mcps) { const s = ev.mcps.find((y) => y.name === x.name); if (s) x.status = s.status; } renderCaps(); }
         warn();
-      } else if (ev.type === 'tool') { thinking.innerHTML = `<span>⚙</span>${esc(ev.text)}`; msgs.appendChild(thinking); }
+      } else if (ev.type === 'tool') { bubble('tool', ev.text); thinking.querySelector('.t').textContent = clipTxt(ev.text, 70); msgs.appendChild(thinking); msgs.scrollTop = msgs.scrollHeight; }
       else if (ev.type === 'text') { lastText = ev.text; msgs.insertBefore(bubbleEl('assistant', ev.text), thinking); msgs.scrollTop = msgs.scrollHeight; }
-      else if (ev.type === 'error') bubble('sys', `<span class="err">✕ ${esc(ev.text)}</span>`);
-      else if (ev.type === 'done') { if (ev.cost != null) bubble('sys', `<span>✓ ${ev.turns || 1} turno${ev.turns > 1 ? 's' : ''} · ${ev.cost.toFixed(3)} $</span>`, 'divider'); }
+      else if (ev.type === 'error') bubble('sys', `<span class="err">${icon('alert', { size: 13 })} ${esc(ev.text)}</span>`);
+      else if (ev.type === 'done') { if (ev.cost != null) bubble('sys', `<span>${icon('ok', { size: 12 })} ${ev.turns || 1} turno${ev.turns > 1 ? 's' : ''} · ${ev.cost.toFixed(3)} $</span>`, 'divider'); }
     };
     try {
       if (demo) await demoStream(text, onEvent);
@@ -300,7 +312,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
         }
       }
     } catch (e) {
-      if (current) bubble('sys', `<span class="err">✕ ${esc(e.message)}</span>`);
+      if (current) bubble('sys', `<span class="err">${icon('alert', { size: 13 })} ${esc(e.message)}</span>`);
     }
     thinking.remove();
     reader = null;
@@ -317,7 +329,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
   function setBusy(on) {
     busy = on;
     onBusy?.(agent?.id, on);
-    $('.send').textContent = on ? '■' : '➤';
+    $('.send').innerHTML = icon(on ? 'stop' : 'send', { size: 17 });
     $('.send').title = on ? 'Parar' : 'Enviar';
     $('.send').classList.toggle('stop', on);
   }
@@ -391,14 +403,14 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
   $('.summon')?.addEventListener('click', (e) => {
     onSummon?.(agent.id);
     e.currentTarget.disabled = true;
-    e.currentTarget.textContent = '📣 Viene de camino';
+    e.currentTarget.innerHTML = icon('call', { size: 14 }) + ' Viene de camino';
     if (!input.value) input.value = '¿Puedes retomar donde lo dejaste? Resume en dos líneas qué falta.';
     input.focus();
   });
   $('.clear')?.addEventListener('click', () => {
     if (busy) return;
     fresh = true;
-    bubble('sys', '<span>🧹 Contexto limpio: el siguiente mensaje abre una sesión nueva en la misma carpeta. La anterior se esconde de la ciudad.</span>', 'divider');
+    bubble('sys', '<span>' + icon('clear', { size: 12 }) + ' Contexto limpio: el siguiente mensaje abre una sesión nueva en la misma carpeta. La anterior se esconde de la ciudad.</span>', 'divider');
     warn();
     input.focus();
   });
@@ -407,7 +419,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
     if (!b.classList.contains('sure')) {
       b.classList.add('sure');
       b.textContent = '¿Seguro? Pulsa otra vez';
-      setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = '🗑 Borrar'; } }, 4000);
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.innerHTML = icon('trash', { size: 14 }) + ' Borrar'; } }, 4000);
       return;
     }
     try {
@@ -435,7 +447,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
         <span class="vis-actions"><button data-v="all" title="Poner todas las torres">Todos</button><button data-v="active" title="Solo los que tienen agentes despiertos">Solo activos</button><button data-v="none" title="Quitar todas las torres">Ninguno</button></span>
         <input class="filter" placeholder="Buscar proyecto…">
         <select class="sort"><option value="activity">Actividad reciente</option><option value="loc">Líneas de código</option><option value="agents">Agentes</option><option value="name">Nombre</option></select>
-        <button class="x" title="Cerrar (Esc)">✕</button>
+        <button class="x" title="Cerrar (Esc)">${icon('x', { size: 16 })}</button>
       </div>
     </header>
     <div class="pgrid"></div>`);
@@ -457,7 +469,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
       const pct = p.loc ? Math.round((ign / p.loc) * 100) : 0;
       const off = hidden.has(p.id);
       return `<article class="pcard ${off ? 'off' : ''}" data-id="${esc(p.id)}">
-        <div class="ptop"><h3>${esc(p.name)}</h3>${p.brain ? `<span class="tag brain">🧠 ${fmt(p.brain.notes)}</span>` : ''}
+        <div class="ptop"><h3>${esc(p.name)}</h3>${p.brain ? `<span class="tag brain">${icon('brain', { size: 12 })} ${fmt(p.brain.notes)}</span>` : ''}
           <label class="vis" title="${off ? 'Fuera de la ciudad' : 'En la ciudad'}"><input type="checkbox" data-a="vis" ${off ? '' : 'checked'}><i></i></label></div>
         <p class="mpath">${esc(p.path)}</p>
         <div class="loc"><b>${p.loc == null ? '…' : fmt(p.loc)}</b> líneas
@@ -468,7 +480,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
           <div class="pbtns">
             ${off ? '' : '<button data-a="go">Ir a la torre</button>'}
             <button data-a="new" title="Abrir una sesión nueva">＋ Agente</button>
-            ${demo ? '' : '<button data-a="code" title="Abrir en VS Code">Code</button><button data-a="finder" title="Abrir la carpeta">📁</button>'}
+            ${demo ? '' : `<button data-a="code" title="Abrir en VS Code">${icon('code', { size: 14 })} Code</button><button data-a="finder" title="Abrir la carpeta">${icon('folder', { size: 14 })}</button>`}
           </div></div>
       </article>`;
     }).join('') || '<p class="hint">Ningún proyecto coincide.</p>';
@@ -530,7 +542,7 @@ export async function openNoteModal(project, noteId, { demo, graph, onFocus } = 
       };
     } else note = await (await api(`/api/note?project=${encodeURIComponent(project.path)}&id=${encodeURIComponent(noteId)}`)).json();
   } catch (e) {
-    m.innerHTML = `<div class="hint err">No he podido abrir la nota: ${esc(e.message)}</div><button class="x">✕</button>`;
+    m.innerHTML = `<div class="hint err">No he podido abrir la nota: ${esc(e.message)}</div><button class="x">${icon('x', { size: 16 })}</button>`;
     m.querySelector('.x').onclick = () => closeModal();
     return;
   }
@@ -540,14 +552,14 @@ export async function openNoteModal(project, noteId, { demo, graph, onFocus } = 
   m.innerHTML = `
     <header class="mhead">
       <div class="mtitle">
-        <div class="crumb">🧠 ${esc(project.name)} / ${esc(note.folder || 'raíz')}</div>
+        <div class="crumb">${icon('brain', { size: 12 })} ${esc(project.name)} / ${esc(note.folder || 'raíz')}</div>
         <div class="mname"><b>${esc(note.title)}</b></div>
         <div class="msub">${fmt(note.words)} palabras · editada ${esc(timeAgo(Date.now() - note.mtime))} · ${note.outgoing.length} enlaces salen · ${note.backlinks.length} entran</div>
         ${props.length ? `<div class="props">${props.map(([k, v]) => `<span><i>${esc(k)}</i>${esc(String(v).slice(0, 60))}</span>`).join('')}</div>` : ''}
       </div>
       <div class="mactions">
-        ${note.obsidian ? `<a class="btn" href="${esc(note.obsidian)}">Abrir en Obsidian ↗</a>` : ''}
-        <button class="x" title="Cerrar (Esc)">✕</button>
+        ${note.obsidian ? `<a class="btn" href="${esc(note.obsidian)}">Abrir en Obsidian ${icon('open', { size: 12 })}</a>` : ''}
+        <button class="x" title="Cerrar (Esc)">${icon('x', { size: 16 })}</button>
       </div>
     </header>
     <div class="mbody">

@@ -239,7 +239,7 @@ function createFacility(lot, r, idx, animated) {
 export default {
   id: 'mars',
   name: 'Marte',
-  icon: '🔴',
+  icon: 'rocket',
   css: 'linear-gradient(180deg, #b8714a 0%, #d79a6c 40%, #ecc29a 75%, #f3d6b4 100%)',
   lights: { hemi: [0xffd6b0, 0x7a3a20, 1.15], rim: [0x9fc8ff, 0.4], sun: [0xffe6cc, 2.6], exposure: 1.0 },
   bloom: [0.55, 0.5, 0.9],

@@ -11,7 +11,7 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
   - 🔴 **Necesita ayuda:** levanta la mano. Te ha hecho una pregunta, espera tu permiso o espera que apruebes su plan.
   - 🟢 **Ha terminado:** levanta la mano y se queda en su mesa.
   - 🏠 **8 h sin actividad:** sale del edificio y camina hasta su casa, en el barrio residencial.
-- Cada **subagente** es una pantalla más en la mesa de su agente: cuantos más lanza, más grande es su muro de monitores. La etiqueta lo dice con `▣ N`.
+- Cada **subagente** es una pantalla más en la mesa de su agente: cuantos más lanza, más grande es su muro de monitores. Mientras un subagente trabaja, su agente cuenta como trabajando aunque él solo espere («Su subagente: …»). Lo mismo con un comando largo en marcha: nunca sale como libre.
 - **🧠 El cerebro en el sótano.** Si el proyecto usa [RSC](https://github.com/ericrisco) (tiene `.rsc/` y un vault de Obsidian en `02-DOCS/`), el edificio tiene sótano. Pulsa «Bajar al cerebro» y verás la wiki como un grafo de Obsidian en holograma:
   - las notas y sus enlaces (`[[enlaces]]` y enlaces Markdown);
   - las más conectadas;
@@ -63,6 +63,8 @@ Lee los registros que ya escriben los dos programas:
 | Claude Code | `~/.claude/projects/<carpeta>/<sesión>.jsonl` (y `subagents/`) |
 | Codex | `~/.codex/sessions/AAAA/MM/DD/*.jsonl` |
 
+Entiende el formato nuevo de Codex (herramientas dentro de `exec`, subagentes con `parent_thread_id`): muestra «Editando x», «Terminal: npm test» y cuelga los subagentes de Codex de su agente.
+
 Solo escribe cuando tú lo pides: al mandar un mensaje (lo hace el propio `claude` o `codex`) y al borrar un agente (lo mueve a la papelera). Su estado propio vive en `~/.rsc-city/`.
 
 ### Seguridad
@@ -94,7 +96,10 @@ src/basement.js      sótano con el cerebro en grafo holográfico
 src/main.js          escena, cámara, estados → animaciones
 src/ui.js            paneles y avisos
 src/modals.js        ventanas: hablar con un agente, proyectos, ficha de nota
+src/icons.js         iconos SVG (lucide), sin emojis en la interfaz
 src/demo.js          ciudad de ejemplo
+lineup.html          galería para desarrollo: personas y vehículos de cada estilo
+                     (/lineup.html?focus=space|urban|medieval|mars)
 ```
 
 Hecho con [three.js](https://threejs.org) y Vite.

@@ -1,3 +1,4 @@
+import { icon as ico } from './icons.js';
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -212,7 +213,7 @@ function summon(id, andOpen) {
   const f = findAgent(id);
   if (!f) return;
   summoned.set(f.agent.id, Date.now() + 10 * 60_000);
-  if (f.agent.status === 'home') ui.toast(`📣 ${agentName(f.agent.id)} vuelve a ${f.project.name}`, 'done');
+  if (f.agent.status === 'home') ui.toast(`${agentName(f.agent.id)} vuelve a ${f.project.name}`, 'done', 'call');
   if (openId !== f.project.id) enterBuilding(f.project.id);
   refreshView();
   if (andOpen) setTimeout(() => openAgent(f.agent.id), 300);
@@ -356,7 +357,7 @@ function updateBuildingTag(entry, project) {
     .filter((s) => c[s])
     .map((s) => `<span class="chip ${s}">${c[s]}</span>`).join('');
   const loc = !project.loc ? '' : `<span class="bloc">${fmtLoc(project.loc)}</span>`;
-  const brain = project.brain ? '<span class="bbrain" title="Tiene cerebro RSC">🧠</span>' : '';
+  const brain = project.brain ? `<span class="bbrain" title="Tiene cerebro RSC">${ico('brain', { size: 12 })}</span>` : '';
   entry.tag.element.innerHTML = `${brain}<span class="bname">${escapeHtml(project.name)}</span>${loc}${chips}`;
   entry.tag.element.classList.toggle('alert', c.help > 0);
   entry.tag.visible = !openId;
@@ -476,7 +477,7 @@ function walkToWork(rec, entry) {
   const base = p.walkSpeed;
   const hurry = (summoned.get(rec.id) || 0) > Date.now();
   if (hurry) p.walkSpeed = base * 5; // le has llamado: viene corriendo
-  streetLabel(rec, hurry ? '📣 viene corriendo' : 'vuelve al trabajo');
+  streetLabel(rec, hurry ? ico('call', { size: 11 }) + ' viene corriendo' : 'vuelve al trabajo');
   p.walkTo(route.slice(1), () => {
     p.walkSpeed = base;
     p.root.parent?.remove(p.root);
@@ -510,7 +511,7 @@ function updateAgentLabel(rec, a) {
   const text = a.status === 'working' ? shortText(a.activity, rec.small ? 22 : 28) : STATUS_LABEL[a.status];
   const who = rec.small ? '' : `<em>${escapeHtml(agentName(rec.id))}</em>`;
   const subs = a.subagents?.length || 0;
-  rec.label.element.innerHTML = `${icon ? `<b>${icon}</b>` : '<i></i>'}${who}<span>${escapeHtml(text)}</span>${subs ? `<u title="Subagentes: una pantalla más cada uno">▣ ${subs}</u>` : ''}`;
+  rec.label.element.innerHTML = `${icon ? `<b>${icon}</b>` : '<i></i>'}${who}<span>${escapeHtml(text)}</span>${subs ? `<u title="Subagentes: una pantalla más cada uno">${ico('screen', { size: 11 })} ${subs}</u>` : ''}`;
   rec.label.visible = openId === rec.projectId && (rec.where === 'office' || rec.where === 'walking');
 }
 
@@ -628,7 +629,7 @@ function reconcile(state, firstLoad) {
   ui.render(state, openId);
   if (underground) renderBrainPanel();
   else if (openId) ui.renderPanel(projects.find((p) => p.id === openId), state.now);
-  document.title = (state.projects.some((p) => p.agents.some((a) => a.status === 'help')) ? '✋ ' : '') + 'RSC City';
+  document.title = (state.projects.some((p) => p.agents.some((a) => a.status === 'help')) ? '(!) ' : '') + 'RSC City';
 }
 
 function highlight(agentId, on) {

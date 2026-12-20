@@ -10,7 +10,7 @@ const LOT = 22, ROAD = 6;
 export default {
   id: 'space',
   name: 'Puerto espacial',
-  icon: '🪐',
+  icon: 'orbit',
   // --- escena ---
   css: 'radial-gradient(120% 90% at 60% 30%, #141a3a, #03040b)',
   lights: { hemi: [0xb8c8ff, 0x2a1d4a, 1.1], rim: [0x5ad1ff, 0.9], sun: [0xfff0dc, 2.6], exposure: 1.0 },
@@ -334,36 +334,86 @@ function createPod(r) {
   return { group: g, winMat, residents: new Set() };
 }
 
-// --- lanzadera ---
+// --- lanzadera: coche volador aerodinámico (mira a +z) ---
+const SHIP = {};
+const shipGeo = (k, make) => (SHIP[k] ||= make());
 function createShuttle(accent, r) {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const hullC = r() < 0.75 ? SPACE.hull : 0x2b313d;
-  body.add(at(box(1.5, 0.45, 2.6, hullC, { metalness: 0.35, roughness: 0.4 }), 0, 0, -0.1));
-  const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.75, 1.1, 4, 1), mat(hullC, { metalness: 0.35 }));
-  nose.rotation.x = Math.PI / 2;
-  nose.rotation.y = Math.PI / 4;
-  nose.scale.set(1, 1, 0.42);
-  nose.position.set(0, 0, 1.7);
-  nose.castShadow = true;
-  body.add(nose);
-  body.add(at(box(0.9, 0.32, 1.0, SPACE.glassDark, { metalness: 0.6, roughness: 0.15 }), 0, 0.34, 0.45));
-  body.add(at(neonBox(1.52, 0.06, 0.06, accent, 2.4), 0, 0.06, 0.9));
+  const dark = r() < 0.3;
+  const hullC = dark ? 0x2b313d : pick([SPACE.hull, 0xe8edf5, 0xdfe6f0], r);
+  const trimC = dark ? 0x9aa6b8 : 0x3a4252;
+  const hull = mat(hullC, { metalness: 0.45, roughness: 0.32 });
+  const trim = mat(trimC, { metalness: 0.6, roughness: 0.35 });
+  // fuselaje: cápsula alargada y aplanada
+  const fus = new THREE.Mesh(shipGeo('fus', () => new THREE.CapsuleGeometry(0.5, 2.0, 4, 12)), hull);
+  fus.rotation.x = Math.PI / 2;
+  fus.scale.set(1.45, 1, 0.62);
+  fus.castShadow = true;
+  body.add(fus);
+  // quilla y franja lateral del color del puerto
+  body.add(at(new THREE.Mesh(shipGeo('keel', () => new THREE.BoxGeometry(0.5, 0.16, 2.4)), trim), 0, -0.3, -0.1));
   for (const s of [-1, 1]) {
-    const pod = cyl(0.26, 0.3, 1.2, 8, SPACE.metal, { metalness: 0.7 });
+    const stripe = neonBox(0.04, 0.06, 2.3, accent, 2.2);
+    stripe.position.set(s * 0.72, 0.02, -0.05);
+    body.add(stripe);
+  }
+  // cabina de cristal con piloto
+  const glass = new THREE.MeshStandardMaterial({ color: 0x0b1626, metalness: 0.9, roughness: 0.05, emissive: accent, emissiveIntensity: 0.12, transparent: true, opacity: 0.85 });
+  const canopy = new THREE.Mesh(shipGeo('can', () => new THREE.SphereGeometry(0.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2)), glass);
+  canopy.scale.set(1.05, 0.72, 1.6);
+  canopy.position.set(0, 0.18, 0.35);
+  body.add(canopy);
+  const pilot = new THREE.Mesh(shipGeo('pil', () => new THREE.IcosahedronGeometry(0.15, 1)), mat(pick([0xf5d0b5, 0xc98e6a, 0x7a4e35], r)));
+  pilot.position.set(0, 0.36, 0.2);
+  body.add(pilot);
+  body.add(at(new THREE.Mesh(shipGeo('helm', () => new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), mat(accent)), 0, 0.38, 0.18));
+  // morro con faros
+  for (const s of [-1, 1]) {
+    const l = new THREE.Mesh(shipGeo('hl', () => new THREE.BoxGeometry(0.28, 0.06, 0.06)), neon(0xeaf6ff, 3));
+    l.position.set(s * 0.36, -0.02, 1.47);
+    l.rotation.y = -s * 0.35;
+    body.add(l);
+  }
+  // góndolas laterales con motor
+  for (const s of [-1, 1]) {
+    const pylon = new THREE.Mesh(shipGeo('pyl', () => new THREE.BoxGeometry(0.5, 0.08, 0.7)), hull);
+    pylon.position.set(s * 0.85, -0.12, -0.6);
+    pylon.rotation.z = s * 0.25;
+    body.add(pylon);
+    const pod = new THREE.Mesh(shipGeo('pod', () => new THREE.CapsuleGeometry(0.22, 1.0, 3, 10)), trim);
     pod.rotation.x = Math.PI / 2;
-    body.add(at(pod, s * 0.95, -0.05, -0.8));
-    const eng = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), neon(accent, 3.5));
-    eng.position.set(s * 0.95, -0.05, -1.42);
+    pod.position.set(s * 1.1, -0.2, -0.55);
+    pod.castShadow = true;
+    body.add(pod);
+    const intake = new THREE.Mesh(shipGeo('int', () => new THREE.TorusGeometry(0.18, 0.04, 5, 14)), hull);
+    intake.position.set(s * 1.1, -0.2, 0.18);
+    body.add(intake);
+    const eng = new THREE.Mesh(shipGeo('eng', () => new THREE.CircleGeometry(0.17, 16)), neon(accent, 4));
+    eng.position.set(s * 1.1, -0.2, -1.3);
     eng.rotation.y = Math.PI;
     body.add(eng);
-    // ala
-    body.add(at(box(0.7, 0.06, 0.9, hullC, { metalness: 0.35 }), s * 0.5, -0.12, -0.6));
+    const core = new THREE.Mesh(shipGeo('core', () => new THREE.CircleGeometry(0.08, 12)), neon(0xffffff, 4));
+    core.position.set(s * 1.1, -0.2, -1.31);
+    core.rotation.y = Math.PI;
+    body.add(core);
+    // aleta de cola inclinada
+    const fin = new THREE.Mesh(shipGeo('fin', () => new THREE.BoxGeometry(0.07, 0.42, 0.8)), hull);
+    fin.position.set(s * 0.32, 0.38, -1.05);
+    fin.rotation.set(-0.2, 0, -s * 0.3);
+    body.add(fin);
+    const tip = neonBox(0.06, 0.06, 0.3, accent, 2.6);
+    tip.position.set(s * 0.42, 0.6, -1.18);
+    body.add(tip);
   }
-  const under = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.2), neon(accent, 0.9, 0.5));
+  // luz de cola y resplandor bajo el vehículo
+  const tail = new THREE.Mesh(shipGeo('tail', () => new THREE.BoxGeometry(0.7, 0.06, 0.05)), neon(0xff3b5c, 2.6));
+  tail.position.set(0, 0.0, -1.42);
+  body.add(tail);
+  const under = new THREE.Mesh(shipGeo('und', () => new THREE.PlaneGeometry(1.6, 2.6)), neon(accent, 0.9, 0.45));
   under.rotation.x = Math.PI / 2;
-  under.position.y = -0.26;
+  under.position.y = -0.4;
   body.add(under);
   return g;
 }

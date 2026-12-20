@@ -388,6 +388,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         }
       }
       const speed = d.vel.length();
+      car.mesh.userData.tick?.(speed * dt);
       p.y = (T.vehicleY ?? 0.3) + (T.hover ? Math.sin(t * 3) * 0.1 : 0);
       car.mesh.rotation.set(0, d.heading, 0);
       if (T.hover) car.mesh.rotation.z = -d.steer * speedK * 0.35;

@@ -121,32 +121,98 @@ function torch(group, x, z, flames) {
   return g;
 }
 
+// pata de caballo: muslo + caña + casco, pivota en la cadera
+const HLEG = {};
+function horseLeg(coat, sock, front) {
+  const key = coat + '_' + sock + '_' + front;
+  if (!HLEG[key]) {
+    const b = new Baker();
+    b.box(0.17, 0.42, 0.24, coat, 0, -0.2, front ? 0.02 : -0.03, front ? 0 : 0.18);
+    b.box(0.11, 0.38, 0.12, sock, 0, -0.58, front ? 0.03 : -0.05);
+    b.box(0.14, 0.09, 0.17, 0x2a221c, 0, -0.8, front ? 0.05 : -0.03);
+    HLEG[key] = b.geometry();
+  }
+  const m = new THREE.Mesh(HLEG[key], bakedMat());
+  m.castShadow = true;
+  return m;
+}
+
 function horseCart(r) {
   const g = new THREE.Group();
   const b = new Baker();
-  const coat = pick([0x6b4226, 0x3a2a1e, 0x8a6a4a, 0xd8cfc0, 0x4a3a30], r);
-  // caballo (mira a +z)
-  b.box(0.55, 0.6, 1.4, coat, 0, 1.05, 1.15);
-  b.box(0.3, 0.75, 0.35, coat, 0, 1.45, 1.85, -0.55);
-  b.box(0.26, 0.28, 0.6, coat, 0, 1.75, 2.15);
-  b.box(0.08, 0.5, 0.4, 0x2a1e16, 0, 1.6, 1.8, -0.55);
-  for (const [lx, lz] of [[-0.18, 0.6], [0.18, 0.6], [-0.18, 1.7], [0.18, 1.7]]) b.box(0.13, 0.8, 0.13, coat, lx, 0.4, lz);
-  b.box(0.1, 0.5, 0.1, 0x2a1e16, 0, 1.0, 0.42, 0.5);
-  // varas y carro
-  for (const s of [-1, 1]) b.box(0.06, 0.06, 1.6, M.timber, s * 0.42, 0.95, 0.55);
-  b.box(1.4, 0.12, 1.7, M.wood, 0, 0.8, -0.85);
-  for (const s of [-1, 1]) b.box(0.08, 0.4, 1.7, M.woodLight, s * 0.68, 1.06, -0.85);
-  b.box(1.4, 0.4, 0.08, M.woodLight, 0, 1.06, -1.7);
+  const coat = pick([0x6b4226, 0x3a2a1e, 0x8a6a4a, 0xd8cfc0, 0x4a3a30, 0x9a5a32], r);
+  const mane = pick([0x1c1612, 0x2a1e16, 0xe8e0d0, 0x5a3a22], r);
+  const sock = r() < 0.4 ? 0xeee6d8 : coat;
+  const cloth = pick(M.cloth, r);
+  // --- caballo (mira a +z) ---
+  b.add(icoGeo(1, 1), coat, 0, 1.12, 1.18, 0, 0, 0, 0.32, 0.34, 0.78); // tronco
+  b.add(icoGeo(1, 1), coat, 0, 1.16, 1.72, 0, 0, 0, 0.3, 0.34, 0.32); // pecho
+  b.add(icoGeo(1, 1), coat, 0, 1.18, 0.6, 0, 0, 0, 0.31, 0.31, 0.3); // grupa
+  b.box(0.22, 0.62, 0.3, coat, 0, 1.56, 1.98, -0.6); // cuello
+  b.box(0.22, 0.24, 0.3, coat, 0, 1.86, 2.18, 0.15); // cabeza
+  b.box(0.18, 0.18, 0.28, coat, 0, 1.76, 2.42, 0.35); // hocico
+  b.box(0.16, 0.06, 0.06, 0x1a1410, 0, 1.73, 2.57); // morro
   for (const s of [-1, 1]) {
-    b.cyl(0.45, 0.45, 0.1, 10, M.wood, s * 0.78, 0.45, -0.85, 0, 0, Math.PI / 2);
-    b.cyl(0.12, 0.12, 0.14, 6, M.iron, s * 0.78, 0.45, -0.85, 0, 0, Math.PI / 2);
+    b.box(0.05, 0.14, 0.05, coat, s * 0.08, 2.03, 2.08, -0.2, 0, s * 0.2); // orejas
+    b.box(0.03, 0.05, 0.05, 0x0e0b09, s * 0.115, 1.9, 2.26); // ojos
+    b.box(0.02, 0.03, 0.32, 0x3a2418, s * 0.115, 1.78, 2.3, 0.25); // bridas
   }
+  b.box(0.06, 0.66, 0.16, mane, 0, 1.68, 1.9, -0.6); // crin
+  b.box(0.08, 0.08, 0.14, mane, 0, 2.0, 2.16); // flequillo
+  b.box(0.08, 0.5, 0.08, mane, 0, 0.98, 0.32, 0.45); // cola
+  b.box(0.1, 0.22, 0.1, mane, 0, 0.7, 0.24, 0.2);
+  // arnés: collera, cincha y manta
+  b.add(new THREE.TorusGeometry(0.27, 0.05, 5, 10), 0x5a3a22, 0, 1.42, 1.82, -0.6);
+  b.box(0.68, 0.06, 0.1, 0x3a2418, 0, 1.12, 1.25);
+  b.box(0.46, 0.04, 0.42, cloth, 0, 1.46, 1.05);
+  for (const s of [-1, 1]) b.box(0.03, 0.2, 0.42, cloth, s * 0.25, 1.37, 1.05, 0, 0, s * 0.35);
+  // --- varas y carro ---
+  for (const s of [-1, 1]) b.box(0.07, 0.07, 1.9, M.timber, s * 0.42, 1.02, 0.62, -0.06);
+  b.box(1.4, 0.12, 1.8, M.wood, 0, 0.82, -0.85); // plataforma
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 2; k++) b.box(0.06, 0.12, 1.8, M.woodLight, s * 0.68, 0.98 + k * 0.18, -0.85);
+    for (const z of [-0.05, -0.85, -1.65]) b.box(0.08, 0.46, 0.08, M.timber, s * 0.68, 1.06, z);
+  }
+  for (let k = 0; k < 2; k++) b.box(1.4, 0.12, 0.06, M.woodLight, 0, 0.98 + k * 0.18, -1.72);
+  b.box(1.2, 0.08, 0.36, M.woodLight, 0, 1.32, 0.02); // pescante
+  b.box(0.12, 0.12, 0.5, M.timber, 0, 0.66, -0.85); // eje
+  for (const s of [-1, 1]) {
+    const x = s * 0.8;
+    b.add(new THREE.TorusGeometry(0.44, 0.05, 5, 14), M.iron, x, 0.47, -0.85, 0, Math.PI / 2);
+    b.add(new THREE.TorusGeometry(0.39, 0.04, 4, 14), M.wood, x, 0.47, -0.85, 0, Math.PI / 2);
+    for (let k = 0; k < 6; k++) b.box(0.05, 0.78, 0.05, M.wood, x, 0.47, -0.85, (k * Math.PI) / 6);
+    b.cyl(0.1, 0.1, 0.16, 6, M.iron, x, 0.47, -0.85, 0, 0, Math.PI / 2);
+  }
+  // cochero sentado
+  const shirt = pick([0x6b5a3a, 0x7a3a2a, 0x3a5a6a, 0x5a6a3a], r);
+  b.box(0.36, 0.42, 0.24, shirt, 0, 1.6, 0.0);
+  b.box(0.12, 0.3, 0.12, shirt, -0.2, 1.55, 0.12, -0.9);
+  b.box(0.12, 0.3, 0.12, shirt, 0.2, 1.55, 0.12, -0.9);
+  for (const s of [-1, 1]) b.box(0.13, 0.13, 0.4, 0x3a3028, s * 0.1, 1.38, 0.18);
+  b.add(icoGeo(0.15, 1), 0xe0b090, 0, 1.94, 0.0);
+  b.cyl(0.24, 0.24, 0.03, 10, 0x6a5232, 0, 2.03, 0.0); // sombrero de paja
+  b.cyl(0.13, 0.15, 0.12, 8, 0x6a5232, 0, 2.1, 0.0);
+  // riendas
+  for (const s of [-1, 1]) b.box(0.02, 0.02, 2.2, 0x2a1a10, s * 0.13, 1.62, 1.18, 0.12);
+  // carga
   const load = r();
-  if (load < 0.4) bakeHay(b, 0, 0.75, -0.85, 0.9);
-  else if (load < 0.7) { bakeBarrel(b, -0.3, 0.86, -0.6, 0.8); bakeBarrel(b, 0.3, 0.86, -1.1, 0.8); }
-  else { bakeCrate(b, -0.3, 0.86, -0.5, 0.8); bakeCrate(b, 0.3, 0.86, -1.1, 0.8, 0.3); bakeCrate(b, 0, 1.42, -0.8, 0.6); }
-  const m = b.mesh();
-  g.add(m);
+  if (load < 0.35) bakeHay(b, 0, 0.77, -0.95, 0.9);
+  else if (load < 0.65) { bakeBarrel(b, -0.3, 0.88, -0.6, 0.8); bakeBarrel(b, 0.3, 0.88, -1.2, 0.8); bakeBarrel(b, -0.3, 0.88, -1.3, 0.7); }
+  else { bakeCrate(b, -0.3, 0.88, -0.55, 0.8); bakeCrate(b, 0.3, 0.88, -1.2, 0.8, 0.3); bakeCrate(b, 0, 1.44, -0.85, 0.6); }
+  g.add(b.mesh());
+  // patas articuladas: trotan según la distancia recorrida
+  const legs = [];
+  for (const [lx, lz, front, ph] of [[-0.17, 1.66, 1, 0], [0.17, 1.66, 1, Math.PI], [-0.17, 0.66, 0, Math.PI], [0.17, 0.66, 0, 0]]) {
+    const leg = horseLeg(coat, sock, front);
+    leg.position.set(lx, 0.92, lz);
+    g.add(leg);
+    legs.push([leg, ph]);
+  }
+  let gait = 0;
+  g.userData.tick = (dist) => {
+    gait += dist * 2.6;
+    for (const [leg, ph] of legs) leg.rotation.x = Math.sin(gait + ph) * 0.42;
+  };
   return g;
 }
 
@@ -243,7 +309,7 @@ function createFacility(lot, r, idx, animated) {
 export default {
   id: 'medieval',
   name: 'Medieval',
-  icon: '🏰',
+  icon: 'castle',
   css: 'linear-gradient(180deg, #f0a866 0%, #f6cf98 40%, #d9d2c0 75%, #a9bccb 100%)',
   lights: { hemi: [0xffe6c2, 0x5a4a30, 1.25], rim: [0xffa860, 0.55], sun: [0xffd8a6, 2.8], exposure: 1.0 },
   bloom: [0.55, 0.5, 0.9],

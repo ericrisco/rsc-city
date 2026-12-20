@@ -5,7 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn, execFile } from 'node:child_process';
-import { describeTool } from './collect.mjs';
+import { describeTool, describeCodexCall } from './collect.mjs';
 import { hide, unhide, TRASH_DIR, rememberSession, sessionInfo } from './state.mjs';
 
 const HOME = os.homedir();
@@ -114,7 +114,7 @@ export async function history(provider, id, limit = 40) {
         messages.push({ role: p.role, text, ts: e.timestamp });
       }
       if (e.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
-        messages.push({ role: 'tool', text: `Usando ${p.name}`, ts: e.timestamp });
+        messages.push({ role: 'tool', text: describeCodexCall(p.name, p.arguments ?? p.input), ts: e.timestamp });
       }
     }
   }
