@@ -6,6 +6,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import { linesOfCode } from './code.mjs';
+import { brainSummary } from './brain.mjs';
 
 const HOME = os.homedir();
 const CLAUDE_DIR = process.env.RSC_CITY_CLAUDE_DIR || path.join(HOME, '.claude', 'projects');
@@ -352,6 +354,8 @@ function finalStatus(raw, age) {
 }
 
 const fileCache = new Map();
+let lastProjects = new Set();
+export const knownProject = (p) => lastProjects.has(p);
 
 export async function collect() {
   const now = Date.now();
@@ -379,13 +383,18 @@ export async function collect() {
   }
   const list = [...projects.values()].map((p) => {
     p.commits = commitsLast30d(p.path);
-    // puntuación de importancia: volumen de trabajo de agentes + sesiones + commits
-    p.score = Math.sqrt(p.bytes / 1e6) * 2 + p.sessions * 0.6 + Math.sqrt(p.commits) * 1.5;
+    const code = linesOfCode(p.path);
+    p.loc = code.loc; // null mientras se cuenta la primera vez
+    p.codeFiles = code.files;
+    p.brain = brainSummary(p.path); // null si no es un proyecto RSC
+    // plantas = tamaño del código (escala logarítmica): 0,5k → 0 · 4k → 3 · 64k → 7 · 1M → 11
+    p.floors = p.loc ? Math.max(0, Math.min(11, Math.ceil(Math.log2(p.loc / 500)))) : 0;
+    p.score = (p.loc || 0) + p.sessions;
     p.agents.sort((a, b) => a.startedAt - b.startedAt);
     delete p.bytes;
     return p;
-  }).sort((a, b) => b.score - a.score);
-  const max = list[0]?.score || 1;
-  for (const p of list) p.tier = Math.max(1, Math.min(5, Math.ceil((p.score / max) * 5)));
+  }).sort((a, b) => b.score - a.score || b.sessions - a.sessions);
+  for (const p of list) p.tier = Math.max(1, Math.min(5, Math.ceil((p.floors + 1) / 2.4)));
+  lastProjects = new Set(list.map((p) => p.path));
   return { now, rules: RULES, projects: list.slice(0, 24) };
 }

@@ -49,18 +49,27 @@ function screenMaterial(status) {
 
 // hinge: borde de la tapa que hace de bisagra según el giro de cámara (0..3)
 const HINGE = ['-z', '-x', '+z', '+x'];
-const FRONT = [['+x', '+z'], ['+x', '-z'], ['-x', '-z'], ['-x', '+z']];
+export const FRONT = [['+x', '+z'], ['+x', '-z'], ['-x', '-z'], ['-x', '+z']];
 
-export function buildingSize(project, agentCount) {
-  const base = 9 + project.tier * 1.6;
-  const need = 7 + Math.ceil(Math.max(4, agentCount) / 4) * 1.9;
-  return Math.min(19, Math.max(base, need));
+// Una mesa por agente, en parejas enfrentadas. El ancho del edificio sale de ahí;
+// la altura, de las líneas de código.
+const COL_W = 1.75, PAIR_D = 3.6;
+function deskGrid(agentCount) {
+  const pairs = Math.ceil(agentCount / 2);
+  const cols = pairs ? Math.ceil(Math.sqrt(pairs * (PAIR_D / COL_W))) : 0;
+  const rows = pairs ? Math.ceil(pairs / cols) : 0;
+  return { pairs, cols, rows };
+}
+export function buildingSize(agentCount) {
+  const { cols, rows } = deskGrid(agentCount);
+  const inner = Math.max(10, 3.7 + cols * COL_W + 0.8, 2.6 + rows * PAIR_D + 0.6);
+  return Math.min(20, inner + 0.44);
 }
 
 export function createBuilding(project, agentCount) {
   const r = rng(hash(project.id));
-  const W = buildingSize(project, agentCount);
-  const floors = project.tier - 1; // plantas macizas bajo la oficina
+  const W = buildingSize(agentCount);
+  const floors = project.floors ?? project.tier - 1; // plantas macizas = tamaño del código
   const facade = pick(COLORS.facades, r);
   const roofCol = pick(COLORS.roofs, r);
   const group = new THREE.Group();
@@ -202,23 +211,22 @@ export function createBuilding(project, agentCount) {
 
   // --- mesas: parejas enfrentadas ---
   const desks = [];
-  const colW = 1.75;
-  const pairD = 3.6;
-  const nCols = Math.max(1, Math.floor((deskX1 - deskX0) / colW));
+  const grid = deskGrid(agentCount);
+  const colW = COL_W, pairD = PAIR_D;
+  const nCols = Math.max(1, Math.min(grid.cols || 1, Math.floor((deskX1 - deskX0) / colW)));
   const nPairs = Math.max(1, Math.floor((deskZ1 - deskZ0) / pairD));
   const offX = deskX0 + ((deskX1 - deskX0) - nCols * colW) / 2 + colW / 2;
   const offZ = deskZ0 + ((deskZ1 - deskZ0) - nPairs * pairD) / 2 + pairD / 2;
-  // solo las mesas necesarias (+2 libres), en parejas, agrupadas en el centro de la zona de trabajo
-  const wanted = Math.max(4, agentCount + 2);
   const slots = [];
   for (let p = 0; p < nPairs; p++) for (let c = 0; c < nCols; c++) slots.push({ x: offX + c * colW, zc: offZ + p * pairD });
   const midX = (deskX0 + deskX1) / 2, midZ = (deskZ0 + deskZ1) / 2;
   slots.sort((a, b) => Math.hypot(a.x - midX, (a.zc - midZ) * 0.8) - Math.hypot(b.x - midX, (b.zc - midZ) * 0.8));
-  const decorative = Math.min(slots.length - 1, Math.max(Math.ceil(wanted / 2), 2 + project.tier * 1.5));
-  const used = slots.slice(0, Math.ceil(decorative));
+  const used = slots.slice(0, grid.pairs);
+  let remaining = agentCount;
   for (const { x, zc } of used) {
     {
       for (const f of [1, -1]) {
+        if (remaining-- <= 0) break;
         const deskZ = zc + f * 0.42; // f=1: la persona mira hacia -z
         const g = new THREE.Group();
         g.position.set(x, 0, deskZ);
@@ -250,7 +258,7 @@ export function createBuilding(project, agentCount) {
       }
     }
   }
-  const freeSlot = slots.slice(Math.ceil(decorative)).find((sl) => sl.zc > midZ) || slots.slice(Math.ceil(decorative))[0];
+  const freeSlot = slots.slice(grid.pairs).find((sl) => sl.zc > midZ) || slots.slice(grid.pairs)[0];
   if (freeSlot) {
     const mt = new THREE.Group();
     mt.add(at(box(2.6, 0.08, 1.3, COLORS.white), 0, 0.74, 0));

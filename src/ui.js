@@ -4,13 +4,15 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const ORDER = { help: 0, working: 1, done: 2, idle: 3, home: 4 };
 const NAMES = ['Ada', 'Alan', 'Grace', 'Linus', 'Margaret', 'Dennis', 'Barbara', 'Ken', 'Radia', 'Guido', 'Frances', 'Edsger', 'Hedy', 'Donald', 'Katherine', 'Tim', 'Joan', 'Bjarne', 'Lynn', 'Brian'];
 
+const fmt = (n) => Number(n).toLocaleString('es-ES');
+
 export function agentName(id) {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return NAMES[h % NAMES.length];
 }
 
-export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, demo }) {
+export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, demo }) {
   const root = document.getElementById('ui');
   root.innerHTML = `
     <header class="brand card">
@@ -54,7 +56,11 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, demo }) {
     if (li) onOpen(li.dataset.id);
   });
   const panel = $('.panel');
-  panel.addEventListener('click', (e) => { if (e.target.closest('.back')) onClose(); });
+  panel.addEventListener('click', (e) => {
+    if (e.target.closest('.brain-btn')) onBrain();
+    else if (e.target.closest('.up-btn')) onLeaveBrain();
+    else if (e.target.closest('.back')) onClose();
+  });
   panel.addEventListener('mouseover', (e) => { const r = e.target.closest('[data-agent]'); if (r) onHover(r.dataset.agent, true); });
   panel.addEventListener('mouseout', (e) => { const r = e.target.closest('[data-agent]'); if (r) onHover(r.dataset.agent, false); });
 
@@ -86,7 +92,13 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, demo }) {
         <button class="back">← Volver a la ciudad <kbd>Esc</kbd></button>
         <h2>${esc(project.name)}</h2>
         <p class="path">${esc(project.path)}</p>
-        <div class="meta"><span>${project.sessions} sesiones en 30 días</span><span>Tamaño ${project.tier}/5</span></div>
+        <div class="meta">
+          <span><b>${project.loc == null ? '…' : fmt(project.loc)}</b> líneas de código</span>
+          <span><b>${project.floors ?? 0}</b> plantas</span>
+          <span><b>${project.agents.length}</b> mesas</span>
+          <span><b>${project.sessions}</b> sesiones (30 d)</span>
+        </div>
+        ${project.brain ? `<button class="brain-btn"><span>🧠</span><div><b>Bajar al cerebro</b><small>${fmt(project.brain.notes)} notas en el sótano · Obsidian</small></div><kbd>↓</kbd></button>` : ''}
         <ul class="agents">
           ${agents.map((a) => `
             <li data-agent="${esc(a.id)}" class="${a.status}">
@@ -100,6 +112,28 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, demo }) {
               </div>
             </li>`).join('')}
         </ul>`;
+    },
+    renderBrain(project, stats, note) {
+      if (!project) return;
+      panel.classList.add('show');
+      panel.innerHTML = `
+        <button class="back up-btn">↑ Subir a la oficina <kbd>Esc</kbd></button>
+        <h2>🧠 Cerebro de ${esc(project.name)}</h2>
+        <p class="path">${esc(project.path)}/02-DOCS</p>
+        ${stats ? `
+        <div class="bstats">
+          <div><b>${fmt(stats.notes)}</b><span>notas</span></div>
+          <div><b>${fmt(stats.links)}</b><span>enlaces</span></div>
+          <div><b>${stats.fresh}</b><span>tocadas hoy</span></div>
+        </div>
+        <div class="note ${note ? '' : 'empty'}">
+          ${note ? `<small>${esc(note.folder || 'raíz')}</small><h3>${esc(note.title)}</h3><p>${esc(note.excerpt || 'Sin texto.')}</p><div class="afoot">${note.links} enlaces · editada ${esc(timeAgo(Date.now() - note.mtime))}</div>`
+            : 'Pasa el ratón por una nota del grafo para leerla.'}
+        </div>
+        <h4>Las notas más conectadas</h4>
+        <ol class="topnotes">${stats.top.map((t) => `<li><span>${esc(t.title)}</span><b>${t.degree}</b></li>`).join('')}</ol>
+        <p class="hint">Las notas blancas que laten se han editado en las últimas 24 h.</p>`
+        : '<p class="hint">Leyendo el cerebro…</p>'}`;
     },
     toast(text, kind) {
       const t = document.createElement('div');

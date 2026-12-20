@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createCity, gridFor, decorateLot } from './city.js';
-import { createBuilding } from './building.js';
+import { createBuilding, FRONT } from './building.js';
+import { createBasement, BASEMENT_H } from './basement.js';
 import { createPerson } from './person.js';
 import { updateTweens, tween, ease, rng, hash, COLORS, STATUS_LABEL } from './kit.js';
 import { createUI, agentName } from './ui.js';
@@ -92,6 +93,8 @@ const ui = createUI({
   onRotate: (d) => rotateCamera(d),
   onZoom: (f) => { tween(0.35, (e, k) => {}, {}); camera.zoom = THREE.MathUtils.clamp(camera.zoom * f, controls.minZoom, controls.maxZoom); camera.updateProjectionMatrix(); },
   onHover: (agentId, on) => highlight(agentId, on),
+  onBrain: () => enterBasement(),
+  onLeaveBrain: () => exitBasement(),
   demo: DEMO,
 });
 
@@ -120,20 +123,27 @@ function disposeLabels(obj) {
 
 function lotIndexOf(lot) { return city.lots.indexOf(lot); }
 
-function activeCount(project) {
-  return project.agents.filter((a) => a.status !== 'home').reduce((n, a) => n + 1 + (a.subagents?.length || 0), 0);
+// una mesa por agente del proyecto (también los que están en casa: su mesa les espera)
+function deskCount(project) {
+  return project.agents.length;
 }
 
 function ensureBuilding(project, takenLots) {
   let entry = buildings.get(project.id);
-  const need = activeCount(project);
-  if (entry && (entry.tier !== project.tier || need > entry.b.desks.length) && openId !== project.id) {
+  const need = deskCount(project);
+  const changed = entry && (entry.floors !== project.floors || need !== entry.b.desks.length || !!entry.basement !== !!project.brain);
+  if (changed && openId !== project.id) {
     // reconstruir con el tamaño nuevo, las personas se recolocan solas
     for (const rec of people.values()) {
-      if (rec.projectId === project.id && rec.where === 'office') { rec.person.root.parent?.remove(rec.person.root); rec.where = 'gone'; rec.desk = null; }
+      if (rec.projectId === project.id && ['office', 'walking', 'leaving'].includes(rec.where)) {
+        rec.person.root.parent?.remove(rec.person.root);
+        rec.person.path = null; rec.person.onArrive = null;
+        rec.where = 'gone'; rec.desk = null;
+      }
     }
     scene.remove(entry.b.group);
     disposeLabels(entry.b.group);
+    if (entry.basement) { scene.remove(entry.basement.group); entry.basement.dispose(); }
     city.group.remove(entry.deco);
     entry = null;
     buildings.delete(project.id);
@@ -155,9 +165,52 @@ function ensureBuilding(project, takenLots) {
   const tag = makeBuildingTag(project);
   tag.position.set(0, b.height + 1.2, 0);
   b.group.add(tag);
-  entry = { b, lot, deco, tier: project.tier, tag };
+  let basement = null;
+  if (project.brain) {
+    basement = createBasement(b.W);
+    basement.group.position.set(lot.x, 0.26, lot.z);
+    basement.group.visible = false;
+    scene.add(basement.group);
+  }
+  entry = { b, lot, deco, floors: project.floors, tag, basement };
   buildings.set(project.id, entry);
   return entry;
+}
+
+// los subagentes trabajan de pie junto a la mesa de su agente
+function handleSubagent(a, rec, b, projectId) {
+  if (!rec) {
+    const person = createPerson(a.id, a.provider, { small: true });
+    rec = { id: a.id, person, projectId, where: 'none', desk: null, small: true, parentId: a.parent, status: a.status };
+    rec.label = makeAgentLabel(rec);
+    people.set(a.id, rec);
+  }
+  rec.agent = a;
+  const parent = people.get(a.parent);
+  const desk = parent?.where === 'office' ? parent.desk : null;
+  const p = rec.person;
+  if (rec.where !== 'office' || rec.anchor !== desk) {
+    b.interior.add(p.root);
+    if (desk) {
+      // varios subagentes: a la derecha, a la izquierda y detrás
+      const sibs = [...people.values()].filter((r) => r.small && r.parentId === a.parent);
+      const k = Math.max(0, sibs.indexOf(rec)) % 4;
+      const spots = [[0.85, 0.25, -0.7], [-0.85, 0.25, 0.7], [0.45, -0.75, -0.3], [-0.45, -0.75, 0.3]];
+      const [ox, oz, turn] = spots[k];
+      const off = new THREE.Vector3(ox, 0, oz).applyAxisAngle(new THREE.Vector3(0, 1, 0), desk.yaw);
+      p.root.position.copy(desk.seat).add(off);
+      p.root.rotation.y = desk.yaw + turn;
+    } else {
+      p.root.position.copy(b.coffeePoint).add(new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5));
+    }
+    p.root.scale.setScalar(0.01);
+    tween(0.4, (e) => p.root.scale.setScalar(Math.max(0.01, e)), { easing: ease.back });
+    p.setPose('stand');
+    rec.where = 'office';
+    rec.anchor = desk;
+  }
+  rec.status = a.status;
+  updateAgentLabel(rec, a);
 }
 
 function makeBuildingTag(project) {
@@ -175,7 +228,9 @@ function updateBuildingTag(entry, project) {
   const chips = ['help', 'working', 'done', 'idle']
     .filter((s) => c[s])
     .map((s) => `<span class="chip ${s}">${c[s]}</span>`).join('');
-  entry.tag.element.innerHTML = `<span class="bname">${escapeHtml(project.name)}</span>${chips}`;
+  const loc = !project.loc ? '' : `<span class="bloc">${fmtLoc(project.loc)}</span>`;
+  const brain = project.brain ? '<span class="bbrain" title="Tiene cerebro RSC">🧠</span>' : '';
+  entry.tag.element.innerHTML = `${brain}<span class="bname">${escapeHtml(project.name)}</span>${loc}${chips}`;
   entry.tag.element.classList.toggle('alert', c.help > 0);
   entry.tag.visible = !openId;
   const col = c.help ? COLORS.status.help : c.working ? COLORS.status.working : c.done ? COLORS.status.done : 0x9ca3af;
@@ -354,6 +409,7 @@ function reconcile(state, firstLoad) {
       seenAgents.add(a.id);
       let rec = people.get(a.id);
       const action = poseFor(a);
+      if (a.small) { handleSubagent(a, rec, b, project.id); continue; }
       if (!rec) {
         const person = createPerson(a.id, a.provider, { small: a.small });
         rec = { id: a.id, person, projectId: project.id, where: 'none', desk: null, action, small: a.small, status: a.status };
@@ -367,10 +423,10 @@ function reconcile(state, firstLoad) {
           if (desk && firstLoad) seat(rec, b, desk);
           else walkToDesk(rec, b);
         }
-      } else if (rec.where === 'gone' && a.status !== 'home') {
+      } else if (rec.where === 'gone') {
         // su edificio se ha reconstruido
-        const desk = freeDesk(b);
-        if (desk) seat(rec, b, desk); else walkToDesk(rec, b);
+        if (a.status === 'home') { houseFor(a.id).residents.add(a.id); rec.where = 'home'; }
+        else { const desk = freeDesk(b); if (desk) seat(rec, b, desk); else walkToDesk(rec, b); }
       }
       rec.everSeen = true;
       rec.action = action;
@@ -418,7 +474,8 @@ function reconcile(state, firstLoad) {
   });
   for (const h of city.houses) h.winMat.emissiveIntensity = h.residents.size ? 1.4 : 0;
   ui.render(state, openId);
-  if (openId) ui.renderPanel(projects.find((p) => p.id === openId), state.now);
+  if (underground) renderBrainPanel();
+  else if (openId) ui.renderPanel(projects.find((p) => p.id === openId), state.now);
   document.title = (state.projects.some((p) => p.agents.some((a) => a.status === 'help')) ? '✋ ' : '') + 'RSC City';
 }
 
@@ -459,8 +516,108 @@ function enterBuilding(id) {
   if (lastState) reconcile(lastState, false);
 }
 
+// ---------- sótano: el cerebro ----------
+let underground = false;
+let hoveredNote = null;
+const fader = document.createElement('div');
+fader.className = 'fader';
+document.body.appendChild(fader);
+
+function fade(mid) {
+  fader.classList.add('on');
+  setTimeout(() => { mid(); requestAnimationFrame(() => fader.classList.remove('on')); }, 420);
+}
+
+function currentProject() {
+  return lastState?.projects.find((p) => p.id === openId);
+}
+
+function renderBrainPanel() {
+  const entry = buildings.get(openId);
+  ui.renderBrain(currentProject(), entry?.basement?.stats(), hoveredNote);
+}
+
+async function loadGraph(entry, project) {
+  if (entry.basement.hasGraph()) return;
+  let data;
+  if (DEMO) data = demoBrain(project);
+  else {
+    const res = await fetch(`/api/brain?project=${encodeURIComponent(project.path)}`);
+    if (!res.ok) return;
+    data = await res.json();
+  }
+  entry.basement.setGraph(data);
+  renderBrainPanel();
+}
+
+function enterBasement() {
+  const entry = buildings.get(openId);
+  if (!entry?.basement || underground) return;
+  const project = currentProject();
+  fade(() => {
+    underground = true;
+    document.body.classList.add('underground');
+    city.group.visible = false;
+    for (const e of buildings.values()) e.b.group.visible = false;
+    entry.basement.group.visible = true;
+    entry.basement.setCut(FRONT[azIndex], 1);
+    controls.target.set(entry.lot.x, 0.26 - BASEMENT_H * 0.55, entry.lot.z);
+    camera.zoom = Math.min(controls.maxZoom, viewSize / (entry.b.W * 1.35));
+    const pxToWorld = viewSize / camera.zoom / innerHeight;
+    controls.target.addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), (innerWidth > 900 ? 190 : 0) * pxToWorld);
+    camera.updateProjectionMatrix();
+    placeCamera();
+    renderBrainPanel();
+    loadGraph(entry, project);
+  });
+}
+
+function exitBasement(then) {
+  if (!underground) return then?.();
+  const entry = buildings.get(openId);
+  fade(() => {
+    underground = false;
+    hoveredNote = null;
+    document.body.classList.remove('underground');
+    city.group.visible = true;
+    for (const e of buildings.values()) e.b.group.visible = true;
+    if (entry?.basement) entry.basement.group.visible = false;
+    if (entry) {
+      const zoom = Math.min(controls.maxZoom, viewSize / (entry.b.W * 1.2));
+      const target = new THREE.Vector3(entry.lot.x, entry.b.officeY + 1, entry.lot.z);
+      target.addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), (innerWidth > 900 ? 190 : 0) * (viewSize / zoom / innerHeight));
+      controls.target.copy(target);
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+      placeCamera();
+    }
+    if (lastState) reconcile(lastState, false);
+    then?.();
+  });
+}
+
+// grafo inventado para el modo demo
+function demoBrain(project) {
+  const folders = ['producto', 'decisiones', 'arquitectura', 'clientes', 'investigacion'];
+  const words = ['Pagos', 'Onboarding', 'API', 'Facturas', 'Roadmap', 'Stripe', 'Seguridad', 'Postgres', 'Precios', 'Soporte', 'Métricas', 'Login', 'Emails', 'Deploy', 'Tests'];
+  const r = rng(hash(project.id));
+  const notes = Array.from({ length: 160 }, (_, i) => ({
+    id: 'n' + i, title: `${words[i % words.length]} ${Math.floor(i / words.length) + 1}`,
+    folder: folders[Math.floor(r() * folders.length)], mtime: Date.now() - r() * 20 * 86400000,
+    excerpt: 'Nota de ejemplo del cerebro del proyecto: decisiones, aprendizajes y contexto que los agentes leen antes de trabajar.', degree: 0,
+  }));
+  const links = [];
+  for (let i = 1; i < notes.length; i++) {
+    links.push(['n' + i, 'n' + Math.floor(r() * Math.min(i, 12))]);
+    if (r() < 0.6) links.push(['n' + i, 'n' + Math.floor(r() * i)]);
+  }
+  for (const [a, b] of links) { notes[+a.slice(1)].degree++; notes[+b.slice(1)].degree++; }
+  return { notes, links };
+}
+
 function exitBuilding() {
   if (!openId) return;
+  if (underground) return exitBasement(() => exitBuilding());
   const entry = buildings.get(openId);
   openId = null;
   entry?.b.close();
@@ -477,14 +634,15 @@ function rotateCamera(dir) {
   let delta = to - from;
   delta = Math.atan2(Math.sin(delta), Math.cos(delta));
   tween(0.7, (e) => { az = from + delta * e; placeCamera(); }, { easing: ease.inOut });
-  if (openId) {
+  if (underground) buildings.get(openId)?.basement?.setCut(FRONT[azIndex], 1);
+  else if (openId) {
     const b = buildings.get(openId).b;
     b.close(() => { if (openId) b.open(azIndex); });
   }
 }
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') exitBuilding();
+  if (e.key === 'Escape') { if (underground) exitBasement(); else exitBuilding(); }
   if (e.key === 'q' || e.key === 'Q') rotateCamera(-1);
   if (e.key === 'e' || e.key === 'E') rotateCamera(1);
 });
@@ -498,6 +656,7 @@ labels.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
+  if (underground) return;
   const hits = ray.intersectObjects([...buildings.values()].map((x) => x.b.group), true);
   for (const h of hits) {
     let o = h.object;
@@ -508,6 +667,17 @@ labels.domElement.addEventListener('pointerup', (e) => {
     }
   }
   if (openId) exitBuilding();
+});
+
+// notas del cerebro bajo el ratón
+labels.domElement.addEventListener('pointermove', (e) => {
+  if (!underground) return;
+  const entry = buildings.get(openId);
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const note = entry?.basement?.pick(ray);
+  labels.domElement.style.cursor = note ? 'pointer' : '';
+  if (note && note.id !== hoveredNote?.id) { hoveredNote = note; renderBrainPanel(); }
 });
 
 // ---------- día y noche ----------
@@ -543,6 +713,7 @@ function frame() {
   controls.update();
   if (city) city.updateCars(dt);
   for (const rec of people.values()) rec.person.update(dt, t);
+  if (underground) buildings.get(openId)?.basement?.update(dt, t);
   for (const { b, alert } of buildings.values()) {
     const pulse = alert ? 0.8 + Math.sin(t * 6) * 0.7 : 1.1;
     b.beaconMat.emissiveIntensity = pulse;
@@ -576,6 +747,12 @@ function connect() {
 resize();
 connect();
 frame();
+
+function fmtLoc(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.0', '') + 'M';
+  if (n >= 1e3) return Math.round(n / 1e3) + 'k';
+  return String(n);
+}
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

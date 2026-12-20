@@ -1,5 +1,6 @@
 // Endpoints compartidos por el servidor de producción y el de desarrollo (Vite).
-import { collect } from './collect.mjs';
+import { collect, knownProject } from './collect.mjs';
+import { brainGraph } from './brain.mjs';
 
 const clients = new Set();
 let last = null;
@@ -29,6 +30,14 @@ export async function handleApi(req, res) {
     if (!last) last = await collect();
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(last));
+    return true;
+  }
+  if (url.pathname === '/api/brain') {
+    const project = url.searchParams.get('project') || '';
+    // solo proyectos que la ciudad ya conoce: nunca rutas arbitrarias
+    const graph = knownProject(project) ? await brainGraph(project) : null;
+    res.writeHead(graph ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(graph || { error: 'Este proyecto no tiene cerebro RSC' }));
     return true;
   }
   if (url.pathname === '/api/events') {

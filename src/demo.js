@@ -21,6 +21,8 @@ export function startDemo(onState) {
   const now0 = Date.now();
   const projects = PROJECTS.map(([name, tier, n], pi) => ({
     id: '/demo/' + name, name, path: '~/proyectos/' + name, tier, sessions: 4 + tier * 7, commits: tier * 12,
+    loc: Math.round(800 * Math.pow(4.2, tier)), floors: Math.max(0, Math.ceil(Math.log2(800 * Math.pow(4.2, tier) / 500))),
+    brain: pi < 3 || name === 'blog' ? { notes: 160 } : null,
     lastActivity: now0,
     agents: Array.from({ length: n }, (_, i) => ({
       id: `${name}-${i}`, provider: r() < 0.7 ? 'claude' : 'codex', title: pick(TASKS), prompt: '',
