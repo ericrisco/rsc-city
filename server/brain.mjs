@@ -88,8 +88,11 @@ export async function brainGraph(root) {
     if (!byBase.has(b)) byBase.set(b, note);
   }
   const edges = new Set();
+  const out = new Map();
   for (const n of notes) {
     const targets = new Set();
+    const mine = new Set();
+    out.set(n.id, mine);
     for (const m of n.text.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) targets.add(m[1].trim());
     for (const m of n.text.matchAll(/\]\(([^)\s]+?\.md)(?:#[^)]*)?\)/g)) {
       const t = decodeURIComponent(m[1]);
@@ -100,6 +103,7 @@ export async function brainGraph(root) {
       const key = t.replace(/\.md$/, '').toLowerCase();
       const target = byRel.get(key) || byBase.get(path.basename(key));
       if (!target || target === n) continue;
+      mine.add(target.id);
       const a = n.id < target.id ? n.id : target.id;
       const b = n.id < target.id ? target.id : n.id;
       edges.add(a + '\u0000' + b);
@@ -110,5 +114,36 @@ export async function brainGraph(root) {
   const degree = new Map();
   for (const [a, b] of links) { degree.set(a, (degree.get(a) || 0) + 1); degree.set(b, (degree.get(b) || 0) + 1); }
   for (const n of notes) n.degree = degree.get(n.id) || 0;
+  graphs.set(root, { at: Date.now(), dir, notes, out });
   return { dir, notes, links };
+}
+
+const graphs = new Map(); // root → último grafo leído (para la ficha de cada nota)
+
+// Ficha completa de una nota: solo notas que están en el grafo (nunca rutas arbitrarias).
+export async function noteDetail(root, id) {
+  let g = graphs.get(root);
+  if (!g || Date.now() - g.at > 60_000) { await brainGraph(root); g = graphs.get(root); }
+  if (!g) return null;
+  const note = g.notes.find((n) => n.id === id);
+  if (!note) return null;
+  const file = path.join(g.dir, id + '.md');
+  if (!file.startsWith(g.dir + path.sep)) return null;
+  let text = '';
+  try { text = await fsp.readFile(file, 'utf8'); } catch { return null; }
+  const fm = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  const props = {};
+  if (fm) for (const line of fm[1].split('\n')) { const m = line.match(/^([\w-]+):\s*(.*)$/); if (m && m[2]) props[m[1]] = m[2].replace(/^["']|["']$/g, ''); }
+  const byId = new Map(g.notes.map((n) => [n.id, n]));
+  const brief = (nid) => { const n = byId.get(nid); return n ? { id: n.id, title: n.title, folder: n.folder } : null; };
+  const outgoing = [...(g.out.get(id) || [])].map(brief).filter(Boolean);
+  const backlinks = [];
+  for (const [from, set] of g.out) if (set.has(id)) backlinks.push(brief(from));
+  return {
+    id, title: note.title, folder: note.folder, mtime: note.mtime, props,
+    body: fm ? text.slice(fm[0].length) : text,
+    words: text.split(/\s+/).filter(Boolean).length,
+    file, obsidian: 'obsidian://open?path=' + encodeURIComponent(file),
+    outgoing, backlinks: backlinks.filter(Boolean),
+  };
 }

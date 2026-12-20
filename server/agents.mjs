@@ -1,0 +1,325 @@
+// Acciones sobre los agentes: leer la conversación, escribirles (Claude Code o Codex),
+// ver sus skills y MCPs, borrarlos (a la papelera) y abrir proyectos.
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { spawn, execFile } from 'node:child_process';
+import { describeTool } from './collect.mjs';
+import { hide, unhide, TRASH_DIR, rememberSession, sessionInfo } from './state.mjs';
+
+const HOME = os.homedir();
+const CLAUDE_DIR = process.env.RSC_CITY_CLAUDE_DIR || path.join(HOME, '.claude', 'projects');
+const CODEX_DIR = process.env.RSC_CITY_CODEX_DIR || path.join(HOME, '.codex', 'sessions');
+
+export const MODELS = {
+  claude: [
+    { id: '', label: 'El de la sesión' },
+    { id: 'claude-fable-5-2', label: 'Fable 5.2' },
+    { id: 'claude-opus-5-5', label: 'Opus 5.5' },
+    { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
+    { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+  ],
+  codex: [{ id: '', label: 'El de la sesión' }],
+};
+try {
+  const cache = JSON.parse(fs.readFileSync(path.join(HOME, '.codex', 'models_cache.json'), 'utf8'));
+  const list = Array.isArray(cache) ? cache : cache.models || [];
+  for (const m of list.slice(0, 12)) { const id = m.slug || m.id; if (id) MODELS.codex.push({ id, label: id }); }
+} catch { /* sin caché de modelos */ }
+
+export const MODES = {
+  claude: [
+    { id: 'auto', label: 'Auto' },
+    { id: 'acceptEdits', label: 'Aceptar ediciones' },
+    { id: 'plan', label: 'Plan (no toca nada)' },
+    { id: 'bypassPermissions', label: 'Bypass (sin preguntar)' },
+    { id: 'dontAsk', label: 'No preguntar (deniega)' },
+  ],
+  codex: [
+    { id: 'full-auto', label: 'Auto (workspace-write)' },
+    { id: 'read-only', label: 'Solo lectura' },
+    { id: 'bypass', label: 'Bypass (sin sandbox)' },
+  ],
+};
+
+// ---------- localizar la sesión ----------
+const fileCache = new Map();
+export async function sessionFile(provider, id) {
+  const key = provider + ':' + id;
+  if (fileCache.has(key) && fs.existsSync(fileCache.get(key))) return fileCache.get(key);
+  let found = null;
+  if (provider === 'claude') {
+    for (const d of await fsp.readdir(CLAUDE_DIR).catch(() => [])) {
+      const f = path.join(CLAUDE_DIR, d, id + '.jsonl');
+      if (fs.existsSync(f)) { found = f; break; }
+    }
+  } else {
+    const walk = async (dir, depth) => {
+      if (found || depth > 3) return;
+      for (const e of await fsp.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) await walk(full, depth + 1);
+        else if (e.name.includes(id) && e.name.endsWith('.jsonl')) { found = full; return; }
+      }
+    };
+    await walk(CODEX_DIR, 0);
+  }
+  if (found) fileCache.set(key, found);
+  return found;
+}
+
+// ---------- conversación ----------
+const SYSTEM_TEXT = /^\s*<(command-|local-command|system-reminder|environment_context|user_instructions|task-notification|bash-|user-prompt)/;
+
+function textOf(content) {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content.filter((c) => ['text', 'input_text', 'output_text'].includes(c.type)).map((c) => c.text).join('\n');
+}
+
+export async function history(provider, id, limit = 40) {
+  const file = await sessionFile(provider, id);
+  if (!file) return { messages: [], meta: {} };
+  const raw = await fsp.readFile(file, 'utf8');
+  const lines = raw.split('\n');
+  const messages = [];
+  const meta = {};
+  for (const line of lines) {
+    if (!line) continue;
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    if (provider === 'claude') {
+      if (e.cwd) meta.cwd = e.cwd;
+      if (e.permissionMode) meta.mode = e.permissionMode;
+      if (e.type === 'ai-title') meta.title = e.aiTitle;
+      if (e.type === 'assistant' && e.message?.model) meta.model = e.message.model;
+      if ((e.type === 'user' || e.type === 'assistant') && !e.isMeta && !e.isSidechain) {
+        const c = e.message?.content;
+        if (Array.isArray(c) && c.some((x) => x.type === 'tool_result')) continue;
+        const text = textOf(c).trim();
+        if (e.type === 'assistant' && Array.isArray(c)) {
+          for (const t of c.filter((x) => x.type === 'tool_use')) messages.push({ role: 'tool', text: describeTool(t.name, t.input), ts: e.timestamp });
+        }
+        if (!text || SYSTEM_TEXT.test(text)) continue;
+        messages.push({ role: e.type, text, ts: e.timestamp });
+      }
+    } else {
+      const p = e.payload || {};
+      if (e.type === 'session_meta' && p.cwd) meta.cwd = p.cwd;
+      if (e.type === 'turn_context') { if (p.cwd) meta.cwd = p.cwd; if (p.model) meta.model = p.model; if (p.sandbox_policy?.mode) meta.mode = p.sandbox_policy.mode; }
+      if (e.type === 'response_item' && p.type === 'message' && (p.role === 'user' || p.role === 'assistant')) {
+        const text = textOf(p.content).trim();
+        if (!text || SYSTEM_TEXT.test(text)) continue;
+        messages.push({ role: p.role, text, ts: e.timestamp });
+      }
+      if (e.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
+        messages.push({ role: 'tool', text: `Usando ${p.name}`, ts: e.timestamp });
+      }
+    }
+  }
+  // agrupar herramientas seguidas para que no inunden el chat
+  const compact = [];
+  for (const m of messages) {
+    const last = compact.at(-1);
+    if (m.role === 'tool' && last?.role === 'tool') { last.count = (last.count || 1) + 1; last.text = m.text; }
+    else compact.push({ ...m });
+  }
+  return { messages: compact.slice(-limit), meta };
+}
+
+// ---------- skills y MCPs ----------
+function frontmatter(file) {
+  try {
+    const t = fs.readFileSync(file, 'utf8').slice(0, 3000);
+    const name = t.match(/^name:\s*["']?(.+?)["']?\s*$/m)?.[1];
+    const desc = t.match(/^description:\s*["']?([\s\S]+?)["']?\s*\n[a-z_-]+:/m)?.[1] || t.match(/^description:\s*(.+)$/m)?.[1] || '';
+    return { name, description: desc.replace(/\s+/g, ' ').trim().slice(0, 180) };
+  } catch { return null; }
+}
+
+function skillsIn(dir, source, out, depth = 0) {
+  if (depth > 1) return;
+  for (const e of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) {
+    if (!e.isDirectory() && !e.isSymbolicLink()) continue;
+    const f = path.join(dir, e.name, 'SKILL.md');
+    if (fs.existsSync(f)) {
+      const fm = frontmatter(f);
+      out.push({ name: fm?.name || e.name, description: fm?.description || '', source });
+    } else if (e.name === '.system') skillsIn(path.join(dir, e.name), source + ' · sistema', out, depth + 1);
+  }
+}
+
+function tomlMcpNames(file) {
+  try {
+    const t = fs.readFileSync(file, 'utf8');
+    return [...new Set([...t.matchAll(/^\[mcp_servers\.([^.\]]+)\]/gm)].map((m) => m[1]))];
+  } catch { return []; }
+}
+
+export async function capabilities(provider, cwd, sessionId) {
+  const skills = [];
+  const mcps = [];
+  const root = cwd || '';
+  if (provider === 'claude') {
+    skillsIn(path.join(root, '.claude', 'skills'), 'proyecto', skills);
+    skillsIn(path.join(HOME, '.claude', 'skills'), 'usuario', skills);
+    try {
+      const inst = JSON.parse(fs.readFileSync(path.join(HOME, '.claude', 'plugins', 'installed_plugins.json'), 'utf8'));
+      for (const [name, arr] of Object.entries(inst.plugins || {})) {
+        const p = arr?.[0]?.installPath;
+        if (p) skillsIn(path.join(p, 'skills'), 'plugin ' + name.split('@')[0], skills);
+      }
+    } catch { /* sin plugins */ }
+    try {
+      const cfg = JSON.parse(fs.readFileSync(path.join(HOME, '.claude.json'), 'utf8'));
+      for (const [n, v] of Object.entries(cfg.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'usuario' });
+      for (const [n, v] of Object.entries(cfg.projects?.[root]?.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'proyecto (local)' });
+    } catch { /* sin config */ }
+    try {
+      const pj = JSON.parse(fs.readFileSync(path.join(root, '.mcp.json'), 'utf8'));
+      for (const [n, v] of Object.entries(pj.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'proyecto (.mcp.json)' });
+    } catch { /* sin .mcp.json */ }
+  } else {
+    skillsIn(path.join(root, '.agents', 'skills'), 'proyecto', skills);
+    skillsIn(path.join(root, '.codex', 'skills'), 'proyecto', skills);
+    skillsIn(path.join(HOME, '.codex', 'skills'), 'usuario', skills);
+    skillsIn(path.join(HOME, '.agents', 'skills'), 'usuario', skills);
+    for (const n of tomlMcpNames(path.join(HOME, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'usuario' });
+    for (const n of tomlMcpNames(path.join(root, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'proyecto' });
+  }
+  // si ya le hemos hablado, sabemos el estado real de cada MCP
+  const live = sessionId ? sessionInfo(sessionId) : null;
+  if (live?.mcps) for (const m of mcps) { const s = live.mcps.find((x) => x.name === m.name); if (s) m.status = s.status; }
+  const seen = new Set();
+  return {
+    skills: skills.filter((s) => (seen.has(s.name) ? false : seen.add(s.name))).sort((a, b) => a.name.localeCompare(b.name)),
+    mcps,
+    live,
+  };
+}
+
+// ---------- escribir a un agente ----------
+const running = new Map(); // sesión → proceso
+
+export function stop(id) {
+  const p = running.get(id);
+  if (p) { p.kill('SIGINT'); running.delete(id); return true; }
+  return false;
+}
+
+export function send({ provider, id, cwd, text, model, mode, fresh, fork }, write, end) {
+  if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: 'No encuentro la carpeta del agente.' }); return end(); }
+  let cmd, args;
+  if (provider === 'claude') {
+    cmd = 'claude';
+    args = ['-p', '--output-format', 'stream-json', '--verbose'];
+    if (!fresh && id) args.push('--resume', id);
+    if (!fresh && id && fork) args.push('--fork-session'); // la sesión sigue viva en otra terminal
+    if (model) args.push('--model', model);
+    if (mode) args.push('--permission-mode', mode);
+  } else {
+    cmd = 'codex';
+    args = ['exec', '--json', '--skip-git-repo-check'];
+    if (model) args.push('-m', model);
+    if (mode === 'bypass') args.push('--dangerously-bypass-approvals-and-sandbox');
+    else if (mode === 'read-only') args.push('-s', 'read-only');
+    else args.push('-s', 'workspace-write');
+    if (!fresh && id) args.push('resume', id);
+    args.push('-');
+  }
+  const child = spawn(cmd, args, { cwd, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const key = id || 'nuevo:' + Date.now();
+  running.set(key, child);
+  child.stdin.end(text);
+  write({ type: 'start', cmd: [cmd, ...args].join(' ') });
+  let buf = '';
+  let newId = null;
+  child.stdout.on('data', (chunk) => {
+    buf += chunk.toString();
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line) continue;
+      let e;
+      try { e = JSON.parse(line); } catch { continue; }
+      for (const ev of translate(provider, e)) {
+        if (ev.type === 'init') {
+          newId = ev.sessionId;
+          rememberSession(ev.sessionId, { model: ev.model, mode: ev.mode, mcps: ev.mcps, tools: ev.tools, skills: ev.skills });
+          if (fresh && id && newId !== id) hide(id, { reason: 'contexto limpiado', replacedBy: newId, provider, cwd });
+        }
+        write(ev);
+      }
+    }
+  });
+  let err = '';
+  child.stderr.on('data', (c) => { err += c.toString(); });
+  child.on('error', (e) => { write({ type: 'error', text: `No se pudo lanzar ${cmd}: ${e.message}` }); });
+  child.on('close', (code) => {
+    running.delete(key);
+    if (code && err.trim()) write({ type: 'error', text: err.trim().split('\n').slice(-3).join(' ') });
+    write({ type: 'end', code, sessionId: newId });
+    end();
+  });
+  return child;
+}
+
+function translate(provider, e) {
+  const out = [];
+  if (provider === 'claude') {
+    if (e.type === 'system' && e.subtype === 'init') {
+      out.push({ type: 'init', sessionId: e.session_id, model: e.model, mode: e.permissionMode,
+        mcps: (e.mcp_servers || []).map((m) => ({ name: m.name, status: m.status })), tools: e.tools?.length || 0, skills: e.skills || [] });
+    } else if (e.type === 'assistant') {
+      for (const c of e.message?.content || []) {
+        if (c.type === 'text' && c.text.trim()) out.push({ type: 'text', text: c.text });
+        if (c.type === 'tool_use') out.push({ type: 'tool', text: describeTool(c.name, c.input) });
+      }
+    } else if (e.type === 'result') {
+      out.push({ type: 'done', ok: e.subtype === 'success', cost: e.total_cost_usd, turns: e.num_turns });
+    }
+  } else {
+    const it = e.item || {};
+    if (e.type === 'thread.started') out.push({ type: 'init', sessionId: e.thread_id });
+    else if (e.type === 'item.completed' && it.type === 'agent_message') out.push({ type: 'text', text: it.text });
+    else if (e.type === 'item.started' && it.type === 'command_execution') out.push({ type: 'tool', text: 'Terminal: ' + String(it.command).slice(0, 60) });
+    else if (e.type === 'item.completed' && it.type === 'file_change') out.push({ type: 'tool', text: 'Editando código' });
+    else if (e.type === 'turn.completed') out.push({ type: 'done', ok: true });
+    else if (e.type === 'error' || e.type === 'turn.failed') out.push({ type: 'error', text: e.message || e.error?.message || 'Error' });
+  }
+  return out;
+}
+
+// ---------- borrar (a la papelera, recuperable) ----------
+export async function remove(provider, id) {
+  const file = await sessionFile(provider, id);
+  let moved = null;
+  if (file) {
+    const dest = path.join(TRASH_DIR, provider, path.basename(file));
+    await fsp.mkdir(path.dirname(dest), { recursive: true });
+    await fsp.rename(file, dest).catch(async () => { await fsp.copyFile(file, dest); await fsp.unlink(file); });
+    moved = { from: file, to: dest };
+    fileCache.delete(provider + ':' + id);
+  }
+  hide(id, { reason: 'borrado', provider, file: moved });
+  return moved;
+}
+
+export async function restore(id) {
+  const info = unhide(id);
+  if (info?.file?.to && fs.existsSync(info.file.to)) {
+    await fsp.mkdir(path.dirname(info.file.from), { recursive: true });
+    await fsp.rename(info.file.to, info.file.from);
+  }
+  return info;
+}
+
+// ---------- abrir un proyecto ----------
+export function openPath(p, app) {
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
+  if (app === 'code') return execFile('code', [p], () => {});
+  if (app === 'terminal' && process.platform === 'darwin') return execFile('open', ['-a', 'Terminal', p], () => {});
+  return execFile(cmd, [p], () => {});
+}

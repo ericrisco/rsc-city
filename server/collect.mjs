@@ -6,6 +6,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import { isHidden } from './state.mjs';
 import { linesOfCode } from './code.mjs';
 import { brainSummary } from './brain.mjs';
 
@@ -112,7 +113,7 @@ const clip = (s, n = 70) => {
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 };
 
-function describeTool(name, input = {}) {
+export function describeTool(name, input = {}) {
   switch (name) {
     case 'Read': return `Leyendo ${base(input.file_path)}`;
     case 'Edit': case 'MultiEdit': return `Editando ${base(input.file_path)}`;
@@ -376,6 +377,7 @@ export async function collect() {
     p.bytes += a.bytes; p.sessions += 1; p.lastActivity = Math.max(p.lastActivity, a.lastTs);
   }
   for (const s of [...c.sessions, ...x.sessions]) {
+    if (isHidden(s.id)) continue; // borrado o sustituido al limpiar contexto
     const p = touch(s.cwd);
     if (!p) continue;
     const age = now - s.lastActivity;
@@ -385,6 +387,8 @@ export async function collect() {
     p.commits = commitsLast30d(p.path);
     const code = linesOfCode(p.path);
     p.loc = code.loc; // null mientras se cuenta la primera vez
+    p.locTracked = code.tracked;
+    p.locIgnored = code.ignored;
     p.codeFiles = code.files;
     p.brain = brainSummary(p.path); // null si no es un proyecto RSC
     // plantas = tamaño del código (escala logarítmica): 0,5k → 0 · 4k → 3 · 64k → 7 · 1M → 11

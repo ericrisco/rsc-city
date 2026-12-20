@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
-import { handleApi } from './api.mjs';
+import { handleApi, injectToken } from './api.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(here, '..', 'dist');
@@ -24,7 +24,8 @@ Uso: npx rsc-city [--port 4317] [--no-open]
   --no-open    no abrir el navegador
   --host H     dirección en la que escuchar (por defecto 127.0.0.1)
 
-Lee (sin modificar) ~/.claude/projects y ~/.codex/sessions.
+Lee ~/.claude/projects y ~/.codex/sessions. Solo escribe cuando tú lo pides
+(mandar un mensaje a un agente, borrarlo a la papelera ~/.rsc-city/papelera).
 Modo demo sin agentes: abre http://localhost:${PORT}/?demo`);
   process.exit(0);
 }
@@ -42,6 +43,11 @@ const server = http.createServer(async (req, res) => {
   let file = path.normalize(path.join(DIST, decodeURIComponent(url.pathname)));
   if (!file.startsWith(DIST)) { res.writeHead(403); res.end(); return; }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
+  if (file.endsWith('index.html')) {
+    res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
+    res.end(injectToken(fs.readFileSync(file, 'utf8')));
+    return;
+  }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);
 });

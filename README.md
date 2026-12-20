@@ -1,9 +1,9 @@
 # RSC City
 
-Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude Code** y **Codex** (ChatGPT) en tu ordenador.
+Un puerto espacial 3D low poly donde ves trabajar en directo a tus agentes de **Claude Code** y **Codex** (ChatGPT) en tu ordenador.
 
 - **Un edificio por proyecto.** La carpeta en la que trabaja el agente decide el edificio.
-  - **Altura = cantidad de código.** Cuenta las líneas de código de los ficheros que conoce git. Cada planta duplica: 1k líneas son 1 planta, 16k son 5 y 256k son 9.
+  - **Altura = cantidad de código.** Cuenta todas las líneas de código de la carpeta, también las que git ignora. Solo salta dependencias, compilados y temporales (`node_modules`, `.venv`, `dist`, `build`, `target`, `tmp`…). Cada planta duplica: 1k líneas son 1 planta, 16k son 5 y 256k son 9.
   - **Una mesa por agente.** El ancho de la oficina sale del número de agentes del proyecto. Cuando un agente está en casa, su mesa le espera vacía.
 - **Entra en el edificio.** Haz clic en él: la tapa se abre como la de una caja y ves la oficina con sus mesas, el café, el sofá y las plantas.
 - **Cada agente es una persona** con el logo de Claude o de OpenAI:
@@ -16,8 +16,20 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
   - las notas y sus enlaces (`[[enlaces]]` y enlaces Markdown);
   - las más conectadas;
   - en blanco y latiendo, las que se han editado hoy;
-  - al pasar el ratón por una nota, la lees.
-- Día y noche según tu hora, y coches por las calles.
+  - al pasar el ratón por una nota, la lees;
+  - al hacer clic, se abre su **ficha**: la nota entera, sus propiedades, a qué notas enlaza y qué notas la enlazan, y un botón para abrirla en Obsidian.
+- **💬 Habla con cada agente.** Haz clic en una persona, en su etiqueta o en «Hablar». Se abre una ventana como la de Claude Code:
+  - su conversación;
+  - escribes, o **dictas por voz** (🎙, en Chrome o Edge), y si quieres te lee las respuestas en voz alta (🔊);
+  - eliges **modelo** y **modo**: Claude Code (auto, aceptar ediciones, plan, bypass…) o Codex (auto, solo lectura, bypass);
+  - **🧹 Limpiar contexto** abre una sesión nueva en la misma carpeta y esconde la anterior;
+  - ves las **skills** y los **MCP** que tiene (y, tras el primer mensaje, si cada MCP está conectado).
+
+  Por debajo lanza `claude -p --resume <sesión>` o `codex exec resume <sesión>` en la carpeta del agente. Si el agente está trabajando en otra terminal, Claude Code recibe tu mensaje en una copia de la sesión (`--fork-session`) para no pisarle.
+- **📣 Llama a los que descansan.** «Llamar» hace que un agente que está en casa vuelva corriendo a su mesa y te abre su ventana.
+- **🗑 Borra agentes.** La sesión se mueve a `~/.rsc-city/papelera/` (recuperable) y desaparece de la ciudad.
+- **▦ Proyectos.** «Ver todos» (o la tecla `P`) enseña todas las torres en fichas: líneas (en git y fuera de git), plantas, agentes por estado, notas del cerebro y última actividad. Desde ahí vas a la torre, abres un agente nuevo o abres la carpeta en VS Code o en el Finder.
+- Lanzaderas que flotan por las pistas de luz, cargueros que cruzan el cielo y un planeta de fondo.
 
 ## Arrancar
 
@@ -33,14 +45,21 @@ Modo demo, sin agentes reales: `http://localhost:4317/?demo`. Para forzar una ho
 
 ## Cómo sabe lo que hace cada agente
 
-Lee, **sin modificar nada**, los registros que ya escriben los dos programas:
+Lee los registros que ya escriben los dos programas:
 
 | Programa | Dónde |
 | --- | --- |
 | Claude Code | `~/.claude/projects/<carpeta>/<sesión>.jsonl` (y `subagents/`) |
 | Codex | `~/.codex/sessions/AAAA/MM/DD/*.jsonl` |
 
-El cerebro se sirve solo para proyectos que la ciudad ya conoce, nunca para rutas arbitrarias. El servidor solo escucha en `127.0.0.1`: tus sesiones no salen de tu ordenador.
+Solo escribe cuando tú lo pides: al mandar un mensaje (lo hace el propio `claude` o `codex`) y al borrar un agente (lo mueve a la papelera). Su estado propio vive en `~/.rsc-city/`.
+
+### Seguridad
+
+- El servidor solo escucha en `127.0.0.1` y rechaza peticiones con otro `Host` (protege del *DNS rebinding*).
+- Todo lo que lee conversaciones o ejecuta algo exige un **token aleatorio** que el servidor genera en cada arranque y pone en la página. Otra web abierta en tu navegador no puede usarlo.
+- La carpeta de un agente sale siempre de sus registros, nunca del navegador. El cerebro, las notas y «abrir en VS Code» solo funcionan con proyectos que la ciudad ya conoce.
+- Cuidado con el modo **bypass**: el agente ejecuta y escribe sin pedir permiso.
 
 Variables opcionales: `RSC_CITY_PORT`, `RSC_CITY_CLAUDE_DIR`, `RSC_CITY_CODEX_DIR`, `RSC_CITY_INTERVAL_MS`.
 
@@ -50,7 +69,9 @@ Variables opcionales: `RSC_CITY_PORT`, `RSC_CITY_CLAUDE_DIR`, `RSC_CITY_CODEX_DI
 server/collect.mjs   lee los registros → proyectos y agentes con estado
 server/code.mjs      cuenta las líneas de código (altura del edificio)
 server/brain.mjs     lee el vault de Obsidian de un proyecto RSC → grafo
-server/api.mjs       /api/state y /api/events (SSE cada 2 s)
+server/agents.mjs    hablar con un agente, sus skills y MCPs, borrar a la papelera
+server/state.mjs     token por arranque y estado propio (~/.rsc-city)
+server/api.mjs       /api/state, /api/events (SSE cada 2 s) y acciones con token
 server/index.mjs     servidor local (npx rsc-city)
 src/city.js          isla, calles, parques, casas, coches
 src/building.js      edificio, oficina y tapa que se abre
@@ -58,6 +79,7 @@ src/person.js        personas low poly y sus posturas
 src/basement.js      sótano con el cerebro en grafo holográfico
 src/main.js          escena, cámara, estados → animaciones
 src/ui.js            paneles y avisos
+src/modals.js        ventanas: hablar con un agente, proyectos, ficha de nota
 src/demo.js          ciudad de ejemplo
 ```
 

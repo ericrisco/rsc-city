@@ -1,0 +1,49 @@
+// Estado propio de RSC City (fuera de los registros de los agentes):
+// agentes borrados (papelera) y lo que sabemos de cada sesión al hablarle.
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+
+export const HOME_DIR = process.env.RSC_CITY_HOME || path.join(os.homedir(), '.rsc-city');
+const STATE_FILE = path.join(HOME_DIR, 'state.json');
+export const TRASH_DIR = path.join(HOME_DIR, 'papelera');
+
+// token por arranque: sin él, el servidor no ejecuta nada
+export const TOKEN = crypto.randomBytes(24).toString('hex');
+
+let state = { hidden: {}, sessions: {} };
+try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch { /* primera vez */ }
+
+function save() {
+  fs.mkdirSync(HOME_DIR, { recursive: true });
+  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+}
+
+export const isHidden = (id) => !!state.hidden[id];
+
+export function hide(id, info) {
+  state.hidden[id] = { at: Date.now(), ...info };
+  save();
+}
+
+export function unhide(id) {
+  const info = state.hidden[id];
+  delete state.hidden[id];
+  save();
+  return info;
+}
+
+export function hiddenList() {
+  return Object.entries(state.hidden).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.at - a.at);
+}
+
+// datos del evento "init" de cada sesión (modelo, modo, MCPs, skills)
+export function rememberSession(id, info) {
+  state.sessions[id] = { ...(state.sessions[id] || {}), ...info, at: Date.now() };
+  const ids = Object.keys(state.sessions);
+  if (ids.length > 300) for (const k of ids.sort((a, b) => state.sessions[a].at - state.sessions[b].at).slice(0, ids.length - 300)) delete state.sessions[k];
+  save();
+}
+
+export const sessionInfo = (id) => state.sessions[id] || null;

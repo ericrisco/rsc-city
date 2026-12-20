@@ -13,6 +13,7 @@ import { createPerson } from './person.js';
 import { updateTweens, tween, ease, rng, hash, COLORS, STATUS_LABEL } from './kit.js';
 import { createUI, agentName } from './ui.js';
 import { startDemo } from './demo.js';
+import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen } from './modals.js';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
@@ -107,6 +108,11 @@ const buildings = new Map(); // projectId → { b, lot, deco }
 const people = new Map(); // agentId → registro
 const parks = new Map(); // lotIndex → grupo
 let lastState = null;
+let lastRaw = null;
+// lo que el usuario acaba de hacer, antes de que lo confirmen los ficheros de sesión
+const summoned = new Map(); // agente → hasta cuándo vuelve a la oficina
+const talking = new Set(); // agentes con un mensaje tuyo en marcha
+const deleted = new Set();
 let openId = null;
 
 const ui = createUI({
@@ -117,8 +123,75 @@ const ui = createUI({
   onHover: (agentId, on) => highlight(agentId, on),
   onBrain: () => enterBasement(),
   onLeaveBrain: () => exitBasement(),
+  onProjects: () => showProjects(),
+  onAgent: (id) => openAgent(id),
+  onSummon: (id) => summon(id, true),
+  onNewAgent: () => { const p = currentProject(); if (p) newAgent(p); },
   demo: DEMO,
 });
+
+// ---------- acciones sobre agentes ----------
+function applyOverrides(state) {
+  const now = Date.now();
+  return {
+    ...state,
+    projects: state.projects.map((p) => ({
+      ...p,
+      agents: p.agents.filter((a) => !deleted.has(a.id)).map((a) => {
+        if (talking.has(a.id)) return { ...a, status: 'working', activity: 'Hablando contigo', idleMs: 0 };
+        if ((summoned.get(a.id) || 0) > now && a.status === 'home') return { ...a, status: 'idle', activity: 'Le has llamado: vuelve a su mesa' };
+        return a;
+      }),
+    })),
+  };
+}
+
+function refreshView() {
+  if (!lastRaw) return;
+  lastState = applyOverrides(lastRaw);
+  reconcile(lastState, false);
+}
+
+function findAgent(id) {
+  const base = String(id).split('/')[0];
+  for (const p of lastState?.projects || []) for (const a of p.agents) if (a.id === base) return { agent: a, project: p };
+  return null;
+}
+
+function openAgent(id) {
+  const f = findAgent(id);
+  if (!f) return;
+  openAgentModal(f.agent, f.project, {
+    demo: DEMO,
+    toast: (t, k) => ui.toast(t, k),
+    onSummon: (aid) => summon(aid, false),
+    onBusy: (aid, on) => { if (!aid) return; if (on) talking.add(aid); else talking.delete(aid); refreshView(); },
+    onDeleted: (aid, trash) => {
+      deleted.add(aid);
+      ui.toast(`${agentName(aid)} borrado${trash ? ' · está en ~/.rsc-city/papelera' : ''}`, 'done');
+      refreshView();
+    },
+  });
+}
+
+function newAgent(project) {
+  openAgentModal(null, project, { demo: DEMO, toast: (t, k) => ui.toast(t, k) });
+}
+
+function summon(id, andOpen) {
+  const f = findAgent(id);
+  if (!f) return;
+  summoned.set(f.agent.id, Date.now() + 10 * 60_000);
+  if (f.agent.status === 'home') ui.toast(`📣 ${agentName(f.agent.id)} vuelve a ${f.project.name}`, 'done');
+  if (openId !== f.project.id) enterBuilding(f.project.id);
+  refreshView();
+  if (andOpen) setTimeout(() => openAgent(f.agent.id), 300);
+}
+
+function showProjects() {
+  if (!lastState) return;
+  openProjectsModal(lastState, { demo: DEMO, onGo: (id) => enterBuilding(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
+}
 
 function buildCity(n) {
   if (city) scene.remove(city.group);
@@ -204,6 +277,7 @@ function ensureBuilding(project, takenLots) {
 function handleSubagent(a, rec, b, projectId) {
   if (!rec) {
     const person = createPerson(a.id, a.provider, { small: true });
+    person.root.userData.agentId = a.parent;
     rec = { id: a.id, person, projectId, where: 'none', desk: null, small: true, parentId: a.parent, status: a.status };
     rec.label = makeAgentLabel(rec);
     people.set(a.id, rec);
@@ -369,8 +443,12 @@ function walkToWork(rec, entry) {
   p.root.position.copy(route[0]);
   p.root.scale.setScalar(STREET_SCALE);
   rec.where = 'street';
-  streetLabel(rec, 'vuelve al trabajo');
+  const base = p.walkSpeed;
+  const hurry = (summoned.get(rec.id) || 0) > Date.now();
+  if (hurry) p.walkSpeed = base * 5; // le has llamado: viene corriendo
+  streetLabel(rec, hurry ? '📣 viene corriendo' : 'vuelve al trabajo');
   p.walkTo(route.slice(1), () => {
+    p.walkSpeed = base;
     p.root.parent?.remove(p.root);
     p.root.scale.setScalar(rec.small ? 1.0 : 1.25);
     walkToDesk(rec, entry.b);
@@ -387,6 +465,7 @@ function streetLabel(rec, text) {
 function makeAgentLabel(rec) {
   const el = document.createElement('div');
   el.className = 'alabel';
+  el.addEventListener('click', (e) => { e.stopPropagation(); openAgent(rec.id); });
   const obj = new CSS2DObject(el);
   obj.position.set(0, 2.0, 0);
   obj.center.set(0.5, 1);
@@ -435,6 +514,7 @@ function reconcile(state, firstLoad) {
       if (a.small) { handleSubagent(a, rec, b, project.id); continue; }
       if (!rec) {
         const person = createPerson(a.id, a.provider, { small: a.small });
+        person.root.userData.agentId = a.id;
         rec = { id: a.id, person, projectId: project.id, where: 'none', desk: null, action, small: a.small, status: a.status };
         rec.label = makeAgentLabel(rec);
         people.set(a.id, rec);
@@ -570,6 +650,7 @@ async function loadGraph(entry, project) {
     data = await res.json();
   }
   entry.basement.setGraph(data);
+  entry.graphData = data;
   renderBrainPanel();
 }
 
@@ -665,7 +746,9 @@ function rotateCamera(dir) {
 }
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (underground) exitBasement(); else exitBuilding(); }
+  if (e.key === 'Escape') { if (closeModal()) return; if (underground) exitBasement(); else exitBuilding(); return; }
+  if (modalOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'p' || e.key === 'P') showProjects();
   if (e.key === 'q' || e.key === 'Q') rotateCamera(-1);
   if (e.key === 'e' || e.key === 'E') rotateCamera(1);
 });
@@ -677,9 +760,24 @@ let downAt = null;
 labels.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
 labels.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  if (e.target.closest?.('.alabel, .btag')) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  if (underground) return;
+  if (underground) {
+    const entry = buildings.get(openId);
+    const note = entry?.basement?.pick(ray);
+    if (note) openNoteModal(currentProject(), note.id, { demo: DEMO, graph: entry.graphData });
+    return;
+  }
+  if (openId) {
+    // clic en una persona de la oficina abierta: hablar con ella
+    const roots = [...people.values()].filter((r) => r.projectId === openId && r.person.root.visible && r.where !== 'home').map((r) => r.person.root);
+    for (const h of ray.intersectObjects(roots, true)) {
+      let o = h.object;
+      while (o && !o.userData.agentId) o = o.parent;
+      if (o) { openAgent(o.userData.agentId); return; }
+    }
+  }
   const hits = ray.intersectObjects([...buildings.values()].map((x) => x.b.group), true);
   for (const h of hits) {
     let o = h.object;
@@ -738,6 +836,9 @@ function frame() {
 // ---------- datos ----------
 let first = true;
 function onState(state) {
+  lastRaw = state;
+  for (const [id, until] of summoned) if (until < Date.now()) summoned.delete(id);
+  state = applyOverrides(state);
   lastState = state;
   reconcile(state, first);
   if (first) {
@@ -769,4 +870,4 @@ function fmtLoc(n) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-window.__rscCity = { enterBuilding, exitBuilding, rotateCamera, buildings, people };
+window.__rscCity = { enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };

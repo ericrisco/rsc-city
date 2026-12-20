@@ -12,7 +12,7 @@ export function agentName(id) {
   return NAMES[h % NAMES.length];
 }
 
-export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, demo }) {
+export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, onProjects, onAgent, onSummon, onNewAgent, demo }) {
   const root = document.getElementById('ui');
   root.innerHTML = `
     <header class="brand card">
@@ -25,7 +25,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
       </div>
     </header>
     <section class="totals card"></section>
-    <nav class="projects card"><h2>Proyectos</h2><ul></ul></nav>
+    <nav class="projects card"><h2>Proyectos <button class="allp" title="Ver todos los proyectos (P)">Ver todos ↗</button></h2><ul></ul></nav>
     <aside class="panel card"></aside>
     <div class="controls">
       <button data-a="rl" title="Girar (Q)">⟲</button>
@@ -51,15 +51,19 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
     if (a === 'zi') onZoom(1.25);
     if (a === 'zo') onZoom(0.8);
   });
+  $('.allp').addEventListener('click', () => onProjects());
   $('.projects ul').addEventListener('click', (e) => {
     const li = e.target.closest('li[data-id]');
     if (li) onOpen(li.dataset.id);
   });
   const panel = $('.panel');
   panel.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]');
+    if (act) { e.stopPropagation(); if (act.dataset.act === 'call') onSummon(act.dataset.id); else if (act.dataset.act === 'new') onNewAgent(); else onAgent(act.dataset.id); return; }
     if (e.target.closest('.brain-btn')) onBrain();
     else if (e.target.closest('.up-btn')) onLeaveBrain();
     else if (e.target.closest('.back')) onClose();
+    else { const row = e.target.closest('li[data-agent]'); if (row) onAgent(row.dataset.agent); }
   });
   panel.addEventListener('mouseover', (e) => { const r = e.target.closest('[data-agent]'); if (r) onHover(r.dataset.agent, true); });
   panel.addEventListener('mouseout', (e) => { const r = e.target.closest('[data-agent]'); if (r) onHover(r.dataset.agent, false); });
@@ -93,18 +97,23 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
         <h2>${esc(project.name)}</h2>
         <p class="path">${esc(project.path)}</p>
         <div class="meta">
-          <span><b>${project.loc == null ? '…' : fmt(project.loc)}</b> líneas de código</span>
+          <span title="${project.loc == null ? '' : `${fmt(project.locTracked || 0)} en git · ${fmt(project.locIgnored || 0)} fuera de git`}"><b>${project.loc == null ? '…' : fmt(project.loc)}</b> líneas${project.locIgnored ? ` <i class="ign">(${fmt(project.locIgnored)} fuera de git)</i>` : ''}</span>
           <span><b>${project.floors ?? 0}</b> plantas</span>
           <span><b>${project.agents.length}</b> mesas</span>
           <span><b>${project.sessions}</b> sesiones (30 d)</span>
         </div>
         ${project.brain ? `<button class="brain-btn"><span>🧠</span><div><b>Bajar al cerebro</b><small>${fmt(project.brain.notes)} notas en el sótano · Obsidian</small></div><kbd>↓</kbd></button>` : ''}
+        <div class="aheader"><h4>Agentes</h4><button class="mini" data-act="new">＋ Nuevo agente</button></div>
         <ul class="agents">
           ${agents.map((a) => `
             <li data-agent="${esc(a.id)}" class="${a.status}">
               <img src="/logos/${a.provider === 'codex' ? 'openai.svg' : 'claude.png'}" alt="">
               <div class="ainfo">
                 <div class="atop"><b>${esc(agentName(a.id))}</b><span class="pill ${a.status}">${STATUS_LABEL[a.status]}</span></div>
+                <div class="arow">
+                  <button class="mini" data-act="chat" data-id="${esc(a.id)}" title="Escribirle">💬 Hablar</button>
+                  ${['home', 'idle', 'done'].includes(a.status) ? `<button class="mini call" data-act="call" data-id="${esc(a.id)}" title="Que vuelva a su mesa">📣 Llamar</button>` : ''}
+                </div>
                 <div class="atitle">${esc(a.title || a.prompt || 'Sin título')}</div>
                 <div class="aact">${esc(a.activity)}</div>
                 <div class="afoot">${esc(timeAgo(now - a.lastActivity))}${a.branch ? ` · ${esc(a.branch)}` : ''}${a.model ? ` · ${esc(a.model)}` : ''}${a.subagents?.length ? ` · ${a.subagents.length} subagente${a.subagents.length > 1 ? 's' : ''}` : ''}</div>
@@ -127,8 +136,8 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
           <div><b>${stats.fresh}</b><span>tocadas hoy</span></div>
         </div>
         <div class="note ${note ? '' : 'empty'}">
-          ${note ? `<small>${esc(note.folder || 'raíz')}</small><h3>${esc(note.title)}</h3><p>${esc(note.excerpt || 'Sin texto.')}</p><div class="afoot">${note.links} enlaces · editada ${esc(timeAgo(Date.now() - note.mtime))}</div>`
-            : 'Pasa el ratón por una nota del grafo para leerla.'}
+          ${note ? `<small>${esc(note.folder || 'raíz')}</small><h3>${esc(note.title)}</h3><p>${esc(note.excerpt || 'Sin texto.')}</p><div class="afoot">${note.links} enlaces · editada ${esc(timeAgo(Date.now() - note.mtime))} · clic para abrir la ficha</div>`
+            : 'Pasa el ratón por una nota del grafo para leerla. Haz clic para abrir su ficha.'}
         </div>
         <h4>Las notas más conectadas</h4>
         <ol class="topnotes">${stats.top.map((t) => `<li><span>${esc(t.title)}</span><b>${t.degree}</b></li>`).join('')}</ol>
