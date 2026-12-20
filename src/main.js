@@ -419,7 +419,7 @@ function reconcile(state, firstLoad) {
   for (const h of city.houses) h.winMat.emissiveIntensity = h.residents.size ? 1.4 : 0;
   ui.render(state, openId);
   if (openId) ui.renderPanel(projects.find((p) => p.id === openId), state.now);
-  document.title = (state.projects.some((p) => p.agents.some((a) => a.status === 'help')) ? '✋ ' : '') + 'Agent City';
+  document.title = (state.projects.some((p) => p.agents.some((a) => a.status === 'help')) ? '✋ ' : '') + 'RSC City';
 }
 
 function highlight(agentId, on) {
@@ -580,4 +580,4 @@ frame();
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-window.__agentCity = { enterBuilding, exitBuilding, rotateCamera, buildings, people };
+window.__rscCity = { enterBuilding, exitBuilding, rotateCamera, buildings, people };

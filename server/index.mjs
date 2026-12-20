@@ -12,13 +12,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(here, '..', 'dist');
 const args = process.argv.slice(2);
 const argVal = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const PORT = Number(argVal('--port', process.env.AGENT_CITY_PORT || 4317));
+const PORT = Number(argVal('--port', process.env.RSC_CITY_PORT || 4317));
 const HOST = argVal('--host', '127.0.0.1');
 
 if (args.includes('--help') || args.includes('-h')) {
-  console.log(`agent-city — ve a tus agentes de Claude Code y Codex trabajando en una ciudad 3D
+  console.log(`rsc-city — ve a tus agentes de Claude Code y Codex trabajando en una ciudad 3D
 
-Uso: npx agent-city [--port 4317] [--no-open]
+Uso: npx rsc-city [--port 4317] [--no-open]
 
   --port N     puerto local (por defecto 4317)
   --no-open    no abrir el navegador
@@ -30,7 +30,7 @@ Modo demo sin agentes: abre http://localhost:${PORT}/?demo`);
 }
 
 if (!fs.existsSync(path.join(DIST, 'index.html'))) {
-  console.error('[agent-city] Falta dist/. Ejecuta antes: npm run build');
+  console.error('[rsc-city] Falta dist/. Ejecuta antes: npm run build');
   process.exit(1);
 }
 
@@ -48,7 +48,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   const url = `http://localhost:${PORT}`;
-  console.log(`\n  🏙️  Agent City en ${url}\n     (Ctrl+C para cerrar)\n`);
+  console.log(`\n  🏙️  RSC City en ${url}\n     (Ctrl+C para cerrar)\n`);
   if (!args.includes('--no-open')) {
     const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start ""' : 'xdg-open';
     exec(`${cmd} ${url}`);

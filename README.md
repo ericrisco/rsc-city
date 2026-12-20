@@ -1,4 +1,4 @@
-# Agent City
+# RSC City
 
 Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude Code** y **Codex** (ChatGPT) en tu ordenador.
 
@@ -35,14 +35,14 @@ Lee, **sin modificar nada**, los registros que ya escriben los dos programas:
 
 El servidor solo escucha en `127.0.0.1`: tus sesiones no salen de tu ordenador.
 
-Variables opcionales: `AGENT_CITY_PORT`, `AGENT_CITY_CLAUDE_DIR`, `AGENT_CITY_CODEX_DIR`, `AGENT_CITY_INTERVAL_MS`.
+Variables opcionales: `RSC_CITY_PORT`, `RSC_CITY_CLAUDE_DIR`, `RSC_CITY_CODEX_DIR`, `RSC_CITY_INTERVAL_MS`.
 
 ## Estructura
 
 ```
 server/collect.mjs   lee los registros → proyectos y agentes con estado
 server/api.mjs       /api/state y /api/events (SSE cada 2 s)
-server/index.mjs     servidor local (npx agent-city)
+server/index.mjs     servidor local (npx rsc-city)
 src/city.js          isla, calles, parques, casas, coches
 src/building.js      edificio, oficina y tapa que se abre
 src/person.js        personas low poly y sus posturas

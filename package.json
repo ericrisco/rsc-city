@@ -1,10 +1,10 @@
 {
-  "name": "agent-city",
+  "name": "rsc-city",
   "version": "0.1.0",
   "description": "Una ciudad 3D low poly donde ves trabajar a tus agentes de Claude Code y Codex en local.",
   "type": "module",
   "bin": {
-    "agent-city": "server/index.mjs"
+    "rsc-city": "server/index.mjs"
   },
   "files": [
     "server",

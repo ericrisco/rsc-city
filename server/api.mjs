@@ -11,14 +11,14 @@ async function refresh() {
     const data = `data: ${JSON.stringify(last)}\n\n`;
     for (const res of clients) res.write(data);
   } catch (err) {
-    console.error('[agent-city] error leyendo agentes:', err.message);
+    console.error('[rsc-city] error leyendo agentes:', err.message);
   }
 }
 
 function ensureLoop() {
   if (timer) return;
   refresh();
-  timer = setInterval(refresh, Number(process.env.AGENT_CITY_INTERVAL_MS || 2000));
+  timer = setInterval(refresh, Number(process.env.RSC_CITY_INTERVAL_MS || 2000));
 }
 
 // devuelve true si ha atendido la petición

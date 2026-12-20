@@ -8,8 +8,8 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 
 const HOME = os.homedir();
-const CLAUDE_DIR = process.env.AGENT_CITY_CLAUDE_DIR || path.join(HOME, '.claude', 'projects');
-const CODEX_DIR = process.env.AGENT_CITY_CODEX_DIR || path.join(HOME, '.codex', 'sessions');
+const CLAUDE_DIR = process.env.RSC_CITY_CLAUDE_DIR || path.join(HOME, '.claude', 'projects');
+const CODEX_DIR = process.env.RSC_CITY_CODEX_DIR || path.join(HOME, '.codex', 'sessions');
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;

@@ -18,7 +18,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, demo }) {
         <svg viewBox="0 0 32 32" width="30" height="30"><path d="M4 26V14l7-4v16M13 26V8l8-4v22M23 26V12l5 3v11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
       </div>
       <div>
-        <h1>Agent City</h1>
+        <h1>RSC City</h1>
         <p><span class="live"></span><span class="livetxt">${demo ? 'Modo demo' : 'En directo desde tu ordenador'}</span></p>
       </div>
     </header>

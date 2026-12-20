@@ -5,7 +5,7 @@ import { handleApi } from './server/api.mjs';
 export default defineConfig({
   server: { port: 4318, host: '127.0.0.1' },
   plugins: [{
-    name: 'agent-city-api',
+    name: 'rsc-city-api',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (!(await handleApi(req, res))) next();
