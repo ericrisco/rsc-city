@@ -1,0 +1,29 @@
+{
+  "name": "agent-city",
+  "version": "0.1.0",
+  "description": "Una ciudad 3D low poly donde ves trabajar a tus agentes de Claude Code y Codex en local.",
+  "type": "module",
+  "bin": {
+    "agent-city": "server/index.mjs"
+  },
+  "files": [
+    "server",
+    "dist"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server/index.mjs",
+    "prepack": "vite build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
