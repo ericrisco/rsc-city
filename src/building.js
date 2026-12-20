@@ -1,6 +1,7 @@
 // Un edificio por proyecto. Plantas macizas abajo, la oficina arriba
 // y una tapa con bisagra que se abre como la de una caja.
 import * as THREE from 'three';
+import { T } from './theme.js';
 import { COLORS, SPACE, mat, box, cyl, at, rng, hash, pick, tween, ease, neon, neonBox, neonFrame } from './kit.js';
 
 export const FLOOR_H = 2.6;
@@ -47,6 +48,75 @@ function screenMaterial(status) {
   return screenMats[status];
 }
 
+// --- pantallas de subagentes ---
+// Alrededor de la pantalla principal: dos laterales en ángulo y una fila encima.
+const SUB_SLOTS = [
+  [-0.66, 1.24, 0.1, 0.5], [0.66, 1.24, 0.1, -0.5],
+  [-0.37, 1.66, 0.2, 0], [0, 1.66, 0.2, 0], [0.37, 1.66, 0.2, 0],
+  [-0.74, 1.62, 0.06, 0.5], [0.74, 1.62, 0.06, -0.5],
+];
+let subTex = null;
+const subMats = [];
+function subScreenMaterial(i) {
+  if (!subTex) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0c1424';
+    g.fillRect(0, 0, 64, 128);
+    const r = rng(11);
+    const cols = ['#67e8f9', '#a78bfa', '#86efac', '#fcd34d', '#f9a8d4'];
+    for (let y = 4; y < 128; y += 6) {
+      let x = 4 + Math.floor(r() * 3) * 5;
+      for (let k = 0; k < 1 + Math.floor(r() * 3); k++) {
+        const w = 6 + r() * 18;
+        g.fillStyle = cols[Math.floor(r() * cols.length)];
+        g.fillRect(x, y, w, 3);
+        x += w + 4;
+      }
+    }
+    subTex = new THREE.CanvasTexture(c);
+    subTex.colorSpace = THREE.SRGBColorSpace;
+    subTex.wrapT = THREE.RepeatWrapping;
+  }
+  if (!subMats[i]) {
+    const t = subTex.clone();
+    t.repeat.set(1, 0.42);
+    t.offset.y = (i * 0.37) % 1;
+    t.needsUpdate = true;
+    subMats[i] = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+  }
+  return subMats[i];
+}
+// el código de las pantallas de subagentes se desplaza (llamar en cada frame)
+export function tickScreens(dt) {
+  subMats.forEach((m, i) => { m.map.offset.y = (m.map.offset.y + dt * (0.06 + (i % 3) * 0.02)) % 1; });
+}
+const subFrameGeo = new THREE.BoxGeometry(0.4, 0.26, 0.03);
+const subScreenGeo = new THREE.PlaneGeometry(0.36, 0.22);
+function syncSubScreens(desk, g, list, accent) {
+  const want = Math.min(list.length, SUB_SLOTS.length);
+  while (desk.subs.length > want) { const s = desk.subs.pop(); g.remove(s); }
+  while (desk.subs.length < want) {
+    const i = desk.subs.length;
+    const [x, y, z, ry] = SUB_SLOTS[i];
+    const s = new THREE.Group();
+    s.add(new THREE.Mesh(subFrameGeo, mat(0x1a1f29, { metalness: 0.4 })));
+    const scr = new THREE.Mesh(subScreenGeo, subScreenMaterial(i));
+    scr.position.z = -0.017;
+    scr.rotation.y = Math.PI;
+    s.add(scr);
+    s.add(at(neonBox(0.4, 0.015, 0.035, accent, 2), 0, -0.135, 0));
+    if (y > 1.5) s.add(at(box(0.03, 0.3, 0.03, 0x3a4252), 0, -0.26, 0.02));
+    s.position.set(x, y, z);
+    s.rotation.y = ry;
+    s.scale.setScalar(0.01);
+    tween(0.35, (e) => s.scale.setScalar(Math.max(0.01, e)), { easing: ease.back });
+    g.add(s);
+    desk.subs.push(s);
+  }
+}
+
 // hinge: borde de la tapa que hace de bisagra según el giro de cámara (0..3)
 const HINGE = ['-z', '-x', '+z', '+x'];
 export const FRONT = [['+x', '+z'], ['+x', '-z'], ['-x', '-z'], ['-x', '+z']];
@@ -70,59 +140,18 @@ export function createBuilding(project, agentCount) {
   const r = rng(hash(project.id));
   const W = buildingSize(agentCount);
   const floors = project.floors ?? project.tier - 1; // plantas macizas = tamaño del código
-  // torre de casco blanco; cada proyecto tiene su color de neón
-  const facade = SPACE.hull;
-  const accent = pick(SPACE.accents, r);
-  const roofCol = 0x3a4252;
+  const accent = pick(T.accents || SPACE.accents, r);
   const metal = { metalness: 0.35, roughness: 0.42 };
+  const roofCol = 0x3a4252;
   const group = new THREE.Group();
   group.userData.projectId = project.id;
 
-  // --- plantas macizas con ventanas ---
+  // --- plantas macizas: las dibuja el estilo activo ---
   const shell = new THREE.Group();
   group.add(shell);
-  const windowsLit = [];
-  const winMat = new THREE.MeshStandardMaterial({ color: 0x0b1422, roughness: 0.15, metalness: 0.4, emissive: 0x7fdcff, emissiveIntensity: 0.55 });
-  windowsLit.push(winMat);
-  const base = at(box(W + 0.6, 0.3, W + 0.6, 0x2b313d, metal), 0, 0.15, 0);
-  shell.add(base);
-  shell.add(at(neonFrame(W + 0.64, W + 0.64, accent, 1.8), 0, 0.3, 0));
-  for (let f = 0; f < floors; f++) {
-    const y0 = 0.3 + f * FLOOR_H;
-    shell.add(at(box(W, FLOOR_H, W, facade, metal), 0, y0 + FLOOR_H / 2, 0));
-    shell.add(at(box(W + 0.2, 0.16, W + 0.2, 0x2b313d, metal), 0, y0 + FLOOR_H, 0));
-    if (f % 2 === 1 || f === floors - 1) shell.add(at(neonFrame(W + 0.24, W + 0.24, accent, 1.5, 0.05), 0, y0 + FLOOR_H + 0.1, 0));
-    // ventanas en las cuatro caras
-    const nWin = Math.max(2, Math.floor(W / 2.2));
-    const step = W / nWin;
-    for (let i = 0; i < nWin; i++) {
-      const p = -W / 2 + step * (i + 0.5);
-      const wy = y0 + FLOOR_H * 0.55;
-      if (f === 0 && Math.abs(p) < 1.4) continue; // hueco de la puerta
-      const ww = step * 0.7, wh = FLOOR_H * 0.32;
-      const a = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.08), winMat); a.position.set(p, wy, W / 2 + 0.02);
-      const b = a.clone(); b.position.z = -W / 2 - 0.02;
-      const c = new THREE.Mesh(new THREE.BoxGeometry(0.08, wh, ww), winMat); c.position.set(W / 2 + 0.02, wy, p);
-      const d = c.clone(); d.position.x = -W / 2 - 0.02;
-      shell.add(a, b, c, d);
-    }
-  }
-  // pilares en las esquinas
-  const shellH = floors * FLOOR_H;
-  if (floors > 0) {
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      shell.add(at(box(0.7, shellH + 0.2, 0.7, 0x3a4252, metal), sx * (W / 2), 0.3 + shellH / 2, sz * (W / 2)));
-    }
-  }
-  // compuerta de entrada (cara +z)
-  const doorY = 0.3;
-  if (floors > 0) {
-    shell.add(at(box(2.0, 2.2, 0.14, 0x1a1f29, metal), 0, doorY + 1.1, W / 2 + 0.05));
-    shell.add(at(neonBox(2.3, 0.08, 0.1, accent, 2.4), 0, doorY + 2.28, W / 2 + 0.1));
-    shell.add(at(neonBox(0.08, 2.2, 0.1, accent, 2.4), -1.12, doorY + 1.1, W / 2 + 0.1));
-    shell.add(at(neonBox(0.08, 2.2, 0.1, accent, 2.4), 1.12, doorY + 1.1, W / 2 + 0.1));
-    shell.add(at(box(3.0, 0.14, 1.4, 0x2b313d, metal), 0, doorY + 2.5, W / 2 + 0.65));
-  }
+  const style = T.tower({ shell, W, floors, accent, r, FLOOR_H, project });
+  const facade = style.facade;
+  const windowsLit = [...(style.lit || [])];
 
   // --- planta de oficina ---
   const officeY = 0.3 + floors * FLOOR_H;
@@ -138,21 +167,10 @@ export function createBuilding(project, agentCount) {
 
   // paredes: cada una es un grupo que se puede bajar (corte tipo maqueta)
   const walls = {};
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.3, emissive: 0x1b6c8a, emissiveIntensity: 0.25, depthWrite: false });
+  const gl = T.glass || {};
+  const glassMat = new THREE.MeshStandardMaterial({ color: gl.color ?? 0x7fd8ff, transparent: true, opacity: gl.opacity ?? 0.22, roughness: 0.05, metalness: 0.3, emissive: gl.emissive ?? 0x1b6c8a, emissiveIntensity: 0.25, depthWrite: false });
   windowsLit.push(glassMat);
-  const mkWall = (len) => {
-    const g = new THREE.Group();
-    const low = 0.95, top = 0.45;
-    g.add(at(box(len, low, WALL_T, facade, metal), 0, low / 2, 0));
-    g.add(at(neonBox(len - 0.1, 0.05, WALL_T + 0.04, accent, 1.6), 0, low, 0));
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(len - 0.2, OFFICE_H - low - top, 0.06), glassMat);
-    glass.position.y = low + (OFFICE_H - low - top) / 2;
-    g.add(glass);
-    const nMul = Math.max(2, Math.floor(len / 2));
-    for (let i = 1; i < nMul; i++) g.add(at(box(0.14, OFFICE_H - low - top, 0.18, 0x3a4252, metal), -len / 2 + (len / nMul) * i, glass.position.y, 0));
-    g.add(at(box(len, top, WALL_T, facade, metal), 0, OFFICE_H - top / 2, 0));
-    return g;
-  };
+  const mkWall = (len) => T.officeWall(len, { OFFICE_H, WALL_T, accent, facade, glassMat, r });
   walls['+z'] = mkWall(W); walls['+z'].position.set(0, 0.12, W / 2 - WALL_T / 2);
   walls['-z'] = mkWall(W); walls['-z'].position.set(0, 0.12, -W / 2 + WALL_T / 2);
   walls['+x'] = mkWall(W); walls['+x'].rotation.y = Math.PI / 2; walls['+x'].position.set(W / 2 - WALL_T / 2, 0.12, 0);
@@ -302,7 +320,10 @@ export function createBuilding(project, agentCount) {
         interior.add(g);
         const seat = new THREE.Vector3(0, 0, -0.8).applyMatrix4(new THREE.Matrix4().makeRotationY(g.rotation.y)).add(g.position);
         const aisle = seat.clone().add(new THREE.Vector3(0, 0, -0.9 * (f === 1 ? -1 : 1)));
-        desks.push({ seat, yaw: g.rotation.y, aisle, screen, chair, takenBy: null, setStatus(s) { screen.material = screenMaterial(s); } });
+        desks.push({ seat, yaw: g.rotation.y, aisle, screen, chair, takenBy: null, subs: [],
+          setStatus(s) { screen.material = screenMaterial(s); },
+          // cada subagente es una pantalla más en la mesa de su agente
+          setSubs(list) { syncSubScreens(this, g, list, accent); } });
       }
     }
   }
@@ -326,43 +347,13 @@ export function createBuilding(project, agentCount) {
   group.add(lidPivot);
   const lid = new THREE.Group();
   lidPivot.add(lid);
-  lid.add(at(box(W + 0.3, 0.36, W + 0.3, roofCol), 0, 0.18, 0));
-  const rim = 0.25;
-  lid.add(at(box(W + 0.3, rim, 0.18, roofCol), 0, 0.36 + rim / 2, W / 2 + 0.06));
-  lid.add(at(box(W + 0.3, rim, 0.18, roofCol), 0, 0.36 + rim / 2, -W / 2 - 0.06));
-  lid.add(at(box(0.18, rim, W + 0.3, roofCol), W / 2 + 0.06, 0.36 + rim / 2, 0));
-  lid.add(at(box(0.18, rim, W + 0.3, roofCol), -W / 2 - 0.06, 0.36 + rim / 2, 0));
-  lid.add(at(box(W - 0.6, 0.05, W - 0.6, 0x2b313d, metal), 0, 0.385, 0));
-  // plataforma de aterrizaje en el tejado
-  const padR = Math.min(W * 0.28, 3.4);
-  const padRing = new THREE.Mesh(new THREE.TorusGeometry(padR, 0.07, 4, 40), neon(accent, 2));
-  padRing.rotation.x = Math.PI / 2;
-  padRing.position.set(-W * 0.12, 0.43, -W * 0.12);
-  lid.add(padRing);
-  lid.add(at(box(0.4, 0.02, padR * 1.1, SPACE.warn), -W * 0.12 - padR * 0.3, 0.42, -W * 0.12),
-    at(box(0.4, 0.02, padR * 1.1, SPACE.warn), -W * 0.12 + padR * 0.3, 0.42, -W * 0.12),
-    at(box(padR * 0.6, 0.02, 0.4, SPACE.warn), -W * 0.12, 0.42, -W * 0.12));
-  // cosas del tejado
-  const nAC = 1 + Math.floor(r() * 3);
-  for (let i = 0; i < nAC; i++) {
-    const ac = at(box(1.2, 0.7, 1.0, SPACE.hull, metal), W / 2 - 1.5 - r() * 1.5, 0.75, -W / 2 + 1.5 + i * 1.6);
-    lid.add(ac);
-    lid.add(at(cyl(0.32, 0.32, 0.05, 10, 0x6b7280), ac.position.x, 1.12, ac.position.z));
-  }
-  if (r() < 0.6) {
-    // antena parabólica
-    const bowl = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 6, 0, Math.PI * 2, 0, Math.PI / 3), mat(SPACE.hull, { side: THREE.DoubleSide, metalness: 0.3 }));
-    bowl.rotation.x = Math.PI * 0.75;
-    bowl.position.set(W / 4, 1.7, W / 4);
-    lid.add(at(cyl(0.12, 0.2, 1.3, 6, 0x3a4252), W / 4, 1.0, W / 4), bowl);
-  }
+  const beaconAt = T.roof(lid, { W, r, accent, metal }) || new THREE.Vector3(-W / 2 + 0.9, 1.15, W / 2 - 0.9);
+
   // baliza: el color dice el estado del edificio
   const beaconMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x3b82f6, emissiveIntensity: 1.2 });
   const beacon = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), beaconMat);
-  beacon.position.set(-W / 2 + 0.9, 1.15, W / 2 - 0.9);
-  lid.add(at(cyl(0.05, 0.05, 0.8, 6, COLORS.metal), beacon.position.x, 0.75, beacon.position.z), beacon);
-  // remate de neón alrededor de la tapa
-  lid.add(at(neonFrame(W + 0.34, W + 0.34, accent, 1.6, 0.05), 0, 0.02, 0));
+  beacon.position.copy(beaconAt);
+  lid.add(at(cyl(0.05, 0.05, 0.8, 6, COLORS.metal), beacon.position.x, beacon.position.y - 0.4, beacon.position.z), beacon);
 
   const height = officeY + 0.12 + OFFICE_H + 0.6;
 

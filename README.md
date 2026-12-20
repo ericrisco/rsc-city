@@ -1,6 +1,6 @@
 # RSC City
 
-Un puerto espacial 3D low poly donde ves trabajar en directo a tus agentes de **Claude Code** y **Codex** (ChatGPT) en tu ordenador.
+Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude Code** y **Codex** (ChatGPT) en tu ordenador. Elige el estilo: puerto espacial, ciudad, villa medieval o colonia en Marte. Y baja a la calle a jugar.
 
 - **Un edificio por proyecto.** La carpeta en la que trabaja el agente decide el edificio.
   - **Altura = cantidad de código.** Cuenta todas las líneas de código de la carpeta, también las que git ignora. Solo salta dependencias, compilados y temporales (`node_modules`, `.venv`, `dist`, `build`, `target`, `tmp`…). Cada planta duplica: 1k líneas son 1 planta, 16k son 5 y 256k son 9.
@@ -11,7 +11,7 @@ Un puerto espacial 3D low poly donde ves trabajar en directo a tus agentes de **
   - 🔴 **Necesita ayuda:** levanta la mano. Te ha hecho una pregunta, espera tu permiso o espera que apruebes su plan.
   - 🟢 **Ha terminado:** levanta la mano y se queda en su mesa.
   - 🏠 **8 h sin actividad:** sale del edificio y camina hasta su casa, en el barrio residencial.
-- Los **subagentes** trabajan de pie junto a la mesa de su agente.
+- Cada **subagente** es una pantalla más en la mesa de su agente: cuantos más lanza, más grande es su muro de monitores. La etiqueta lo dice con `▣ N`.
 - **🧠 El cerebro en el sótano.** Si el proyecto usa [RSC](https://github.com/ericrisco) (tiene `.rsc/` y un vault de Obsidian en `02-DOCS/`), el edificio tiene sótano. Pulsa «Bajar al cerebro» y verás la wiki como un grafo de Obsidian en holograma:
   - las notas y sus enlaces (`[[enlaces]]` y enlaces Markdown);
   - las más conectadas;
@@ -29,7 +29,18 @@ Un puerto espacial 3D low poly donde ves trabajar en directo a tus agentes de **
 - **📣 Llama a los que descansan.** «Llamar» hace que un agente que está en casa vuelva corriendo a su mesa y te abre su ventana.
 - **🗑 Borra agentes.** La sesión se mueve a `~/.rsc-city/papelera/` (recuperable) y desaparece de la ciudad.
 - **▦ Proyectos.** «Ver todos» (o la tecla `P`) enseña todas las torres en fichas: líneas (en git y fuera de git), plantas, agentes por estado, notas del cerebro y última actividad. Desde ahí vas a la torre, abres un agente nuevo o abres la carpeta en VS Code o en el Finder.
-- Lanzaderas que flotan por las pistas de luz, cargueros que cruzan el cielo y un planeta de fondo.
+- **🎨 Cuatro estilos** (arriba a la derecha, se guarda en el navegador o con `?style=`):
+  - 🪐 `space`, **Puerto espacial**: plataforma flotante, lanzaderas y anillo orbital.
+  - 🏙️ `urban`, **Ciudad**: isla con playa, pasos de cebra, semáforos, coches, taxis, autobuses, cancha y aparcamiento.
+  - 🏰 `medieval`, **Medieval**: villa amurallada con foso, torres del homenaje, carros de caballos, mercado, molinos y antorchas.
+  - 🔴 `mars`, **Marte**: colonia entre cráteres, remolinos de polvo, rovers, invernaderos y un cohete que despega.
+  Para crear un estilo, mira `src/themes/README.md`.
+- **👁 Filtra la ciudad.** En «Proyectos», cada ficha tiene un interruptor. También hay «Todos», «Solo activos» y «Ninguno», y la ✕ de cada fila del panel. La ciudad se rehace solo con los proyectos que quieres ver.
+- **🕹️ Juega (tecla `G`).** Bajas a la calle como una persona más:
+  - `WASD` para andar, `Shift` para correr y `Espacio` para saltar.
+  - `F` para subirte al vehículo más cercano; luego `Espacio` es el freno de mano para derrapar.
+  - Atropellar peatones da puntos con combo (hasta ×8); chocar con otro coche da +50.
+  - Tienes velocímetro, minimapa y récord. `Intro` en la puerta de una torre te mete en la oficina, `M` quita el sonido y `Esc` te devuelve a la vista de la ciudad.
 
 ## Arrancar
 
@@ -73,7 +84,10 @@ server/agents.mjs    hablar con un agente, sus skills y MCPs, borrar a la papele
 server/state.mjs     token por arranque y estado propio (~/.rsc-city)
 server/api.mjs       /api/state, /api/events (SSE cada 2 s) y acciones con token
 server/index.mjs     servidor local (npx rsc-city)
-src/city.js          isla, calles, parques, casas, coches
+src/city.js          trazado común: solares, calles, barrio, tráfico, rutas a pie
+src/theme.js         elige el estilo activo
+src/themes/*.js      estilos: space, urban, medieval, mars (contrato en themes/README.md)
+src/play.js          modo juego: andar, conducir, puntos, minimapa, sonido
 src/building.js      edificio, oficina y tapa que se abre
 src/person.js        personas low poly y sus posturas
 src/basement.js      sótano con el cerebro en grafo holográfico

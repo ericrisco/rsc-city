@@ -424,7 +424,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
 // ============================================================
 // Todos los proyectos
 // ============================================================
-export function openProjectsModal(state, { demo, onGo, onNewAgent, toast } = {}) {
+export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden = new Set(), onToggle } = {}) {
   const ORDER = ['help', 'working', 'done', 'idle', 'home'];
   let sort = localStorage.getItem('rsc-psort') || 'activity';
   const m = openShell('projects', `
@@ -432,6 +432,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast } = {})
       <div class="mtitle"><div class="mname"><b>Proyectos</b><span class="count"></span></div>
       <div class="msub">Cada proyecto es una torre del puerto. Las líneas cuentan todo el código de la carpeta, también lo que git ignora.</div></div>
       <div class="mactions">
+        <span class="vis-actions"><button data-v="all" title="Poner todas las torres">Todos</button><button data-v="active" title="Solo los que tienen agentes despiertos">Solo activos</button><button data-v="none" title="Quitar todas las torres">Ninguno</button></span>
         <input class="filter" placeholder="Buscar proyecto…">
         <select class="sort"><option value="activity">Actividad reciente</option><option value="loc">Líneas de código</option><option value="agents">Agentes</option><option value="name">Nombre</option></select>
         <button class="x" title="Cerrar (Esc)">✕</button>
@@ -447,22 +448,25 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast } = {})
       sort === 'loc' ? (b.loc || 0) - (a.loc || 0)
         : sort === 'agents' ? b.agents.length - a.agents.length
           : sort === 'name' ? a.name.localeCompare(b.name) : b.lastActivity - a.lastActivity);
-    $('.count').textContent = `${state.projects.length}`;
+    const shown = state.projects.filter((p) => !hidden.has(p.id)).length;
+    $('.count').textContent = `${shown} de ${state.projects.length} en la ciudad`;
     $('.pgrid').innerHTML = list.map((p) => {
       const c = {};
       for (const a of p.agents) c[a.status] = (c[a.status] || 0) + 1;
       const ign = p.locIgnored || 0;
       const pct = p.loc ? Math.round((ign / p.loc) * 100) : 0;
-      return `<article class="pcard" data-id="${esc(p.id)}">
-        <div class="ptop"><h3>${esc(p.name)}</h3>${p.brain ? `<span class="tag brain">🧠 ${fmt(p.brain.notes)}</span>` : ''}</div>
+      const off = hidden.has(p.id);
+      return `<article class="pcard ${off ? 'off' : ''}" data-id="${esc(p.id)}">
+        <div class="ptop"><h3>${esc(p.name)}</h3>${p.brain ? `<span class="tag brain">🧠 ${fmt(p.brain.notes)}</span>` : ''}
+          <label class="vis" title="${off ? 'Fuera de la ciudad' : 'En la ciudad'}"><input type="checkbox" data-a="vis" ${off ? '' : 'checked'}><i></i></label></div>
         <p class="mpath">${esc(p.path)}</p>
         <div class="loc"><b>${p.loc == null ? '…' : fmt(p.loc)}</b> líneas
-          ${p.loc ? `<div class="bar"><i style="width:${100 - pct}%"></i></div><small>${fmt(p.locTracked)} en git · ${fmt(ign)} fuera de git (${pct} %)</small>` : ''}</div>
+          ${p.loc ? `<div class="bar"><i style="width:${100 - pct}%"></i></div>${p.locTracked || ign ? `<small>${fmt(p.locTracked)} en git · ${fmt(ign)} fuera de git (${pct} %)</small>` : ''}` : ''}</div>
         <div class="pstats"><span><b>${p.floors}</b> plantas</span><span><b>${p.agents.length}</b> mesas</span><span><b>${p.sessions}</b> sesiones</span><span><b>${p.commits ?? 0}</b> commits</span></div>
         <div class="pagents">${ORDER.filter((s) => c[s]).map((s) => `<span class="pill ${s}">${c[s]} ${STATUS_LABEL[s].toLowerCase()}</span>`).join('') || '<span class="none">Sin agentes estos días</span>'}</div>
         <div class="pfoot"><small>${p.lastActivity ? 'Activo ' + esc(timeAgo(state.now - p.lastActivity)) : ''}</small>
           <div class="pbtns">
-            <button data-a="go">Ir a la torre</button>
+            ${off ? '' : '<button data-a="go">Ir a la torre</button>'}
             <button data-a="new" title="Abrir una sesión nueva">＋ Agente</button>
             ${demo ? '' : '<button data-a="code" title="Abrir en VS Code">Code</button><button data-a="finder" title="Abrir la carpeta">📁</button>'}
           </div></div>
@@ -472,12 +476,30 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast } = {})
   $('.filter').addEventListener('input', render);
   $('.filter').addEventListener('keydown', (e) => e.stopPropagation());
   $('.sort').addEventListener('change', (e) => { sort = e.target.value; localStorage.setItem('rsc-psort', sort); render(); });
+  m.querySelector('.vis-actions').addEventListener('click', (e) => {
+    const v = e.target.closest('button')?.dataset.v;
+    if (!v) return;
+    const all = state.projects.map((p) => p.id);
+    if (v === 'all') onToggle?.(all, false);
+    if (v === 'none') onToggle?.(all, true);
+    if (v === 'active') {
+      const awake = (p) => p.agents.some((a) => a.status !== 'home');
+      onToggle?.(state.projects.filter(awake).map((p) => p.id), false);
+      onToggle?.(state.projects.filter((p) => !awake(p)).map((p) => p.id), true);
+    }
+    render();
+  });
   $('.pgrid').addEventListener('click', async (e) => {
     const card = e.target.closest('.pcard');
     if (!card) return;
+    if (e.target.closest('.vis')) {
+      if (e.target.matches('input')) { onToggle?.(card.dataset.id, !e.target.checked); render(); }
+      return;
+    }
     const p = state.projects.find((x) => x.id === card.dataset.id);
     const a = e.target.closest('button')?.dataset.a;
     if (a === 'new') { onNewAgent?.(p); return; }
+    if (hidden.has(p.id)) { onToggle?.(p.id, false); render(); toast?.(`${p.name} vuelve a la ciudad`, 'done'); return; }
     if (a === 'code' || a === 'finder') {
       try { await api('/api/open', { project: p.path, app: a }); toast?.(a === 'code' ? `Abriendo ${p.name} en VS Code` : `Abriendo la carpeta de ${p.name}`, 'done'); }
       catch (err) { toast?.(err.message, 'help'); }

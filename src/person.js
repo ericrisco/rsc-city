@@ -5,7 +5,7 @@ import { COLORS, mat, box, rng, pick, hash, logoTexture } from './kit.js';
 
 const SEAT_DROP = 0.48; // cuánto baja el cuerpo al sentarse
 
-export function createPerson(id, provider, { small = false } = {}) {
+export function createPerson(id, provider, { small = false, shirt: shirtColor = null, logo = true, cap = null } = {}) {
   const r = rng(hash(id));
   const root = new THREE.Group();
   const body = new THREE.Group(); // lo que sube y baja al sentarse
@@ -13,7 +13,7 @@ export function createPerson(id, provider, { small = false } = {}) {
 
   const skin = mat(pick(COLORS.skin, r));
   const hairCol = pick(COLORS.hair, r);
-  const shirt = provider === 'codex' ? COLORS.codex : COLORS.claude;
+  const shirt = shirtColor ?? (provider === 'codex' ? COLORS.codex : COLORS.claude);
   const pants = pick(COLORS.pants, r);
 
   // piernas
@@ -44,7 +44,7 @@ export function createPerson(id, provider, { small = false } = {}) {
   const badgeBack = badge.clone();
   badgeBack.position.z = -0.141;
   badgeBack.rotation.y = Math.PI;
-  body.add(badge, badgeBack);
+  if (logo) body.add(badge, badgeBack);
 
   // cabeza
   const headG = new THREE.Group();
@@ -70,6 +70,15 @@ export function createPerson(id, provider, { small = false } = {}) {
     eye.castShadow = false;
     eye.position.set(0.055 * sx, 0.01, 0.148);
     headG.add(eye);
+  }
+  if (cap != null) {
+    // gorra (la lleva el jugador, para distinguirlo)
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.178, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(cap));
+    crown.position.y = 0.03;
+    const visor = box(0.2, 0.025, 0.16, cap);
+    visor.position.set(0, 0.04, 0.2);
+    headG.add(crown, visor);
+    hair.visible = false;
   }
   body.add(headG);
 

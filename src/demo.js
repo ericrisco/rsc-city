@@ -45,7 +45,7 @@ export function startDemo(onState) {
         if (a.status === 'working') {
           if (roll < 0.35) { a.status = 'done'; a.activity = 'Ha terminado: ' + a.title; }
           else if (roll < 0.5) { a.status = 'help'; a.activity = pick(ASK); }
-          else if (roll < 0.62 && !a.subagents.length) a.subagents = [{ id: 'sub' + Math.floor(r() * 1e6), activity: pick(ACTS) }];
+          else if (roll < 0.62 && !a.subagents.length) a.subagents = Array.from({ length: 1 + Math.floor(r() * 5) }, () => ({ id: 'sub' + Math.floor(r() * 1e6), activity: pick(ACTS) }));
           else a.subagents = [];
         } else if (a.status === 'help' || a.status === 'idle') {
           a.status = 'working'; a.activity = pick(ACTS);

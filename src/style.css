@@ -359,3 +359,70 @@ body.underground .totals, body.underground .legend { opacity: .25; }
 .panel::-webkit-scrollbar-thumb, .projects::-webkit-scrollbar-thumb, .modal ::-webkit-scrollbar-thumb { background: rgba(56, 225, 255, .18); border-radius: 4px; }
 .modal ::-webkit-scrollbar-thumb:hover { background: rgba(56, 225, 255, .35); }
 .modal * { scrollbar-color: rgba(56, 225, 255, .2) transparent; scrollbar-width: thin; }
+.alabel u { text-decoration: none; font: 700 10px var(--mono); color: #0b1020; background: var(--cyan); padding: 1px 5px; border-radius: 6px; margin-left: 2px; }
+.vis-actions { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.vis-actions button { border: 0; background: transparent; color: var(--muted); font: 600 12px inherit; font-family: inherit; padding: 8px 10px; cursor: pointer; }
+.vis-actions button:hover { background: rgba(56, 225, 255, .12); color: var(--cyan); }
+.vis-actions button + button { border-left: 1px solid var(--line); }
+.vis { position: relative; width: 38px; height: 22px; flex: none; cursor: pointer; }
+.vis input { opacity: 0; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+.vis i { position: absolute; inset: 0; border-radius: 11px; background: rgba(127, 127, 127, .3); transition: background .2s; }
+.vis i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.vis input:checked + i { background: var(--cyan); box-shadow: 0 0 12px rgba(56, 225, 255, .45); }
+.vis input:checked + i::after { transform: translateX(16px); }
+.ptop .tag.brain { margin-left: auto; }
+.pcard.off { opacity: .45; filter: saturate(.3); }
+.pcard.off:hover { opacity: .75; }
+.projects .hiddenp { margin: 6px 10px 0; font: 11px var(--mono); color: var(--muted); cursor: pointer; }
+.projects .hiddenp:hover { color: var(--cyan); }
+
+/* selector de estilo y botón de jugar */
+.styles { position: absolute; top: 18px; right: 18px; display: flex; gap: 4px; padding: 6px; transition: transform .5s, opacity .5s; }
+.styles button { border: 0; background: transparent; color: var(--muted); border-radius: 10px; padding: 6px 10px; cursor: pointer; display: flex; align-items: center; gap: 6px; font: 600 12px inherit; font-family: inherit; }
+.styles button span { font-size: 18px; filter: grayscale(.6); transition: filter .2s, transform .2s; }
+.styles button em { font-style: normal; max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .3s; }
+.styles button:hover span, .styles button.on span { filter: none; transform: scale(1.1); }
+.styles button.on { background: rgba(56, 225, 255, .14); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(56, 225, 255, .35); }
+.styles button.on em, .styles button:hover em { max-width: 90px; }
+.play { position: absolute; top: 80px; right: 18px; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; cursor: pointer; color: var(--ink); font: inherit; border-radius: 14px; background: linear-gradient(135deg, rgba(255, 138, 61, .25), rgba(239, 68, 68, .2)), var(--card); border-color: rgba(255, 138, 61, .45); transition: transform .2s, opacity .5s; }
+.play:hover { transform: translateY(-2px); box-shadow: 0 0 30px -6px rgba(255, 138, 61, .7); }
+.play span { font-size: 20px; }
+.play b { font-size: 14px; }
+.play small { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+body.inside .styles, body.inside .play { transform: translateY(-140%); opacity: 0; pointer-events: none; }
+.projects li .hide { border: 0; background: transparent; color: var(--muted); width: 20px; height: 20px; border-radius: 6px; cursor: pointer; opacity: 0; font-size: 11px; flex: none; }
+.projects li:hover .hide { opacity: .8; }
+.projects li .hide:hover { background: rgba(239, 68, 68, .2); color: #fecaca; }
+body[data-style='urban'], body[data-style='medieval'], body[data-style='mars'] { --card: rgba(14, 18, 32, .78); }
+
+/* ---------- modo juego ---------- */
+body.playing #ui > *:not(.toasts) { opacity: 0; pointer-events: none; transform: none; }
+body.playing .labels .btag { opacity: .85; }
+.hud { position: fixed; inset: 0; pointer-events: none; z-index: 6; font-family: 'Inter', system-ui, sans-serif; color: #fff; }
+.hud kbd { font: 700 11px var(--mono); background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .25); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; margin: 0 1px; }
+.hscore { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; padding: 10px 26px 12px; border-radius: 18px; background: linear-gradient(180deg, rgba(10, 14, 30, .78), rgba(10, 14, 30, .55)); border: 1px solid rgba(255, 209, 102, .35); backdrop-filter: blur(10px); box-shadow: 0 10px 40px -10px rgba(0, 0, 0, .8), 0 0 40px -18px rgba(255, 209, 102, .6); min-width: 220px; }
+.hscore small { display: block; font: 700 10px var(--mono); letter-spacing: .25em; color: #ffd166; }
+.hscore .pts { display: block; font-size: 40px; font-weight: 900; letter-spacing: -.03em; line-height: 1.05; text-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 0 24px rgba(255, 209, 102, .45); font-variant-numeric: tabular-nums; }
+.hscore .pts.pump { animation: pump .35s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pump { 0% { transform: scale(1.35); color: #ffd166; } 100% { transform: scale(1); } }
+.hscore .combo { display: block; position: relative; font: 900 14px var(--mono); color: #ef476f; letter-spacing: .1em; margin-top: 2px; min-height: 0; }
+.hscore .combo i { display: block; height: 3px; background: #ef476f; border-radius: 2px; margin-top: 3px; box-shadow: 0 0 10px #ef476f; transition: width .1s linear; }
+.hscore .best { display: block; font-style: normal; font: 10px var(--mono); color: rgba(255, 255, 255, .55); margin-top: 4px; }
+.hhint { position: absolute; left: 50%; bottom: 120px; transform: translate(-50%, 10px); padding: 10px 18px; border-radius: 14px; background: rgba(10, 14, 30, .75); border: 1px solid rgba(56, 225, 255, .35); backdrop-filter: blur(8px); font-size: 15px; opacity: 0; transition: opacity .25s, transform .25s; white-space: nowrap; }
+.hhint.on { opacity: 1; transform: translate(-50%, 0); }
+.hspeed { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .3s; }
+.hspeed.on { opacity: 1; }
+.hspeed b { font-size: 54px; font-weight: 900; font-style: italic; letter-spacing: -.04em; text-shadow: 0 3px 0 rgba(0, 0, 0, .4), 0 0 30px rgba(255, 138, 61, .5); font-variant-numeric: tabular-nums; }
+.hspeed small { font: 700 12px var(--mono); margin-left: 4px; color: #ff8a3d; }
+.hspeed i { display: block; width: 240px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .15); overflow: hidden; margin: 2px auto 0; }
+.hspeed u { display: block; height: 100%; background: linear-gradient(90deg, #ffd166, #ff8a3d, #ef476f); box-shadow: 0 0 12px #ff8a3d; }
+.hkeys { position: absolute; left: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: rgba(255, 255, 255, .8); padding: 12px 14px; border-radius: 14px; background: rgba(10, 14, 30, .55); border: 1px solid rgba(255, 255, 255, .1); backdrop-filter: blur(8px); }
+.hmini { position: absolute; right: 18px; bottom: 18px; width: 220px; height: 220px; border-radius: 50%; box-shadow: 0 12px 40px -10px rgba(0, 0, 0, .8); }
+.hflash { position: absolute; inset: 0; opacity: 0; }
+.hflash.on { animation: hflash .35s ease-out; }
+@keyframes hflash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.hpop { font: 900 26px 'Inter', system-ui, sans-serif; color: #ffd166; text-shadow: 0 3px 0 #7a3b00, 0 0 18px rgba(255, 209, 102, .8); text-align: center; white-space: nowrap; animation: popin .35s cubic-bezier(.2, 1.8, .4, 1); pointer-events: none; }
+.hpop small { display: block; font-size: 14px; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .5); letter-spacing: .06em; }
+.hpop i { display: block; font-style: normal; font-size: 16px; color: #ef476f; text-shadow: 0 2px 0 #4a0012; }
+.hpop.big { font-size: 38px; }
+@keyframes popin { 0% { transform: scale(.2); } 100% { transform: scale(1); } }

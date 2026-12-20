@@ -12,7 +12,7 @@ export function agentName(id) {
   return NAMES[h % NAMES.length];
 }
 
-export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, onProjects, onAgent, onSummon, onNewAgent, demo }) {
+export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, onProjects, onAgent, onSummon, onNewAgent, onHide, onStyle, onPlay, themes = [], style, demo }) {
   const root = document.getElementById('ui');
   root.innerHTML = `
     <header class="brand card">
@@ -24,8 +24,10 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
         <p><span class="live"></span><span class="livetxt">${demo ? 'Modo demo' : 'Puerto espacial · en directo'}</span></p>
       </div>
     </header>
+    <div class="styles card">${themes.map((t) => `<button data-s="${t.id}" class="${t.id === style ? 'on' : ''}" title="${t.name}"><span>${t.icon}</span><em>${t.name}</em></button>`).join('')}</div>
+    <button class="play card" title="Bajar a la ciudad y moverte tú (tecla G)"><span>🕹️</span><b>Jugar</b><small>G</small></button>
     <section class="totals card"></section>
-    <nav class="projects card"><h2>Proyectos <button class="allp" title="Ver todos los proyectos (P)">Ver todos ↗</button></h2><ul></ul></nav>
+    <nav class="projects card"><h2>Proyectos <button class="allp" title="Ver todos los proyectos y elegir cuáles salen (P)">Filtrar ↗</button></h2><ul></ul><div class="hiddenp"></div></nav>
     <aside class="panel card"></aside>
     <div class="controls">
       <button data-a="rl" title="Girar (Q)">⟲</button>
@@ -52,9 +54,14 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
     if (a === 'zo') onZoom(0.8);
   });
   $('.allp').addEventListener('click', () => onProjects());
+  $('.hiddenp').addEventListener('click', () => onProjects());
+  $('.styles').addEventListener('click', (e) => { const b = e.target.closest('button[data-s]'); if (b && !b.classList.contains('on')) onStyle(b.dataset.s); });
+  $('.play').addEventListener('click', () => onPlay());
   $('.projects ul').addEventListener('click', (e) => {
     const li = e.target.closest('li[data-id]');
-    if (li) onOpen(li.dataset.id);
+    if (!li) return;
+    if (e.target.closest('.hide')) { e.stopPropagation(); onHide(li.dataset.id); return; }
+    onOpen(li.dataset.id);
   });
   const panel = $('.panel');
   panel.addEventListener('click', (e) => {
@@ -85,8 +92,9 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
         const dots = Object.entries(counts).filter(([, v]) => v).sort((a, b) => ORDER[a[0]] - ORDER[b[0]])
           .map(([s, v]) => `<span class="chip ${s}">${v}</span>`).join('');
         return `<li data-id="${esc(p.id)}" class="${p.id === openId ? 'on' : ''}">
-          <span class="tier">${'▮'.repeat(p.tier)}</span><span class="pname">${esc(p.name)}</span><span class="chips">${dots}</span></li>`;
+          <span class="tier">${'▮'.repeat(p.tier)}</span><span class="pname">${esc(p.name)}</span><span class="chips">${dots}</span><button class="hide" title="Quitar de la ciudad">✕</button></li>`;
       }).join('');
+      $('.hiddenp').textContent = state.hiddenCount ? `${state.hiddenCount} fuera de la ciudad · gestionar` : '';
     },
     renderPanel(project, now) {
       if (!project) { panel.classList.remove('show'); return; }

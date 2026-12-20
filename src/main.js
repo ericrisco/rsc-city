@@ -4,15 +4,16 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createBackdrop } from './space.js';
+import { T, THEMES, setTheme } from './theme.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createCity, gridFor, decorateLot } from './city.js';
-import { createBuilding, FRONT } from './building.js';
+import { createBuilding, FRONT, tickScreens } from './building.js';
 import { createBasement, BASEMENT_H } from './basement.js';
 import { createPerson } from './person.js';
 import { updateTweens, tween, ease, rng, hash, COLORS, STATUS_LABEL } from './kit.js';
 import { createUI, agentName } from './ui.js';
 import { startDemo } from './demo.js';
+import { createPlay } from './play.js';
 import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen } from './modals.js';
 import './style.css';
 
@@ -28,7 +29,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = T.lights.exposure ?? 1.0;
 app.appendChild(renderer.domElement);
 
 const labels = new CSS2DRenderer();
@@ -41,13 +42,16 @@ let viewSize = 90;
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 6000);
 scene.add(camera);
 // fondo espacial pegado a la cámara: estrellas, nebulosas y planeta
-const backdrop = createBackdrop();
+const backdrop = T.backdrop ? T.backdrop() : { group: new THREE.Group(), update() {} };
+document.body.style.setProperty('background', T.css, 'important');
+document.body.dataset.style = T.id;
 camera.add(backdrop.group);
 
 // bloom: todo lo que es neón brilla
 const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.75, 0.55, 0.92);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), ...(T.bloom || [0.75, 0.55, 0.92]));
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const ELEV = Math.atan(1 / Math.SQRT2); // isométrico de verdad (35,26°)
@@ -74,6 +78,7 @@ function resize() {
   composer.setPixelRatio(Math.min(2, devicePixelRatio));
   composer.setSize(innerWidth, innerHeight);
   labels.setSize(innerWidth, innerHeight);
+  play?.resize();
 }
 addEventListener('resize', resize);
 
@@ -90,12 +95,13 @@ function placeCamera() {
 
 // luces
 // luz de estrella cálida + rebote azul del planeta + contraluz cian
-const hemi = new THREE.HemisphereLight(0xb8c8ff, 0x2a1d4a, 1.1);
+const hemi = new THREE.HemisphereLight(...T.lights.hemi);
 scene.add(hemi);
-const rim = new THREE.DirectionalLight(0x5ad1ff, 0.9);
+const rim = new THREE.DirectionalLight(...T.lights.rim);
 rim.position.set(-120, 60, -160);
 scene.add(rim);
-const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
+const sun = new THREE.DirectionalLight(...T.lights.sun);
+if (T.fog) scene.fog = new THREE.Fog(...T.fog);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004;
@@ -113,6 +119,15 @@ let lastRaw = null;
 const summoned = new Map(); // agente → hasta cuándo vuelve a la oficina
 const talking = new Set(); // agentes con un mensaje tuyo en marcha
 const deleted = new Set();
+// proyectos que has quitado de la ciudad (se guarda en el navegador)
+const hiddenProjects = new Set(JSON.parse(localStorage.getItem('rsc-hidden-projects') || '[]'));
+function setProjectHidden(ids, hide) {
+  for (const id of [].concat(ids)) { if (hide) hiddenProjects.add(id); else hiddenProjects.delete(id); }
+  localStorage.setItem('rsc-hidden-projects', JSON.stringify([...hiddenProjects]));
+  if (!lastRaw) return;
+  lastState = applyOverrides(lastRaw);
+  reconcile({ ...lastState, filterChanged: true }, false);
+}
 let openId = null;
 
 const ui = createUI({
@@ -127,15 +142,30 @@ const ui = createUI({
   onAgent: (id) => openAgent(id),
   onSummon: (id) => summon(id, true),
   onNewAgent: () => { const p = currentProject(); if (p) newAgent(p); },
+  onHide: (id) => { const p = lastState?.projects.find((x) => x.id === id); setProjectHidden(id, true); if (p) ui.toast(`${p.name} fuera de la ciudad · «Filtrar» para recuperarlo`, 'done'); },
+  onStyle: (id) => { fader.classList.add('on'); setTimeout(() => setTheme(id), 380); },
+  onPlay: () => togglePlay(),
+  themes: THEMES,
+  style: T.id,
   demo: DEMO,
 });
+
+// ---------- modo juego ----------
+let play = null;
+function togglePlay() {
+  if (!play) return;
+  if (!play.active && (openId || underground)) { exitBuilding(); setTimeout(() => play.start(), 1200); return; }
+  closeModal();
+  play.toggle();
+}
 
 // ---------- acciones sobre agentes ----------
 function applyOverrides(state) {
   const now = Date.now();
   return {
     ...state,
-    projects: state.projects.map((p) => ({
+    hiddenCount: state.projects.filter((p) => hiddenProjects.has(p.id)).length,
+    projects: state.projects.filter((p) => !hiddenProjects.has(p.id)).map((p) => ({
       ...p,
       agents: p.agents.filter((a) => !deleted.has(a.id)).map((a) => {
         if (talking.has(a.id)) return { ...a, status: 'working', activity: 'Hablando contigo', idleMs: 0 };
@@ -190,7 +220,7 @@ function summon(id, andOpen) {
 
 function showProjects() {
   if (!lastState) return;
-  openProjectsModal(lastState, { demo: DEMO, onGo: (id) => enterBuilding(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
+  openProjectsModal(lastRaw, { demo: DEMO, hidden: hiddenProjects, onToggle: (ids, hide) => setProjectHidden(ids, hide), onGo: (id) => enterBuilding(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
 }
 
 function buildCity(n) {
@@ -479,7 +509,8 @@ function updateAgentLabel(rec, a) {
   rec.label.element.className = `alabel ${a.status}${rec.small ? ' small' : ''}`;
   const text = a.status === 'working' ? shortText(a.activity, rec.small ? 22 : 28) : STATUS_LABEL[a.status];
   const who = rec.small ? '' : `<em>${escapeHtml(agentName(rec.id))}</em>`;
-  rec.label.element.innerHTML = `${icon ? `<b>${icon}</b>` : '<i></i>'}${who}<span>${escapeHtml(text)}</span>`;
+  const subs = a.subagents?.length || 0;
+  rec.label.element.innerHTML = `${icon ? `<b>${icon}</b>` : '<i></i>'}${who}<span>${escapeHtml(text)}</span>${subs ? `<u title="Subagentes: una pantalla más cada uno">▣ ${subs}</u>` : ''}`;
   rec.label.visible = openId === rec.projectId && (rec.where === 'office' || rec.where === 'walking');
 }
 
@@ -488,10 +519,31 @@ function shortText(s, n) {
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 }
 
+function removeBuilding(id) {
+  const entry = buildings.get(id);
+  if (!entry) return;
+  if (openId === id) { openId = null; document.body.classList.remove('inside'); ui.renderPanel(null); }
+  scene.remove(entry.b.group);
+  disposeLabels(entry.b.group);
+  if (entry.basement) { scene.remove(entry.basement.group); entry.basement.dispose(); }
+  city.group.remove(entry.deco);
+  buildings.delete(id);
+  for (const rec of [...people.values()]) {
+    if (rec.projectId !== id) continue;
+    rec.person.root.parent?.remove(rec.person.root);
+    disposeLabels(rec.person.root);
+    for (const h of city.houses) h.residents.delete(rec.id);
+    people.delete(rec.id);
+  }
+}
+
 function reconcile(state, firstLoad) {
   const projects = state.projects;
   const n = gridFor(projects.length);
-  if (!city || n > city.n) buildCity(n);
+  if (!city || n > city.n || (n < city.n && state.filterChanged)) { buildCity(n); firstLoad = true; }
+  // torres de proyectos que ya no están (filtrados u olvidados)
+  const ids = new Set(projects.map((p) => p.id));
+  for (const id of [...buildings.keys()]) if (!ids.has(id)) removeBuilding(id);
   const seenAgents = new Set();
   const takenLots = new Map([...buildings].map(([id, e]) => [id, e.lot]));
 
@@ -501,17 +553,11 @@ function reconcile(state, firstLoad) {
     updateBuildingTag(entry, project);
     const b = entry.b;
     const flat = [];
-    for (const a of project.agents) {
-      flat.push({ ...a, small: false });
-      for (const s of a.subagents || []) {
-        flat.push({ ...a, id: a.id + '/' + s.id, activity: s.activity, status: a.status === 'home' ? 'home' : 'working', idleMs: 0, small: true, parent: a.id, subagents: [] });
-      }
-    }
+    for (const a of project.agents) flat.push({ ...a, small: false });
     for (const a of flat) {
       seenAgents.add(a.id);
       let rec = people.get(a.id);
       const action = poseFor(a);
-      if (a.small) { handleSubagent(a, rec, b, project.id); continue; }
       if (!rec) {
         const person = createPerson(a.id, a.provider, { small: a.small });
         person.root.userData.agentId = a.id;
@@ -552,6 +598,11 @@ function reconcile(state, firstLoad) {
       rec.status = a.status;
       updateAgentLabel(rec, a);
     }
+    // subagentes = pantallas extra en la mesa de su agente
+    for (const d of b.desks) {
+      const owner = d.takenBy && people.get(d.takenBy);
+      d.setSubs(owner && owner.where === 'office' && owner.desk === d && owner.status !== 'home' ? owner.agent?.subagents || [] : []);
+    }
   }
   // agentes que ya no están en la lista
   for (const rec of people.values()) {
@@ -570,9 +621,7 @@ function reconcile(state, firstLoad) {
   const used = new Set([...buildings.values()].map((e) => lotIndexOf(e.lot)));
   city.lots.forEach((lot, i) => {
     if (!used.has(i) && !parks.has(i)) {
-      const before = city.group.children.length;
-      city.parkLot(lot);
-      parks.set(i, city.group.children[before]);
+      parks.set(i, city.parkLot(lot));
     }
   });
   for (const h of city.houses) h.winMat.emissiveIntensity = h.residents.size ? 1.4 : 0;
@@ -746,6 +795,8 @@ function rotateCamera(dir) {
 }
 
 addEventListener('keydown', (e) => {
+  if (play?.active) { if (e.key === 'Escape' || e.key === 'g' || e.key === 'G') play.stop(); return; }
+  if ((e.key === 'g' || e.key === 'G') && !modalOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { togglePlay(); return; }
   if (e.key === 'Escape') { if (closeModal()) return; if (underground) exitBasement(); else exitBuilding(); return; }
   if (modalOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (e.key === 'p' || e.key === 'P') showProjects();
@@ -759,6 +810,7 @@ const ndc = new THREE.Vector2();
 let downAt = null;
 labels.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
 labels.domElement.addEventListener('pointerup', (e) => {
+  if (play?.active) return;
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
   if (e.target.closest?.('.alabel, .btag')) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -819,17 +871,18 @@ function frame() {
   const dt = Math.min(0.05, timer.getDelta());
   const t = timer.getElapsed();
   updateTweens(dt);
-  controls.update();
+  if (play?.active) play.update(dt, t); else controls.update();
   if (city) city.updateCars(dt);
+  tickScreens(dt);
   for (const rec of people.values()) rec.person.update(dt, t);
   if (underground) buildings.get(openId)?.basement?.update(dt, t);
   for (const { b, alert } of buildings.values()) {
     const pulse = alert ? 0.8 + Math.sin(t * 6) * 0.7 : 1.1;
     b.beaconMat.emissiveIntensity = pulse;
   }
-  backdrop.update(dt, camera.zoom, viewSize / 2);
+  if (!play?.active) backdrop.update(dt, camera.zoom, viewSize / 2);
   composer.render();
-  labels.render(scene, camera);
+  labels.render(scene, play?.active ? play.camera : camera);
   requestAnimationFrame(frame);
 }
 
@@ -857,6 +910,13 @@ function connect() {
   es.onopen = () => ui.offline(false);
 }
 
+play = createPlay({
+  scene, renderPass, labels: labels.domElement, backdrop, orthoCamera: camera, T,
+  getCity: () => city, getBuildings: () => buildings, getParks: () => parks,
+  onStart: () => { controls.enabled = false; },
+  onStop: () => { controls.enabled = true; placeCamera(); },
+  onEnterBuilding: (id) => enterBuilding(id),
+});
 resize();
 connect();
 frame();
@@ -870,4 +930,4 @@ function fmtLoc(n) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-window.__rscCity = { enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };
+window.__rscCity = { enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };
