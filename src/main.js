@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createBackdrop } from './space.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createCity, gridFor, decorateLot } from './city.js';
 import { createBuilding, FRONT } from './building.js';
@@ -22,7 +27,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
 app.appendChild(renderer.domElement);
 
 const labels = new CSS2DRenderer();
@@ -32,7 +37,18 @@ app.appendChild(labels.domElement);
 
 const scene = new THREE.Scene();
 let viewSize = 90;
-const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 2000);
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 6000);
+scene.add(camera);
+// fondo espacial pegado a la cámara: estrellas, nebulosas y planeta
+const backdrop = createBackdrop();
+camera.add(backdrop.group);
+
+// bloom: todo lo que es neón brilla
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.75, 0.55, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
 const ELEV = Math.atan(1 / Math.SQRT2); // isométrico de verdad (35,26°)
 let azIndex = 0;
 let az = Math.PI / 4;
@@ -54,6 +70,8 @@ function resize() {
   camera.bottom = -viewSize / 2;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  composer.setPixelRatio(Math.min(2, devicePixelRatio));
+  composer.setSize(innerWidth, innerHeight);
   labels.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', resize);
@@ -70,9 +88,13 @@ function placeCamera() {
 }
 
 // luces
-const hemi = new THREE.HemisphereLight(0xdff1ff, 0x9a8f7a, 1.25);
+// luz de estrella cálida + rebote azul del planeta + contraluz cian
+const hemi = new THREE.HemisphereLight(0xb8c8ff, 0x2a1d4a, 1.1);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+const rim = new THREE.DirectionalLight(0x5ad1ff, 0.9);
+rim.position.set(-120, 60, -160);
+scene.add(rim);
+const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004;
@@ -107,11 +129,12 @@ function buildCity(n) {
   people.clear();
   city = createCity(n);
   scene.add(city.group);
-  viewSize = city.size * 0.62;
+  viewSize = city.size * 0.74;
   const s = city.size * 0.75;
   Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 600 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.position.set(city.size * 0.35, 160, city.size * 0.55);
+  controls.target.set(0, 8, 0);
   resize();
   placeCamera();
 }
@@ -621,7 +644,7 @@ function exitBuilding() {
   const entry = buildings.get(openId);
   openId = null;
   entry?.b.close();
-  moveCamera(new THREE.Vector3(0, 0, 0), 1, 1.0);
+  moveCamera(new THREE.Vector3(0, 8, 0), 1, 1.0);
   document.body.classList.remove('inside');
   ui.renderPanel(null);
   if (lastState) reconcile(lastState, false);
@@ -688,19 +711,7 @@ function hourNow() {
 }
 
 function applyDaylight() {
-  const h = hourNow();
-  // 1 = día pleno, 0 = noche
-  const day = THREE.MathUtils.clamp(Math.min((h - 6) / 2, (21 - h) / 2), 0, 1);
-  const night = 1 - day;
-  sun.intensity = 0.35 + day * 2.1;
-  sun.color.setHex(day > 0.5 ? 0xfff1dc : 0xb8c6ff);
-  hemi.intensity = 0.95 + day * 0.35;
-  hemi.color.setHex(day > 0.5 ? 0xdff1ff : 0x8fa2d6);
-  document.body.style.setProperty('--sky1', day > 0.5 ? '#cfeaf7' : '#27335a');
-  document.body.style.setProperty('--sky2', day > 0.5 ? '#f7efe2' : '#0f1530');
-  document.body.classList.toggle('night', night > 0.5);
-  city.bulbMat.emissiveIntensity = night * 2.2;
-  for (const { b } of buildings.values()) b.setNight(night);
+  // en el espacio la luz es constante; las ventanas de las cápsulas las enciende reconcile()
 }
 
 // ---------- bucle ----------
@@ -718,7 +729,8 @@ function frame() {
     const pulse = alert ? 0.8 + Math.sin(t * 6) * 0.7 : 1.1;
     b.beaconMat.emissiveIntensity = pulse;
   }
-  renderer.render(scene, camera);
+  backdrop.update(dt, camera.zoom, viewSize / 2);
+  composer.render();
   labels.render(scene, camera);
   requestAnimationFrame(frame);
 }

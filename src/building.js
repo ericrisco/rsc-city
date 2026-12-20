@@ -1,7 +1,7 @@
 // Un edificio por proyecto. Plantas macizas abajo, la oficina arriba
 // y una tapa con bisagra que se abre como la de una caja.
 import * as THREE from 'three';
-import { COLORS, mat, box, cyl, at, rng, hash, pick, tween, ease } from './kit.js';
+import { COLORS, SPACE, mat, box, cyl, at, rng, hash, pick, tween, ease, neon, neonBox, neonFrame } from './kit.js';
 
 export const FLOOR_H = 2.6;
 export const OFFICE_H = 3.0;
@@ -70,8 +70,11 @@ export function createBuilding(project, agentCount) {
   const r = rng(hash(project.id));
   const W = buildingSize(agentCount);
   const floors = project.floors ?? project.tier - 1; // plantas macizas = tamaño del código
-  const facade = pick(COLORS.facades, r);
-  const roofCol = pick(COLORS.roofs, r);
+  // torre de casco blanco; cada proyecto tiene su color de neón
+  const facade = SPACE.hull;
+  const accent = pick(SPACE.accents, r);
+  const roofCol = 0x3a4252;
+  const metal = { metalness: 0.35, roughness: 0.42 };
   const group = new THREE.Group();
   group.userData.projectId = project.id;
 
@@ -79,14 +82,16 @@ export function createBuilding(project, agentCount) {
   const shell = new THREE.Group();
   group.add(shell);
   const windowsLit = [];
-  const winMat = new THREE.MeshStandardMaterial({ color: COLORS.glass, flatShading: true, roughness: 0.2, metalness: 0.1, emissive: 0xffd58a, emissiveIntensity: 0 });
+  const winMat = new THREE.MeshStandardMaterial({ color: 0x0b1422, roughness: 0.15, metalness: 0.4, emissive: 0x7fdcff, emissiveIntensity: 0.55 });
   windowsLit.push(winMat);
-  const base = at(box(W + 0.4, 0.3, W + 0.4, 0xd8d2c6), 0, 0.15, 0);
+  const base = at(box(W + 0.6, 0.3, W + 0.6, 0x2b313d, metal), 0, 0.15, 0);
   shell.add(base);
+  shell.add(at(neonFrame(W + 0.64, W + 0.64, accent, 1.8), 0, 0.3, 0));
   for (let f = 0; f < floors; f++) {
     const y0 = 0.3 + f * FLOOR_H;
-    shell.add(at(box(W, FLOOR_H, W, facade), 0, y0 + FLOOR_H / 2, 0));
-    shell.add(at(box(W + 0.16, 0.14, W + 0.16, 0xfaf7f0), 0, y0 + FLOOR_H, 0));
+    shell.add(at(box(W, FLOOR_H, W, facade, metal), 0, y0 + FLOOR_H / 2, 0));
+    shell.add(at(box(W + 0.2, 0.16, W + 0.2, 0x2b313d, metal), 0, y0 + FLOOR_H, 0));
+    if (f % 2 === 1 || f === floors - 1) shell.add(at(neonFrame(W + 0.24, W + 0.24, accent, 1.5, 0.05), 0, y0 + FLOOR_H + 0.1, 0));
     // ventanas en las cuatro caras
     const nWin = Math.max(2, Math.floor(W / 2.2));
     const step = W / nWin;
@@ -94,7 +99,7 @@ export function createBuilding(project, agentCount) {
       const p = -W / 2 + step * (i + 0.5);
       const wy = y0 + FLOOR_H * 0.55;
       if (f === 0 && Math.abs(p) < 1.4) continue; // hueco de la puerta
-      const ww = step * 0.62, wh = FLOOR_H * 0.48;
+      const ww = step * 0.7, wh = FLOOR_H * 0.32;
       const a = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.08), winMat); a.position.set(p, wy, W / 2 + 0.02);
       const b = a.clone(); b.position.z = -W / 2 - 0.02;
       const c = new THREE.Mesh(new THREE.BoxGeometry(0.08, wh, ww), winMat); c.position.set(W / 2 + 0.02, wy, p);
@@ -102,11 +107,21 @@ export function createBuilding(project, agentCount) {
       shell.add(a, b, c, d);
     }
   }
-  // puerta de entrada (cara +z)
+  // pilares en las esquinas
+  const shellH = floors * FLOOR_H;
+  if (floors > 0) {
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      shell.add(at(box(0.7, shellH + 0.2, 0.7, 0x3a4252, metal), sx * (W / 2), 0.3 + shellH / 2, sz * (W / 2)));
+    }
+  }
+  // compuerta de entrada (cara +z)
   const doorY = 0.3;
   if (floors > 0) {
-    shell.add(at(box(1.8, 2.1, 0.12, 0x5b6b7f), 0, doorY + 1.05, W / 2 + 0.04));
-    shell.add(at(box(2.6, 0.14, 1.2, roofCol), 0, doorY + 2.3, W / 2 + 0.55));
+    shell.add(at(box(2.0, 2.2, 0.14, 0x1a1f29, metal), 0, doorY + 1.1, W / 2 + 0.05));
+    shell.add(at(neonBox(2.3, 0.08, 0.1, accent, 2.4), 0, doorY + 2.28, W / 2 + 0.1));
+    shell.add(at(neonBox(0.08, 2.2, 0.1, accent, 2.4), -1.12, doorY + 1.1, W / 2 + 0.1));
+    shell.add(at(neonBox(0.08, 2.2, 0.1, accent, 2.4), 1.12, doorY + 1.1, W / 2 + 0.1));
+    shell.add(at(box(3.0, 0.14, 1.4, 0x2b313d, metal), 0, doorY + 2.5, W / 2 + 0.65));
   }
 
   // --- planta de oficina ---
@@ -114,22 +129,28 @@ export function createBuilding(project, agentCount) {
   const office = new THREE.Group();
   office.position.y = officeY;
   group.add(office);
-  office.add(at(box(W, 0.12, W, COLORS.floor), 0, 0.06, 0));
+  office.add(at(box(W, 0.12, W, 0x1a1f2a, { metalness: 0.4, roughness: 0.5 }), 0, 0.06, 0));
+  const floorGrid = new THREE.GridHelper(W - 0.5, Math.round(W / 1.2), accent, 0x24406a);
+  floorGrid.position.y = 0.13;
+  floorGrid.material.transparent = true;
+  floorGrid.material.opacity = 0.18;
+  office.add(floorGrid);
 
   // paredes: cada una es un grupo que se puede bajar (corte tipo maqueta)
   const walls = {};
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0xbfe3f5, transparent: true, opacity: 0.45, roughness: 0.1, emissive: 0xffd58a, emissiveIntensity: 0 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.3, emissive: 0x1b6c8a, emissiveIntensity: 0.25, depthWrite: false });
   windowsLit.push(glassMat);
   const mkWall = (len) => {
     const g = new THREE.Group();
     const low = 0.95, top = 0.45;
-    g.add(at(box(len, low, WALL_T, facade), 0, low / 2, 0));
+    g.add(at(box(len, low, WALL_T, facade, metal), 0, low / 2, 0));
+    g.add(at(neonBox(len - 0.1, 0.05, WALL_T + 0.04, accent, 1.6), 0, low, 0));
     const glass = new THREE.Mesh(new THREE.BoxGeometry(len - 0.2, OFFICE_H - low - top, 0.06), glassMat);
     glass.position.y = low + (OFFICE_H - low - top) / 2;
     g.add(glass);
     const nMul = Math.max(2, Math.floor(len / 2));
-    for (let i = 1; i < nMul; i++) g.add(at(box(0.12, OFFICE_H - low - top, 0.16, 0xfaf7f0), -len / 2 + (len / nMul) * i, glass.position.y, 0));
-    g.add(at(box(len, top, WALL_T, facade), 0, OFFICE_H - top / 2, 0));
+    for (let i = 1; i < nMul; i++) g.add(at(box(0.14, OFFICE_H - low - top, 0.18, 0x3a4252, metal), -len / 2 + (len / nMul) * i, glass.position.y, 0));
+    g.add(at(box(len, top, WALL_T, facade, metal), 0, OFFICE_H - top / 2, 0));
     return g;
   };
   walls['+z'] = mkWall(W); walls['+z'].position.set(0, 0.12, W / 2 - WALL_T / 2);
@@ -149,51 +170,76 @@ export function createBuilding(project, agentCount) {
   const loungeW = 3.4;
   const deskX0 = -half + loungeW + 0.3, deskX1 = half - 0.4;
   const deskZ0 = -half + 2.2, deskZ1 = half - 0.4;
-  interior.add(at(box(deskX1 - deskX0 + 0.4, 0.03, deskZ1 - deskZ0 + 0.3, COLORS.carpet), (deskX0 + deskX1) / 2, 0.015, (deskZ0 + deskZ1) / 2));
+  {
+    const zw = deskX1 - deskX0 + 0.4, zd = deskZ1 - deskZ0 + 0.3, zx = (deskX0 + deskX1) / 2, zz = (deskZ0 + deskZ1) / 2;
+    interior.add(at(box(zw, 0.03, zd, 0x232b3a, metal), zx, 0.015, zz));
+    for (const [w, d, x, z] of [[zw, 0.05, zx, zz - zd / 2], [zw, 0.05, zx, zz + zd / 2], [0.05, zd, zx - zw / 2, zz], [0.05, zd, zx + zw / 2, zz]]) interior.add(at(neonBox(w, 0.04, d, accent, 1.2), x, 0.04, z));
+  }
 
   // ascensor en la pared del fondo
   const elevX = (deskX0 + deskX1) / 2;
-  interior.add(at(box(1.8, 2.3, 0.1, 0xd9dde3), elevX, 1.15, -half + 0.06));
-  interior.add(at(box(0.7, 2.0, 0.06, COLORS.metal, { metalness: 0.5, roughness: 0.35 }), elevX - 0.37, 1.0, -half + 0.13));
-  interior.add(at(box(0.7, 2.0, 0.06, COLORS.metal, { metalness: 0.5, roughness: 0.35 }), elevX + 0.37, 1.0, -half + 0.13));
-  interior.add(at(box(0.5, 0.18, 0.05, 0x22c55e, { emissive: 0x22c55e, emissiveIntensity: 0.8 }), elevX, 2.2, -half + 0.14));
+  // ascensor: compuerta con marco de luz
+  interior.add(at(box(2.0, 2.5, 0.12, 0x2b313d, metal), elevX, 1.25, -half + 0.06));
+  interior.add(at(box(0.72, 2.1, 0.06, 0xb8c0cc, { metalness: 0.7, roughness: 0.3 }), elevX - 0.38, 1.05, -half + 0.14));
+  interior.add(at(box(0.72, 2.1, 0.06, 0xb8c0cc, { metalness: 0.7, roughness: 0.3 }), elevX + 0.38, 1.05, -half + 0.14));
+  interior.add(at(neonBox(1.84, 0.06, 0.06, SPACE.cyan, 2.6), elevX, 2.2, -half + 0.16));
+  interior.add(at(neonBox(0.06, 2.16, 0.06, SPACE.cyan, 2.6), elevX - 0.9, 1.08, -half + 0.16));
+  interior.add(at(neonBox(0.06, 2.16, 0.06, SPACE.cyan, 2.6), elevX + 0.9, 1.08, -half + 0.16));
   const elevatorPoint = new THREE.Vector3(elevX, 0, -half + 0.9);
 
   // rincón del café (fondo izquierda)
   const cx = -half + 0.45;
-  interior.add(at(box(0.8, 0.95, 2.6, COLORS.white), cx, 0.475, -half + 1.6));
-  interior.add(at(box(0.84, 0.06, 2.64, COLORS.woodDark), cx, 0.98, -half + 1.6));
-  interior.add(at(box(0.45, 0.55, 0.4, COLORS.dark), cx, 1.28, -half + 0.75)); // cafetera
-  interior.add(at(box(0.3, 0.06, 0.2, 0xd97757, { emissive: 0xd97757, emissiveIntensity: 0.6 }), cx + 0.2, 1.4, -half + 0.75));
+  // cantina: barra blanca, dispensador de café y replicador
+  interior.add(at(box(0.8, 0.95, 2.6, SPACE.hull, metal), cx, 0.475, -half + 1.6));
+  interior.add(at(box(0.84, 0.06, 2.64, 0x2b313d, metal), cx, 0.98, -half + 1.6));
+  interior.add(at(neonBox(0.04, 0.05, 2.6, SPACE.orange, 2), cx + 0.43, 0.9, -half + 1.6));
+  interior.add(at(box(0.45, 0.6, 0.4, 0x1a1f29, metal), cx, 1.3, -half + 0.75)); // café
+  interior.add(at(neonBox(0.3, 0.08, 0.05, SPACE.orange, 3), cx + 0.2, 1.45, -half + 0.75));
   for (let i = 0; i < 3; i++) interior.add(at(cyl(0.06, 0.05, 0.12, 8, COLORS.white), cx, 1.07, -half + 1.4 + i * 0.25));
-  interior.add(at(box(0.6, 1.8, 0.6, 0xe5e7eb), cx + 0.05, 0.9, -half + 3.3)); // nevera
+  interior.add(at(box(0.6, 1.9, 0.6, SPACE.hull, metal), cx + 0.05, 0.95, -half + 3.3)); // replicador
+  interior.add(at(neonBox(0.04, 0.9, 0.4, SPACE.cyan, 1.8), cx + 0.37, 1.2, -half + 3.3));
   // mesa alta y taburetes
-  interior.add(at(cyl(0.45, 0.45, 0.06, 10, COLORS.wood), cx + 1.6, 1.05, -half + 1.6));
-  interior.add(at(cyl(0.06, 0.06, 1.02, 6, COLORS.dark), cx + 1.6, 0.52, -half + 1.6));
-  for (const a of [0, 2.1, 4.2]) interior.add(at(cyl(0.18, 0.18, 0.7, 8, roofCol), cx + 1.6 + Math.cos(a) * 0.7, 0.35, -half + 1.6 + Math.sin(a) * 0.7));
+  interior.add(at(cyl(0.45, 0.45, 0.06, 12, SPACE.hull, metal), cx + 1.6, 1.05, -half + 1.6));
+  interior.add(at(cyl(0.06, 0.06, 1.02, 6, 0x3a4252), cx + 1.6, 0.52, -half + 1.6));
+  for (const a of [0, 2.1, 4.2]) interior.add(at(cyl(0.18, 0.18, 0.7, 8, 0x3a4252, metal), cx + 1.6 + Math.cos(a) * 0.7, 0.35, -half + 1.6 + Math.sin(a) * 0.7));
   const coffeePoint = new THREE.Vector3(cx + 0.9, 0, -half + 2.4);
 
   // zona de descanso (delante izquierda): alfombra, sofá y mesita
   const lz = half - 2.0;
-  interior.add(at(box(2.8, 0.03, 2.6, 0xf2cc8f), -half + 1.75, 0.02, lz));
+  const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.03, 24), mat(0x2a2350));
+  rug.position.set(-half + 1.75, 0.02, lz);
+  interior.add(rug);
+  const rugRing = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.03, 4, 48), neon(SPACE.violet, 2));
+  rugRing.rotation.x = Math.PI / 2;
+  rugRing.position.set(-half + 1.75, 0.05, lz);
+  interior.add(rugRing);
   const sofa = new THREE.Group();
-  sofa.add(at(box(2.2, 0.42, 0.85, 0x5c7aa6), 0, 0.21, 0));
-  sofa.add(at(box(2.2, 0.55, 0.25, 0x4f6b95), 0, 0.6, -0.32));
-  sofa.add(at(box(0.25, 0.6, 0.85, 0x4f6b95), -1.0, 0.4, 0));
-  sofa.add(at(box(0.25, 0.6, 0.85, 0x4f6b95), 1.0, 0.4, 0));
+  sofa.add(at(box(2.2, 0.42, 0.85, 0x2f3a52), 0, 0.21, 0));
+  sofa.add(at(box(2.2, 0.55, 0.25, 0x26304a), 0, 0.6, -0.32));
+  sofa.add(at(box(0.25, 0.6, 0.85, 0x26304a), -1.0, 0.4, 0));
+  sofa.add(at(box(0.25, 0.6, 0.85, 0x26304a), 1.0, 0.4, 0));
+  sofa.add(at(neonBox(2.2, 0.04, 0.04, accent, 1.6), 0, 0.43, 0.43));
   sofa.rotation.y = Math.PI / 2;
   sofa.position.set(-half + 0.55, 0, lz);
   interior.add(sofa);
-  interior.add(at(box(0.9, 0.35, 1.3, COLORS.wood), -half + 1.9, 0.175, lz));
+  interior.add(at(box(0.9, 0.35, 1.3, SPACE.hull, metal), -half + 1.9, 0.175, lz));
   interior.add(at(cyl(0.12, 0.1, 0.14, 8, 0x81b29a), -half + 1.9, 0.42, lz + 0.3));
 
-  // pizarra en la pared izquierda
-  interior.add(at(box(0.06, 1.1, 2.0, COLORS.white), -half + 0.04, 1.55, lz - 0.4 - 1.6 > -half + 3.5 ? lz - 2.0 : lz));
+  // pizarra holográfica en la pared izquierda
+  const holo = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.1), neon(SPACE.cyan, 0.9, 0.35));
+  holo.material.side = THREE.DoubleSide;
+  holo.rotation.y = Math.PI / 2;
+  holo.position.set(-half + 0.12, 1.6, lz - 0.4 - 1.6 > -half + 3.5 ? lz - 2.0 : lz);
+  interior.add(holo);
 
   // plantas en las esquinas
   const plant = (x, z, big) => {
     const g = new THREE.Group();
-    g.add(at(cyl(0.22, 0.17, 0.4, 8, 0xc4704f), 0, 0.2, 0));
+    g.add(at(cyl(0.22, 0.17, 0.4, 8, 0x2b313d, metal), 0, 0.2, 0));
+    const pr = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 4, 16), neon(SPACE.teal, 2));
+    pr.rotation.x = Math.PI / 2;
+    pr.position.y = 0.4;
+    g.add(pr);
     const n = big ? 4 : 3;
     for (let i = 0; i < n; i++) {
       const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(big ? 0.34 : 0.26, 0), mat(pick(COLORS.leaf, r)));
@@ -232,17 +278,19 @@ export function createBuilding(project, agentCount) {
         g.position.set(x, 0, deskZ);
         g.rotation.y = f === 1 ? Math.PI : 0;
         // en local la persona está en -z mirando +z
-        g.add(at(box(1.5, 0.06, 0.8, COLORS.wood), 0, 0.75, 0));
-        g.add(at(box(0.06, 0.72, 0.7, COLORS.woodDark), -0.7, 0.36, 0));
-        g.add(at(box(0.06, 0.72, 0.7, COLORS.woodDark), 0.7, 0.36, 0));
-        g.add(at(box(0.5, 0.02, 0.18, 0xe5e7eb), 0, 0.79, -0.12));
-        g.add(at(box(0.06, 0.3, 0.06, COLORS.dark), 0, 0.93, 0.22));
-        g.add(at(box(0.8, 0.48, 0.05, COLORS.dark), 0, 1.28, 0.24));
+        // consola: tablero oscuro con borde de luz y pantalla holográfica
+        g.add(at(box(1.5, 0.08, 0.8, 0x2b3240, metal), 0, 0.75, 0));
+        g.add(at(neonBox(1.5, 0.03, 0.03, accent, 1.8), 0, 0.73, -0.41));
+        g.add(at(box(1.3, 0.7, 0.12, SPACE.hull, metal), 0, 0.36, 0.3));
+        g.add(at(box(0.5, 0.02, 0.18, 0x0f1a2a), 0, 0.8, -0.12));
+        g.add(at(neonBox(0.46, 0.01, 0.14, SPACE.cyan, 0.8), 0, 0.815, -0.12));
+        g.add(at(box(0.06, 0.3, 0.06, 0x3a4252), 0, 0.93, 0.22));
+        g.add(at(box(0.84, 0.04, 0.05, 0x3a4252), 0, 1.03, 0.24));
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.4), screenMaterial('idle'));
         screen.position.set(0, 1.28, 0.21);
         screen.rotation.y = Math.PI;
         g.add(screen);
-        if (r() < 0.5) g.add(at(cyl(0.05, 0.045, 0.1, 8, pick([0xffffff, 0xe07a5f, 0x3d5a80], r)), 0.5, 0.83, -0.05));
+        if (r() < 0.5) g.add(at(cyl(0.05, 0.045, 0.1, 8, pick([0xffffff, 0xe07a5f, 0x3d5a80], r)), 0.5, 0.84, -0.05));
         // silla
         const chair = new THREE.Group();
         chair.add(at(box(0.55, 0.08, 0.5, 0x374151), 0, 0.45, 0));
@@ -284,24 +332,37 @@ export function createBuilding(project, agentCount) {
   lid.add(at(box(W + 0.3, rim, 0.18, roofCol), 0, 0.36 + rim / 2, -W / 2 - 0.06));
   lid.add(at(box(0.18, rim, W + 0.3, roofCol), W / 2 + 0.06, 0.36 + rim / 2, 0));
   lid.add(at(box(0.18, rim, W + 0.3, roofCol), -W / 2 - 0.06, 0.36 + rim / 2, 0));
-  lid.add(at(box(W - 0.6, 0.05, W - 0.6, 0x9aa0a8), 0, 0.385, 0));
+  lid.add(at(box(W - 0.6, 0.05, W - 0.6, 0x2b313d, metal), 0, 0.385, 0));
+  // plataforma de aterrizaje en el tejado
+  const padR = Math.min(W * 0.28, 3.4);
+  const padRing = new THREE.Mesh(new THREE.TorusGeometry(padR, 0.07, 4, 40), neon(accent, 2));
+  padRing.rotation.x = Math.PI / 2;
+  padRing.position.set(-W * 0.12, 0.43, -W * 0.12);
+  lid.add(padRing);
+  lid.add(at(box(0.4, 0.02, padR * 1.1, SPACE.warn), -W * 0.12 - padR * 0.3, 0.42, -W * 0.12),
+    at(box(0.4, 0.02, padR * 1.1, SPACE.warn), -W * 0.12 + padR * 0.3, 0.42, -W * 0.12),
+    at(box(padR * 0.6, 0.02, 0.4, SPACE.warn), -W * 0.12, 0.42, -W * 0.12));
   // cosas del tejado
   const nAC = 1 + Math.floor(r() * 3);
   for (let i = 0; i < nAC; i++) {
-    const ac = at(box(1.2, 0.7, 1.0, 0xd1d5db), -W / 2 + 1.5 + r() * (W - 3), 0.75, -W / 2 + 1.5 + r() * (W / 2 - 1.5));
+    const ac = at(box(1.2, 0.7, 1.0, SPACE.hull, metal), W / 2 - 1.5 - r() * 1.5, 0.75, -W / 2 + 1.5 + i * 1.6);
     lid.add(ac);
     lid.add(at(cyl(0.32, 0.32, 0.05, 10, 0x6b7280), ac.position.x, 1.12, ac.position.z));
   }
   if (r() < 0.6) {
-    const tank = at(cyl(0.7, 0.7, 1.3, 10, 0xb08968), W / 4, 1.05, W / 4);
-    lid.add(tank);
-    lid.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.78, 0.4, 10), mat(0x8d6e63)), W / 4, 1.9, W / 4));
+    // antena parabólica
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 6, 0, Math.PI * 2, 0, Math.PI / 3), mat(SPACE.hull, { side: THREE.DoubleSide, metalness: 0.3 }));
+    bowl.rotation.x = Math.PI * 0.75;
+    bowl.position.set(W / 4, 1.7, W / 4);
+    lid.add(at(cyl(0.12, 0.2, 1.3, 6, 0x3a4252), W / 4, 1.0, W / 4), bowl);
   }
   // baliza: el color dice el estado del edificio
   const beaconMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x3b82f6, emissiveIntensity: 1.2 });
   const beacon = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), beaconMat);
   beacon.position.set(-W / 2 + 0.9, 1.15, W / 2 - 0.9);
   lid.add(at(cyl(0.05, 0.05, 0.8, 6, COLORS.metal), beacon.position.x, 0.75, beacon.position.z), beacon);
+  // remate de neón alrededor de la tapa
+  lid.add(at(neonFrame(W + 0.34, W + 0.34, accent, 1.6, 0.05), 0, 0.02, 0));
 
   const height = officeY + 0.12 + OFFICE_H + 0.6;
 
@@ -357,9 +418,7 @@ export function createBuilding(project, agentCount) {
         onDone: () => { interior.visible = false; onDone?.(); },
       });
     },
-    setNight(n) {
-      for (const m of windowsLit) m.emissiveIntensity = n * (m === glassMat ? 0.35 : 0.9);
-    },
+    setNight() { /* en el espacio no hay noche */ },
     // posición de un punto local del interior en coordenadas del mundo
     toWorld(v) {
       return v.clone().add(new THREE.Vector3(0, officeY + 0.12, 0)).applyMatrix4(group.matrixWorld);

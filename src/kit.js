@@ -1,6 +1,26 @@
 // Paleta, materiales compartidos, tweens y pequeñas utilidades.
 import * as THREE from 'three';
 
+// Paleta del puerto espacial
+export const SPACE = {
+  deck: 0x2b313d,
+  deckLight: 0x3a4250,
+  deckEdge: 0x4a5363,
+  lane: 0x121722,
+  hull: 0xe3e7ee,
+  hullDark: 0x9aa3b2,
+  hullDeep: 0x1a1f29,
+  metal: 0x6b7484,
+  glassDark: 0x0f1a2a,
+  cyan: 0x38e1ff,
+  teal: 0x2dd4bf,
+  orange: 0xff8a3d,
+  magenta: 0xe879f9,
+  violet: 0x8b5cf6,
+  warn: 0xffc53d,
+  accents: [0x38e1ff, 0xff8a3d, 0xa78bfa, 0x34d399, 0xf472b6, 0xfacc15, 0x60a5fa, 0xfb7185],
+};
+
 export const COLORS = {
   grass: 0x9ccf7a,
   grassDark: 0x86bd66,
@@ -47,6 +67,67 @@ export function mat(color, opts = {}) {
     matCache.set(key, new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, metalness: 0.02, ...opts }));
   }
   return matCache.get(key);
+}
+
+// material que brilla (lo recoge el bloom): sin luz, sin tone mapping
+const neonCache = new Map();
+export function neon(color, intensity = 2.2, opacity = 1) {
+  const key = color + ':' + intensity + ':' + opacity;
+  if (!neonCache.has(key)) {
+    const c = new THREE.Color(color).multiplyScalar(intensity);
+    neonCache.set(key, new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: opacity < 1, opacity }));
+  }
+  return neonCache.get(key);
+}
+
+export function neonBox(w, h, d, color, intensity) {
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), neon(color, intensity));
+}
+
+// marco de neón: 4 tiras finas en el borde de un cuadrado (no una placa entera)
+export function neonFrame(w, d, color, intensity = 1.6, t = 0.06) {
+  const g = new THREE.Group();
+  const m = neon(color, intensity);
+  for (const [bw, bd, x, z] of [[w, t, 0, d / 2], [w, t, 0, -d / 2], [t, d, w / 2, 0], [t, d, -w / 2, 0]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(bw, t, bd), m);
+    b.position.set(x, 0, z);
+    g.add(b);
+  }
+  return g;
+}
+
+// planchas de cubierta: textura de paneles generada una vez
+let deckTex = null;
+export function deckTexture() {
+  if (deckTex) return deckTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#c9ced8';
+  g.fillRect(0, 0, 256, 256);
+  const r = rng(99);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    const v = 196 + Math.floor(r() * 26);
+    g.fillStyle = `rgb(${v},${v + 2},${v + 8})`;
+    g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
+    g.fillStyle = 'rgba(0,0,0,.25)';
+    for (const [dx, dy] of [[6, 6], [56, 6], [6, 56], [56, 56]]) g.fillRect(x * 64 + dx, y * 64 + dy, 2, 2);
+  }
+  g.strokeStyle = 'rgba(0,0,0,.35)';
+  g.lineWidth = 2;
+  for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 256); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(256, i * 64); g.stroke(); }
+  deckTex = new THREE.CanvasTexture(c);
+  deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping;
+  deckTex.colorSpace = THREE.SRGBColorSpace;
+  deckTex.anisotropy = 8;
+  return deckTex;
+}
+
+export function deckMat(color, repeat) {
+  const t = deckTexture().clone();
+  t.needsUpdate = true;
+  t.repeat.set(repeat, repeat);
+  return new THREE.MeshStandardMaterial({ color, map: t, roughness: 0.55, metalness: 0.35 });
 }
 
 export function box(w, h, d, color, opts) {

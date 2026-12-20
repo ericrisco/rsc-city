@@ -17,11 +17,11 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
   root.innerHTML = `
     <header class="brand card">
       <div class="logo">
-        <svg viewBox="0 0 32 32" width="30" height="30"><path d="M4 26V14l7-4v16M13 26V8l8-4v22M23 26V12l5 3v11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+        <svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><ellipse cx="16" cy="16" rx="14" ry="5" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-20 16 16)"/><circle cx="27" cy="11" r="1.8" fill="currentColor"/></svg>
       </div>
       <div>
         <h1>RSC City</h1>
-        <p><span class="live"></span><span class="livetxt">${demo ? 'Modo demo' : 'En directo desde tu ordenador'}</span></p>
+        <p><span class="live"></span><span class="livetxt">${demo ? 'Modo demo' : 'Puerto espacial · en directo'}</span></p>
       </div>
     </header>
     <section class="totals card"></section>

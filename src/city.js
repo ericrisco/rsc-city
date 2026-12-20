@@ -1,147 +1,208 @@
-// La ciudad: isla tipo maqueta, calles, solares, parques, barrio de casas y coches.
+// El puerto espacial: plataforma flotante, carriles de luz, lanzaderas,
+// cápsulas habitacionales, cúpulas, plataformas de aterrizaje y anillo orbital.
 import * as THREE from 'three';
-import { COLORS, mat, box, cyl, at, rng, pick } from './kit.js';
+import { COLORS, SPACE, mat, box, cyl, at, rng, pick, neon, neonBox, deckMat } from './kit.js';
 
 export const LOT = 22;
 export const ROAD = 6;
 export const P = LOT + ROAD;
-const SIDE = 3.4; // distancia del eje de la calle a la acera por la que se camina
+const SIDE = 3.4; // distancia del eje del carril a la pasarela por la que se camina
+const HOVER = 1.9; // altura de vuelo de las lanzaderas
 
 export function gridFor(count) {
   return Math.max(3, Math.ceil(Math.sqrt(count + 2)));
 }
 
 export function createCity(n) {
-  const m = n + 1; // la última fila es el barrio de casas
+  const m = n + 1; // la última fila es el barrio de cápsulas
   const group = new THREE.Group();
   const r = rng(1234 + n);
   const lamps = [];
+  const animated = []; // funciones (dt, t) de cosas que se mueven
   const W = n * P, D = m * P;
   const lotX = (i) => (i - (n - 1) / 2) * P;
   const lotZ = (j) => (j - (m - 1) / 2) * P;
   const roadX = (k) => (k - n / 2) * P;
   const roadZ = (k) => (k - m / 2) * P;
 
-  // --- isla ---
+  // --- plataforma ---
   const margin = 7;
   const sw = W + margin * 2, sd = D + margin * 2;
-  group.add(at(box(sw, 1.2, sd, COLORS.grass), 0, -0.6, 0));
-  group.add(at(box(sw - 0.6, 3.5, sd - 0.6, COLORS.slabSide), 0, -2.95, 0));
-  group.add(at(box(sw - 1.6, 3, sd - 1.6, COLORS.slabDeep), 0, -6.1, 0));
-  // rocas en el borde
-  for (let i = 0; i < 70; i++) {
-    const side = Math.floor(r() * 4);
-    const t = (r() - 0.5);
-    const x = side < 2 ? t * sw : (side === 2 ? -1 : 1) * (sw / 2 - 0.6);
-    const z = side >= 2 ? t * sd : (side === 0 ? -1 : 1) * (sd / 2 - 0.6);
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + r() * 0.9, 0), mat(r() < 0.5 ? 0xa8a29e : 0x8d8780));
-    rock.position.set(x, -0.2 - r() * 2.5, z);
-    rock.castShadow = true;
-    group.add(rock);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(sw, 1.2, sd), [
+    mat(SPACE.deckEdge), mat(SPACE.deckEdge), deckMat(SPACE.deck, sw / 7), mat(SPACE.hullDeep), mat(SPACE.deckEdge), mat(SPACE.deckEdge),
+  ]);
+  top.position.y = -0.6;
+  top.receiveShadow = true;
+  group.add(top);
+  // bordes de luz alrededor de la cubierta
+  const edge = (len, x, z, ry, y, col, k) => { const e = neonBox(len, 0.12, 0.12, col, k); e.position.set(x, y, z); e.rotation.y = ry; group.add(e); };
+  for (const [y, col, k] of [[0.02, SPACE.cyan, 2.2], [-1.05, SPACE.orange, 1.6]]) {
+    edge(sw, 0, sd / 2 + 0.02, 0, y, col, k); edge(sw, 0, -sd / 2 - 0.02, 0, y, col, k);
+    edge(sd, sw / 2 + 0.02, 0, Math.PI / 2, y, col, k); edge(sd, -sw / 2 - 0.02, 0, Math.PI / 2, y, col, k);
   }
 
-  // --- calles ---
-  const roadMat = mat(COLORS.road, { roughness: 0.95 });
+  // casco inferior escalonado con detalles
+  const layers = [[sw - 1.5, 2.6, sd - 1.5, -2.5, 0x232935], [sw - 9, 3.2, sd - 9, -5.4, 0x1c212b], [sw * 0.45, 4.5, sd * 0.45, -9.2, 0x161a22]];
+  for (const [w, h, d, y, c] of layers) {
+    const l = box(w, h, d, c, { metalness: 0.5, roughness: 0.5 });
+    l.position.y = y;
+    group.add(l);
+  }
+  // rejillas de luz y tuberías en los costados del casco
+  const l1w = sw - 1.5, l1d = sd - 1.5;
+  for (let i = 0; i < 44; i++) {
+    const side = i % 4;
+    const t = (r() - 0.5) * 0.9;
+    const along = side < 2 ? t * l1w : t * l1d;
+    const x = side < 2 ? along : (side === 2 ? -1 : 1) * (l1w / 2 + 0.05);
+    const z = side >= 2 ? along : (side === 0 ? -1 : 1) * (l1d / 2 + 0.05);
+    const kind = r();
+    let g;
+    if (kind < 0.45) g = neonBox(side < 2 ? 1.6 : 0.1, 0.18, side < 2 ? 0.1 : 1.6, r() < 0.7 ? SPACE.cyan : SPACE.orange, 1.8);
+    else if (kind < 0.75) g = box(side < 2 ? 2.4 : 0.6, 0.9, side < 2 ? 0.6 : 2.4, 0x3a4252, { metalness: 0.6 });
+    else { g = cyl(0.22, 0.22, 3 + r() * 4, 8, 0x4b5565, { metalness: 0.7 }); g.rotation.z = side < 2 ? Math.PI / 2 : 0; g.rotation.x = side < 2 ? 0 : Math.PI / 2; }
+    g.position.set(x, -2.2 - r() * 1.4, z);
+    group.add(g);
+  }
+  // motores bajo la plataforma
+  const engineGlow = [];
+  for (const [ex, ez] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) {
+    const e = cyl(2.2, 1.6, 2.2, 16, 0x2a303c, { metalness: 0.7 });
+    e.position.set(ex * sw, -12.4, ez * sd);
+    group.add(e);
+    const g = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24), neon(SPACE.cyan, 3));
+    g.rotation.x = Math.PI / 2;
+    g.position.set(ex * sw, -13.55, ez * sd);
+    group.add(g);
+    engineGlow.push(g);
+  }
+  animated.push((dt, t) => { const k = 2.6 + Math.sin(t * 7) * 0.4; for (const g of engineGlow) g.material.color.setRGB(0.22 * k, 0.88 * k, 1 * k); });
+
+  // anillo orbital alrededor del puerto (gira despacio)
+  const ringR = Math.max(sw, sd) * 0.8;
+  const ring = new THREE.Group();
+  ring.position.y = -3.5;
+  ring.rotation.x = 0.08;
+  const torus = new THREE.Mesh(new THREE.TorusGeometry(ringR, 1.1, 10, 160), mat(SPACE.hull, { metalness: 0.4, roughness: 0.4 }));
+  torus.rotation.x = Math.PI / 2;
+  torus.castShadow = true;
+  ring.add(torus);
+  const ringLight = new THREE.Mesh(new THREE.TorusGeometry(ringR - 1.15, 0.12, 6, 160), neon(SPACE.cyan, 2.4));
+  ringLight.rotation.x = Math.PI / 2;
+  ring.add(ringLight);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const pod = box(3.2, 1.6, 2.2, i % 4 === 0 ? SPACE.hullDark : SPACE.hull, { metalness: 0.4 });
+    pod.position.set(Math.cos(a) * ringR, 0, Math.sin(a) * ringR);
+    pod.rotation.y = -a;
+    ring.add(pod);
+    const lt = neonBox(0.12, 0.3, 1.6, i % 4 === 0 ? SPACE.orange : SPACE.cyan, 2.5);
+    lt.position.set(Math.cos(a) * (ringR + 1.65), 0, Math.sin(a) * (ringR + 1.65));
+    lt.rotation.y = -a;
+    ring.add(lt);
+  }
+  group.add(ring);
+  animated.push((dt) => { ring.rotation.y += dt * 0.03; });
+
+  // --- carriles de luz ---
+  const laneMat = mat(SPACE.lane, { roughness: 0.35, metalness: 0.5 });
+  const laneEdges = [];
   for (let k = 0; k <= n; k++) {
-    const g = new THREE.Mesh(new THREE.BoxGeometry(ROAD, 0.1, D + ROAD), roadMat);
+    const g = new THREE.Mesh(new THREE.BoxGeometry(ROAD, 0.1, D + ROAD), laneMat);
     g.position.set(roadX(k), 0.05, 0);
     g.receiveShadow = true;
     group.add(g);
+    for (const s of [-1, 1]) laneEdges.push([roadX(k) + s * (ROAD / 2 - 0.15), 0, D + ROAD, 0]);
   }
   for (let k = 0; k <= m; k++) {
-    const g = new THREE.Mesh(new THREE.BoxGeometry(W + ROAD, 0.1, ROAD), roadMat);
+    const g = new THREE.Mesh(new THREE.BoxGeometry(W + ROAD, 0.1, ROAD), laneMat);
     g.position.set(0, 0.051, roadZ(k));
     g.receiveShadow = true;
     group.add(g);
+    for (const s of [-1, 1]) laneEdges.push([0, roadZ(k) + s * (ROAD / 2 - 0.15), W + ROAD, Math.PI / 2]);
   }
-  // líneas discontinuas y pasos de cebra
-  const lineMat = mat(COLORS.roadLine);
-  const dash = new THREE.BoxGeometry(0.22, 0.02, 1.4);
-  const dashes = [];
-  for (let k = 0; k <= n; k++) {
-    for (let j = 0; j < m; j++) {
-      for (let s = -LOT / 2 + 2; s <= LOT / 2 - 2; s += 3) dashes.push([roadX(k), lotZ(j) + s, 0]);
-    }
+  for (const [x, z, len, ry] of laneEdges) {
+    const e = neonBox(0.08, 0.03, len, SPACE.cyan, 0.9);
+    e.position.set(x, 0.115, z);
+    e.rotation.y = ry;
+    group.add(e);
   }
-  for (let k = 0; k <= m; k++) {
-    for (let i = 0; i < n; i++) {
-      for (let s = -LOT / 2 + 2; s <= LOT / 2 - 2; s += 3) dashes.push([lotX(i) + s, roadZ(k), Math.PI / 2]);
-    }
-  }
-  const dashMesh = new THREE.InstancedMesh(dash, lineMat, dashes.length);
   const tmp = new THREE.Object3D();
-  dashes.forEach(([x, z, ry], i) => { tmp.position.set(x, 0.11, z); tmp.rotation.set(0, ry, 0); tmp.updateMatrix(); dashMesh.setMatrixAt(i, tmp.matrix); });
-  group.add(dashMesh);
-  const zebra = new THREE.BoxGeometry(0.5, 0.02, 2.2);
-  const zebras = [];
-  for (let a = 0; a <= n; a++) {
-    for (let b = 0; b <= m; b++) {
-      const x = roadX(a), z = roadZ(b);
-      for (let s = -2; s <= 2; s += 1) {
-        if (b > 0) zebras.push([x + s * 1, z - ROAD / 2 - 1.3, 0]);
-        if (a > 0) zebras.push([x - ROAD / 2 - 1.3, z + s * 1, Math.PI / 2]);
-      }
+  const instanced = (geo, material, items, y) => {
+    const im = new THREE.InstancedMesh(geo, material, items.length);
+    items.forEach(([x, z, ry], i) => { tmp.position.set(x, y, z); tmp.rotation.set(0, ry, 0); tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); });
+    group.add(im);
+    return im;
+  };
+  const dashes = [];
+  for (let k = 0; k <= n; k++) for (let j = 0; j < m; j++) for (let s = -LOT / 2 + 2; s <= LOT / 2 - 2; s += 3) dashes.push([roadX(k), lotZ(j) + s, 0]);
+  for (let k = 0; k <= m; k++) for (let i = 0; i < n; i++) for (let s = -LOT / 2 + 2; s <= LOT / 2 - 2; s += 3) dashes.push([lotX(i) + s, roadZ(k), Math.PI / 2]);
+  instanced(new THREE.BoxGeometry(0.16, 0.02, 1.2), neon(SPACE.cyan, 1.6), dashes, 0.12);
+  // cruces: chevrons de luz
+  const chev = [];
+  for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) {
+    const x = roadX(a), z = roadZ(b);
+    for (const [dx, dz, ry] of [[0, -ROAD / 2 - 1.2, 0], [0, ROAD / 2 + 1.2, 0], [-ROAD / 2 - 1.2, 0, Math.PI / 2], [ROAD / 2 + 1.2, 0, Math.PI / 2]]) {
+      if (Math.abs(x + dx) > W / 2 + ROAD / 2 || Math.abs(z + dz) > D / 2 + ROAD / 2) continue;
+      for (let s = -2; s <= 2; s++) chev.push([x + dx + (ry ? 0 : s), z + dz + (ry ? s : 0), ry]);
     }
   }
-  const zebraMesh = new THREE.InstancedMesh(zebra, lineMat, zebras.length);
-  zebras.forEach(([x, z, ry], i) => { tmp.position.set(x, 0.11, z); tmp.rotation.set(0, ry, 0); tmp.updateMatrix(); zebraMesh.setMatrixAt(i, tmp.matrix); });
-  group.add(zebraMesh);
+  instanced(new THREE.BoxGeometry(0.35, 0.02, 1.6), mat(0x3b4556), chev, 0.11);
 
-  // --- solares (acera + césped) ---
+  // --- módulos (solares) ---
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < m; j++) {
-      group.add(at(box(LOT + 0.01, 0.22, LOT + 0.01, COLORS.sidewalk), lotX(i), 0.11, lotZ(j)));
-      group.add(at(box(LOT - 1.6, 0.26, LOT - 1.6, j === m - 1 ? COLORS.grassDark : COLORS.grass), lotX(i), 0.13, lotZ(j)));
+      group.add(at(box(LOT + 0.01, 0.22, LOT + 0.01, SPACE.deckEdge, { metalness: 0.5, roughness: 0.45 }), lotX(i), 0.11, lotZ(j)));
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(LOT - 1.6, 0.26, LOT - 1.6), deckMat(j === m - 1 ? 0x323a48 : SPACE.deckLight, 3));
+      pad.position.set(lotX(i), 0.13, lotZ(j));
+      pad.receiveShadow = true;
+      group.add(pad);
     }
   }
 
-  // farolas en las esquinas de los solares
-  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd27a, emissiveIntensity: 0 });
+  // balizas de luz en las esquinas
+  const bulbMat = neon(SPACE.orange, 2.4);
   for (let a = 0; a <= n; a++) {
     for (let b = 0; b <= m; b++) {
       const x = roadX(a) + ROAD / 2 + 0.5, z = roadZ(b) + ROAD / 2 + 0.5;
       if (x > W / 2 || z > D / 2) continue;
       const lamp = new THREE.Group();
-      lamp.add(at(cyl(0.07, 0.09, 3.2, 6, COLORS.dark), 0, 1.6, 0));
-      lamp.add(at(box(0.7, 0.08, 0.08, COLORS.dark), -0.3, 3.2, 0));
-      const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), bulbMat);
-      bulb.position.set(-0.6, 3.08, 0);
-      lamp.add(bulb);
+      lamp.add(at(cyl(0.1, 0.16, 2.6, 6, SPACE.metal, { metalness: 0.7 }), 0, 1.3, 0));
+      const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), (a + b) % 2 ? bulbMat : neon(SPACE.cyan, 2.4));
+      cap.position.y = 2.75;
+      lamp.add(cap);
       lamp.position.set(x, 0.22, z);
-      lamp.rotation.y = Math.PI / 4;
       group.add(lamp);
       lamps.push(lamp);
     }
   }
 
-  // --- barrio de casas (última fila) ---
+  // --- barrio de cápsulas (última fila) ---
   const houses = [];
   for (let i = 0; i < n; i++) {
     const cx = lotX(i), cz = lotZ(m - 1);
     for (const [dx, dz] of [[-5, -4.5], [5, -4.5], [-5, 5], [5, 5]]) {
-      const h = createHouse(r);
+      const h = createPod(r);
       h.group.position.set(cx + dx, 0.26, cz + dz);
-      // la puerta mira a la calle de arriba (-z) en la fila de delante, y abajo en la de atrás
       const facing = dz < 0 ? -1 : 1;
       h.group.rotation.y = facing < 0 ? Math.PI : 0;
-      h.door = new THREE.Vector3(cx + dx, 0.26, cz + dz + facing * 3.1);
+      h.door = new THREE.Vector3(cx + dx, 0.26, cz + dz + facing * 3.2);
       h.walkZ = facing < 0 ? roadZ(m - 1) + SIDE : roadZ(m) - SIDE;
       group.add(h.group);
       houses.push(h);
     }
   }
 
-  // --- coches ---
+  // --- lanzaderas por los carriles ---
   const cars = [];
-  const nodes = (a, b) => new THREE.Vector3(roadX(a), 0.1, roadZ(b));
-  const nCars = Math.min(28, 4 + n * 4);
+  const nodes = (a, b) => new THREE.Vector3(roadX(a), HOVER, roadZ(b));
+  const nCars = Math.min(30, 5 + n * 4);
   for (let c = 0; c < nCars; c++) {
-    const car = createCar(pick(COLORS.cars, r), r() < 0.2);
+    const car = createShuttle(pick(SPACE.accents, r), r);
     group.add(car);
     const a = Math.floor(r() * (n + 1)), b = Math.floor(r() * (m + 1));
-    cars.push({ mesh: car, from: [a, b], to: null, seg: null, t: 0, speed: 6 + r() * 4, pts: null });
+    cars.push({ mesh: car, from: [a, b], pts: null, speed: 7 + r() * 5, bob: r() * 10 });
   }
-
   function neighbors([a, b]) {
     const out = [];
     if (a > 0) out.push([a - 1, b]);
@@ -150,7 +211,6 @@ export function createCity(n) {
     if (b < m) out.push([a, b + 1]);
     return out;
   }
-
   const LANE = 1.4;
   function planCar(car, prevDir) {
     const opts = neighbors(car.from).filter(([a, b]) => !(car.prev && a === car.prev[0] && b === car.prev[1]));
@@ -162,8 +222,8 @@ export function createCity(n) {
     const end = B.clone().addScaledVector(dir, -ROAD / 2).addScaledVector(right, LANE);
     const pts = [];
     if (prevDir && car.mesh.userData.placed) {
-      // giro suave por el cruce
       const p0 = car.mesh.position.clone();
+      p0.y = HOVER;
       const prevRight = new THREE.Vector3(-prevDir.z, 0, prevDir.x);
       const ctrl = A.clone().addScaledVector(prevRight, LANE).addScaledVector(right, LANE);
       if (Math.abs(prevDir.dot(dir)) > 0.9) ctrl.copy(p0.clone().add(start).multiplyScalar(0.5));
@@ -183,7 +243,17 @@ export function createCity(n) {
   }
   for (const car of cars) planCar(car, null);
 
+  // naves grandes que cruzan el cielo
+  const flyers = [];
+  for (let i = 0; i < 2; i++) {
+    const ship = createFreighter(i);
+    group.add(ship);
+    flyers.push({ mesh: ship, t: i * 0.5, speed: 0.025 + i * 0.01, axis: i, alt: 34 + i * 12 });
+  }
+
+  let time = 0;
   function updateCars(dt) {
+    time += dt;
     for (const car of cars) {
       let step = car.speed * dt;
       while (step > 0 && car.pts.length) {
@@ -192,38 +262,39 @@ export function createCity(n) {
         const d = target.clone().sub(pos);
         d.y = 0;
         const len = d.length();
-        if (len <= step) {
-          pos.x = target.x; pos.z = target.z;
-          car.pts.shift();
-          step -= len;
-        } else {
-          pos.addScaledVector(d.normalize(), step);
-          step = 0;
-        }
+        if (len <= step) { pos.x = target.x; pos.z = target.z; car.pts.shift(); step -= len; }
+        else { pos.addScaledVector(d.normalize(), step); step = 0; }
         if (len > 0.001) {
           const yaw = Math.atan2(d.x, d.z);
           let dy = yaw - car.mesh.rotation.y;
           dy = Math.atan2(Math.sin(dy), Math.cos(dy));
           car.mesh.rotation.y += dy * Math.min(1, dt * 10);
+          car.mesh.rotation.z = -dy * 0.6; // se inclina al girar
         }
       }
+      car.mesh.position.y = HOVER + Math.sin(time * 2 + car.bob) * 0.12;
       if (!car.pts.length) planCar(car, car.dir);
     }
+    const span = Math.max(sw, sd) * 1.6;
+    for (const f of flyers) {
+      f.t = (f.t + dt * f.speed) % 1;
+      const s = (f.t - 0.5) * span;
+      if (f.axis === 0) { f.mesh.position.set(s, f.alt, -sd * 0.15); f.mesh.rotation.y = Math.PI / 2; }
+      else { f.mesh.position.set(sw * 0.2, f.alt, -s); f.mesh.rotation.y = Math.PI; }
+    }
+    for (const fn of animated) fn(dt, time);
   }
 
   // --- solares para proyectos: del centro hacia fuera ---
   const lots = [];
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < m - 1; j++) lots.push({ i, j, x: lotX(i), z: lotZ(j) });
-  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) lots.push({ i, j, x: lotX(i), z: lotZ(j) });
   const cz0 = lotZ(0) + ((m - 2) * P) / 2;
   lots.sort((a, b) => Math.hypot(a.x, a.z - cz0) - Math.hypot(b.x, b.z - cz0));
 
-  // ruta a pie (por las aceras) de un punto de un solar a una casa
   function walkRoute(fromDoor, lot, house) {
-    const zs = lot.z + P / 2 - SIDE; // acera sur del solar del edificio
-    const xv = lot.x - P / 2 + SIDE; // acera oeste
-    const pts = [
+    const zs = lot.z + P / 2 - SIDE;
+    const xv = lot.x - P / 2 + SIDE;
+    return [
       fromDoor.clone(),
       new THREE.Vector3(fromDoor.x, 0.26, zs),
       new THREE.Vector3(xv, 0.26, zs),
@@ -231,142 +302,272 @@ export function createCity(n) {
       new THREE.Vector3(house.door.x, 0.26, house.walkZ),
       house.door.clone(),
     ];
-    return pts;
   }
 
+  let parkCount = 0;
   return {
     group, n, m, lots, houses, lamps, bulbMat, updateCars, walkRoute,
     size: Math.max(sw, sd),
-    parkLot(lot) { group.add(createPark(lot, r)); },
+    parkLot(lot) { group.add(createFacility(lot, r, parkCount++, animated)); },
   };
 }
 
-function createHouse(r) {
+// --- cápsula habitacional (la «casa» del agente) ---
+function createPod(r) {
   const g = new THREE.Group();
-  const wall = pick([0xfaf3e0, 0xf2d7b6, 0xdbe7e4, 0xf6d6d6, 0xe8e3f2], r);
-  const roof = pick([0xc0504d, 0x5d6d7e, 0x8e5a3c, 0x4a6fa5], r);
-  const w = 5.4, d = 4.6, h = 2.8;
-  g.add(at(box(w, h, d, wall), 0, h / 2, 0));
-  const roofGeo = new THREE.CylinderGeometry(0.01, 3.6, 2.2, 4, 1);
-  roofGeo.rotateY(Math.PI / 4);
-  const rm = new THREE.Mesh(roofGeo, mat(roof));
-  rm.scale.set(w / 4.8, 1, d / 4.8);
-  rm.position.y = h + 1.1;
-  rm.castShadow = true;
-  g.add(rm);
-  g.add(at(box(0.5, 1.3, 0.5, 0x8d6e63), 1.4, h + 1.4, 0.6));
-  g.add(at(box(1.0, 1.8, 0.1, 0x8d5a3c), 0, 0.9, d / 2 + 0.03));
-  const winMat = new THREE.MeshStandardMaterial({ color: COLORS.glass, flatShading: true, emissive: 0xffc56b, emissiveIntensity: 0 });
-  for (const x of [-1.7, 1.7]) {
-    const wv = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 0.08), winMat);
-    wv.position.set(x, 1.6, d / 2 + 0.03);
-    g.add(wv);
+  const accent = pick(SPACE.accents, r);
+  g.add(at(cyl(2.9, 3.1, 0.35, 6, SPACE.deckEdge, { metalness: 0.5 }), 0, 0.17, 0));
+  const body = cyl(2.5, 2.7, 2.6, 6, SPACE.hull, { metalness: 0.25, roughness: 0.45 });
+  body.position.y = 1.65;
+  g.add(body);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.35, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(SPACE.hullDark, { metalness: 0.4 }));
+  dome.position.y = 2.95;
+  dome.castShadow = true;
+  g.add(dome);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(2.56, 2.56, 0.16, 6, 1, true), neon(accent, 1.8));
+  band.position.y = 2.6;
+  g.add(band);
+  // puerta y ventana redonda que se enciende cuando el agente está en casa
+  g.add(at(box(1.1, 1.8, 0.2, 0x2a303c), 0, 1.25, 2.38));
+  const door = neonBox(1.25, 0.06, 0.06, accent, 2); door.position.set(0, 2.2, 2.45); g.add(door);
+  const winMat = new THREE.MeshStandardMaterial({ color: 0x0f1a2a, emissive: 0xffc56b, emissiveIntensity: 0, roughness: 0.2 });
+  for (const a of [0.9, -0.9]) {
+    const w = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), winMat);
+    w.position.set(Math.sin(a) * 2.5, 1.9, Math.cos(a) * 2.5);
+    w.rotation.y = a;
+    g.add(w);
   }
-  // seto y buzón
-  g.add(at(box(w + 1, 0.5, 0.5, 0x6aa84f), 0, 0.25, d / 2 + 1.9));
+  const ant = cyl(0.04, 0.04, 1.4, 4, SPACE.metal);
+  ant.position.set(0.8, 4.4, 0);
+  g.add(ant);
+  const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), neon(SPACE.orange, 3));
+  tip.position.set(0.8, 5.15, 0);
+  g.add(tip);
   return { group: g, winMat, residents: new Set() };
 }
 
-function createCar(color, isVan) {
+// --- lanzadera ---
+function createShuttle(accent, r) {
   const g = new THREE.Group();
-  const L = isVan ? 3.6 : 3.0;
-  g.add(at(box(1.5, 0.6, L, color), 0, 0.55, 0));
-  g.add(at(box(1.3, 0.55, isVan ? 2.6 : 1.6, isVan ? color : 0xeef6fb), 0, 1.1, isVan ? -0.3 : -0.15));
-  if (!isVan) g.add(at(box(1.32, 0.42, 1.62, COLORS.glass), 0, 1.08, -0.15));
-  for (const [x, z] of [[-0.75, L / 2 - 0.6], [0.75, L / 2 - 0.6], [-0.75, -L / 2 + 0.6], [0.75, -L / 2 + 0.6]]) {
-    const w = cyl(0.3, 0.3, 0.22, 8, 0x1f2937);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(x, 0.3, z);
-    g.add(w);
+  const body = new THREE.Group();
+  g.add(body);
+  const hullC = r() < 0.75 ? SPACE.hull : 0x2b313d;
+  body.add(at(box(1.5, 0.45, 2.6, hullC, { metalness: 0.35, roughness: 0.4 }), 0, 0, -0.1));
+  const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.75, 1.1, 4, 1), mat(hullC, { metalness: 0.35 }));
+  nose.rotation.x = Math.PI / 2;
+  nose.rotation.y = Math.PI / 4;
+  nose.scale.set(1, 1, 0.42);
+  nose.position.set(0, 0, 1.7);
+  nose.castShadow = true;
+  body.add(nose);
+  body.add(at(box(0.9, 0.32, 1.0, SPACE.glassDark, { metalness: 0.6, roughness: 0.15 }), 0, 0.34, 0.45));
+  body.add(at(neonBox(1.52, 0.06, 0.06, accent, 2.4), 0, 0.06, 0.9));
+  for (const s of [-1, 1]) {
+    const pod = cyl(0.26, 0.3, 1.2, 8, SPACE.metal, { metalness: 0.7 });
+    pod.rotation.x = Math.PI / 2;
+    body.add(at(pod, s * 0.95, -0.05, -0.8));
+    const eng = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), neon(accent, 3.5));
+    eng.position.set(s * 0.95, -0.05, -1.42);
+    eng.rotation.y = Math.PI;
+    body.add(eng);
+    // ala
+    body.add(at(box(0.7, 0.06, 0.9, hullC, { metalness: 0.35 }), s * 0.5, -0.12, -0.6));
   }
-  g.add(at(box(0.3, 0.14, 0.05, 0xfff2b0, { emissive: 0xfff2b0, emissiveIntensity: 0.6 }), -0.45, 0.6, L / 2 + 0.01));
-  g.add(at(box(0.3, 0.14, 0.05, 0xfff2b0, { emissive: 0xfff2b0, emissiveIntensity: 0.6 }), 0.45, 0.6, L / 2 + 0.01));
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.2), neon(accent, 0.9, 0.5));
+  under.rotation.x = Math.PI / 2;
+  under.position.y = -0.26;
+  body.add(under);
+  return g;
+}
+
+// --- carguero que cruza el cielo ---
+function createFreighter(i) {
+  const g = new THREE.Group();
+  const c = i ? SPACE.hullDark : SPACE.hull;
+  g.add(at(box(4, 2.2, 16, c, { metalness: 0.4 }), 0, 0, 0));
+  g.add(at(box(6, 1.2, 5, 0x3a4252, { metalness: 0.5 }), 0, -0.6, -3));
+  g.add(at(box(2.4, 1.2, 3, SPACE.glassDark), 0, 1.2, 6));
+  for (let k = 0; k < 4; k++) g.add(at(box(2.6, 1.6, 2.4, [0xe07a5f, 0x3d5a80, 0x81b29a, 0xf2cc8f][k]), 0, 1.7, -4 + k * 2.6));
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.CircleGeometry(0.8, 16), neon(i ? SPACE.orange : SPACE.cyan, 3.5));
+    e.position.set(s * 1.2, 0, -8.05);
+    e.rotation.y = Math.PI;
+    g.add(e);
+  }
+  g.add(at(neonBox(4.05, 0.1, 14, i ? SPACE.orange : SPACE.cyan, 1.6), 0, -0.4, 0));
+  g.traverse((o) => { o.castShadow = false; });
   return g;
 }
 
 export function createTree(r, scale = 1) {
   const g = new THREE.Group();
-  const kind = Math.floor(r() * 3);
-  const trunkH = 0.9 + r() * 0.6;
-  g.add(at(cyl(0.12, 0.16, trunkH, 5, COLORS.trunk), 0, trunkH / 2, 0));
+  const trunkH = 0.7 + r() * 0.5;
+  g.add(at(cyl(0.1, 0.14, trunkH, 5, COLORS.trunk), 0, trunkH / 2, 0));
   const leafMat = mat(pick(COLORS.leaf, r));
-  if (kind === 0) {
-    for (let i = 0; i < 3; i++) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.0 - i * 0.25, 1.1, 7), leafMat);
-      cone.position.y = trunkH + 0.4 + i * 0.6;
-      cone.castShadow = true;
-      g.add(cone);
-    }
-  } else {
-    const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9 + r() * 0.3, 0), leafMat);
-    blob.position.y = trunkH + 0.7;
-    blob.castShadow = true;
-    g.add(blob);
-    if (kind === 2) {
-      const b2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 0), leafMat);
-      b2.position.set(0.5, trunkH + 1.3, 0.2);
-      b2.castShadow = true;
-      g.add(b2);
-    }
-  }
+  const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75 + r() * 0.25, 0), leafMat);
+  blob.position.y = trunkH + 0.55;
+  blob.castShadow = true;
+  g.add(blob);
   g.scale.setScalar(scale * (0.85 + r() * 0.4));
   g.rotation.y = r() * Math.PI;
   return g;
 }
 
-function createPark(lot, r) {
+// jardinera hidropónica con luz
+function planter(r) {
+  const g = new THREE.Group();
+  g.add(at(box(1.8, 0.5, 1.8, 0x3a4252, { metalness: 0.5 }), 0, 0.25, 0));
+  const rim = neonBox(1.84, 0.05, 1.84, SPACE.teal, 1.4);
+  rim.position.y = 0.5;
+  g.add(rim);
+  const t = createTree(r, 0.9);
+  t.position.y = 0.5;
+  g.add(t);
+  return g;
+}
+
+// instalaciones en los módulos sin proyecto
+function createFacility(lot, r, idx, animated) {
   const g = new THREE.Group();
   g.position.set(lot.x, 0.26, lot.z);
-  const kind = Math.floor(r() * 2);
+  const kind = idx % 4;
   if (kind === 0) {
-    // estanque con caminos
-    const pond = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 0.1, 12), mat(COLORS.water, { roughness: 0.2 }));
-    pond.position.y = 0.04;
-    g.add(pond);
-    g.add(at(box(LOT - 1.6, 0.04, 1.6, COLORS.sidewalk), 0, 0.02, 7));
-  } else {
-    // plaza con fuente
-    g.add(at(box(9, 0.06, 9, COLORS.sidewalk), 0, 0.03, 0));
-    g.add(at(cyl(2.2, 2.4, 0.6, 10, 0xd6d3d1), 0, 0.3, 0));
-    g.add(at(cyl(1.9, 1.9, 0.1, 10, COLORS.water, { roughness: 0.2 }), 0, 0.58, 0));
-    g.add(at(cyl(0.3, 0.4, 1.4, 8, 0xd6d3d1), 0, 1.0, 0));
-    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
-      const bench = new THREE.Group();
-      bench.add(at(box(2, 0.12, 0.6, COLORS.wood), 0, 0.5, 0));
-      bench.add(at(box(2, 0.5, 0.1, COLORS.wood), 0, 0.8, -0.3));
-      bench.add(at(box(0.1, 0.5, 0.5, COLORS.dark), -0.85, 0.25, 0));
-      bench.add(at(box(0.1, 0.5, 0.5, COLORS.dark), 0.85, 0.25, 0));
-      bench.position.set(Math.sin(a) * 3.6, 0, Math.cos(a) * 3.6);
-      bench.rotation.y = a + Math.PI;
-      g.add(bench);
+    // plataforma de aterrizaje con una nave que despega y vuelve
+    g.add(at(cyl(8.2, 8.2, 0.12, 8, 0x2b313d, { metalness: 0.5 }), 0, 0.06, 0));
+    const ringL = new THREE.Mesh(new THREE.TorusGeometry(7.6, 0.08, 4, 48), neon(SPACE.warn, 1.8));
+    ringL.rotation.x = Math.PI / 2;
+    ringL.position.y = 0.14;
+    g.add(ringL);
+    // la «H»
+    g.add(at(box(0.6, 0.02, 4.4, SPACE.warn), -1.4, 0.13, 0), at(box(0.6, 0.02, 4.4, SPACE.warn), 1.4, 0.13, 0), at(box(2.4, 0.02, 0.6, SPACE.warn), 0, 0.13, 0));
+    const lights = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const l = new THREE.Mesh(new THREE.OctahedronGeometry(0.18), neon(SPACE.warn, 3));
+      l.position.set(Math.cos(a) * 8.4, 0.3, Math.sin(a) * 8.4);
+      g.add(l);
+      lights.push(l);
     }
+    const ship = createShuttle(SPACE.cyan, r);
+    ship.scale.setScalar(2.2);
+    g.add(ship);
+    const phase = r() * 30;
+    animated.push((dt, t) => {
+      const k = ((t + phase) % 30) / 30; // ciclo de 30 s: posada, despega, vuelve
+      let y = 1.1;
+      if (k > 0.45 && k < 0.95) { const u = (k - 0.45) / 0.5; y = 1.1 + Math.sin(u * Math.PI) * 26; }
+      ship.position.y = y;
+      ship.rotation.y = k * Math.PI * 0.6;
+      lights.forEach((l, i) => { l.visible = Math.floor(t * 4 + i) % 8 < 4 || k < 0.45; });
+    });
+  } else if (kind === 1) {
+    // cúpula hidropónica
+    g.add(at(cyl(7.4, 7.6, 0.4, 24, 0x3a4252, { metalness: 0.5 }), 0, 0.2, 0));
+    g.add(at(cyl(7, 7, 0.08, 24, 0x5a8f4e), 0, 0.42, 0));
+    for (let i = 0; i < 12; i++) {
+      const a = r() * Math.PI * 2, rad = r() * 5.6;
+      const t = createTree(r, 1.15);
+      t.position.set(Math.cos(a) * rad, 0.44, Math.sin(a) * rad);
+      g.add(t);
+    }
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(7.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.2, depthWrite: false }));
+    dome.position.y = 0.4;
+    g.add(dome);
+    const frame = new THREE.Mesh(new THREE.SphereGeometry(7.22, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fdcff, wireframe: true, transparent: true, opacity: 0.35 }));
+    frame.position.y = 0.4;
+    g.add(frame);
+    const grow = new THREE.Mesh(new THREE.TorusGeometry(7.3, 0.1, 4, 64), neon(SPACE.magenta, 2));
+    grow.rotation.x = Math.PI / 2;
+    grow.position.y = 0.45;
+    g.add(grow);
+  } else if (kind === 2) {
+    // antena de comunicaciones y paneles solares
+    const dish = new THREE.Group();
+    dish.add(at(cyl(0.5, 0.9, 4.5, 8, SPACE.hullDark, { metalness: 0.6 }), 0, 2.25, 0));
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3.2), mat(SPACE.hull, { side: THREE.DoubleSide, metalness: 0.3 }));
+    bowl.rotation.x = Math.PI * 0.7;
+    bowl.position.set(0, 5.2, 0);
+    bowl.castShadow = true;
+    dish.add(bowl);
+    const feed = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), neon(SPACE.cyan, 3));
+    feed.position.set(0, 6.1, 1.6);
+    dish.add(feed);
+    dish.position.set(-4, 0, -3);
+    g.add(dish);
+    animated.push((dt) => { dish.rotation.y += dt * 0.25; });
+    for (let i = 0; i < 3; i++) {
+      const panel = new THREE.Group();
+      panel.add(at(cyl(0.08, 0.08, 1.4, 4, SPACE.metal), 0, 0.7, 0));
+      const pv = box(4.2, 0.1, 2.2, 0x1e3a8a, { metalness: 0.8, roughness: 0.2 });
+      pv.position.y = 1.45;
+      pv.rotation.x = -0.45;
+      panel.add(pv);
+      panel.add(at(neonBox(4.24, 0.03, 0.05, SPACE.cyan, 1.2), 0, 1.5, 1.0));
+      panel.position.set(4.2, 0, -5 + i * 3.6);
+      g.add(panel);
+    }
+  } else {
+    // tanques de combustible y reactor pequeño
+    for (const [x, z] of [[-4.5, -4], [-4.5, 1], [-0.5, -4]]) {
+      const tank = cyl(1.8, 1.8, 5, 12, SPACE.hull, { metalness: 0.4 });
+      tank.position.set(x, 2.5, z);
+      g.add(tank);
+      g.add(at(new THREE.Mesh(new THREE.SphereGeometry(1.8, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(SPACE.hull, { metalness: 0.4 })), x, 5, z));
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(1.83, 1.83, 0.2, 12, 1, true), neon(SPACE.orange, 1.8));
+      band.position.set(x, 3.4, z);
+      g.add(band);
+    }
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 1), neon(SPACE.cyan, 2.2));
+    core.position.set(4, 2.4, 3);
+    g.add(core);
+    const cage = new THREE.Mesh(new THREE.IcosahedronGeometry(2, 0), new THREE.MeshBasicMaterial({ color: 0x9aa3b2, wireframe: true }));
+    cage.position.copy(core.position);
+    g.add(cage, at(cyl(2.4, 2.6, 0.6, 8, 0x3a4252, { metalness: 0.6 }), 4, 0.3, 3));
+    animated.push((dt, t) => { core.rotation.y += dt; cage.rotation.y -= dt * 0.4; core.scale.setScalar(1 + Math.sin(t * 3) * 0.06); });
   }
-  for (let i = 0; i < 9; i++) {
-    const ang = r() * Math.PI * 2, rad = 6 + r() * 3.5;
-    const t = createTree(r, 1.1);
-    t.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
-    g.add(t);
+  // jardineras y cajas alrededor
+  for (let i = 0; i < 3; i++) {
+    const p = planter(r);
+    p.position.set((r() - 0.5) * 16, 0, 8.4 * (r() < 0.5 ? -1 : 1));
+    if (kind !== 1) g.add(p);
   }
   return g;
 }
 
-// árboles y camino de entrada alrededor de un edificio
+// detalles alrededor de una torre: pasarela de entrada con luz, jardineras y cajas
 export function decorateLot(group, lot, W, r) {
   const g = new THREE.Group();
   g.position.set(lot.x, 0.26, lot.z);
-  g.add(at(box(2.4, 0.04, (LOT - 1.6) / 2 - W / 2, COLORS.sidewalk), 0, 0.02, W / 2 + ((LOT - 1.6) / 2 - W / 2) / 2));
   const free = (LOT - 1.6) / 2;
-  for (let i = 0; i < 10; i++) {
+  const pathLen = free - W / 2;
+  if (pathLen > 0.2) {
+    g.add(at(box(2.4, 0.04, pathLen, 0x4a5363, { metalness: 0.5 }), 0, 0.02, W / 2 + pathLen / 2));
+    for (const s of [-1, 1]) g.add(at(neonBox(0.08, 0.04, pathLen, SPACE.cyan, 1.4), s * 1.25, 0.05, W / 2 + pathLen / 2));
+  }
+  if (free - W / 2 < 1.6) { group.add(g); return g; }
+  const o = W / 2 + (free - W / 2) / 2;
+  for (let i = 0; i < 8; i++) {
     const side = Math.floor(r() * 4);
-    const t = (r() - 0.5) * (LOT - 3);
-    const o = W / 2 + (free - W / 2) / 2;
-    if (free - W / 2 < 1.6) break;
-    let x = side < 2 ? t : (side === 2 ? -o : o);
-    let z = side >= 2 ? t : (side === 0 ? -o : o);
-    if (side === 1 && Math.abs(x) < 2.2) continue; // no tapar la entrada
-    const tree = createTree(r, Math.min(1, (free - W / 2) / 3));
-    tree.position.set(x, 0, z);
-    g.add(tree);
+    const t = (r() - 0.5) * (LOT - 4);
+    const x = side < 2 ? t : (side === 2 ? -o : o);
+    const z = side >= 2 ? t : (side === 0 ? -o : o);
+    if (side === 1 && Math.abs(x) < 2.4) continue;
+    let item;
+    if (r() < 0.55) item = planter(r);
+    else {
+      item = new THREE.Group();
+      const n = 1 + Math.floor(r() * 3);
+      for (let k = 0; k < n; k++) {
+        const c = box(1, 0.8, 1, pick([0x5b6577, 0xd8dde5, 0x8a5a3c], r), { metalness: 0.3 });
+        c.position.set(k * 1.05 - 0.5, 0.4, (r() - 0.5) * 0.3);
+        item.add(c);
+      }
+      if (r() < 0.5) item.add(at(box(1, 0.8, 1, SPACE.warn), 0, 1.2, 0));
+    }
+    item.scale.setScalar(Math.min(1, (free - W / 2) / 3));
+    item.position.set(x, 0, z);
+    g.add(item);
   }
   group.add(g);
   return g;

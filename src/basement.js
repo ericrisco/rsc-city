@@ -1,7 +1,7 @@
 // Sótano de un proyecto RSC: el cerebro (vault de Obsidian) como grafo holográfico.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { at, box, cyl, mat, hash } from './kit.js';
+import { at, box, cyl, mat, hash, neonFrame, SPACE } from './kit.js';
 
 export const BASEMENT_H = 4.6;
 const FOLDER_COLORS = [0xa78bfa, 0x60a5fa, 0x34d399, 0xfbbf24, 0xf472b6, 0x22d3ee, 0xfb923c, 0xc084fc, 0x4ade80, 0xf87171];
@@ -18,16 +18,19 @@ export function createBasement(W) {
   const H = BASEMENT_H;
 
   // bloque de tierra con la sala recortada (sin techo: se mira desde arriba)
-  const earth = 0x6b4f3a, earthDark = 0x523a2a, grass = 0x86bd66;
+  // casco de la estación alrededor del núcleo
+  const earth = 0x262c38, earthDark = 0x1a1f29, grass = SPACE.deckLight;
   const outer = inner + soil * 2;
   group.add(at(box(outer, 1.2, outer, earthDark), 0, -H - 0.6, 0)); // suelo de tierra
   const sideWalls = {};
+  let i0 = 0;
   const mkSoil = (w, d, x, z, key) => {
     // el origen está abajo: al recortar, la tierra baja (no sube)
     const g = new THREE.Group();
     g.add(at(box(w, H, d, earth), 0, H / 2, 0));
     g.add(at(box(w, 0.35, d, grass), 0, H + 0.175, 0));
     for (let i = 0; i < 3; i++) g.add(at(box(w + 0.02, 0.12, d + 0.02, earthDark), 0, H - 1 - i * 1.2, 0));
+    g.add(at(neonFrame(w + 0.04, d + 0.04, i0++ % 2 ? SPACE.cyan : SPACE.violet, 1.6), 0, H - 2.2, 0));
     g.position.set(x, -H, z);
     group.add(g);
     sideWalls[key] = g;
