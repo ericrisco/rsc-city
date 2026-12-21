@@ -35,6 +35,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let audio = null;
   let police = null;
   let katana = null, armed = false, slashCd = 0; // katana en la mano
+  let gunOut = false, gunCd = 0, mouseFire = false; // pistola a pie
+  // punto de mira: el puntero del ratón proyectado sobre el suelo
+  const mouseNdc = new THREE.Vector2(0, 0), aimAt = new THREE.Vector3(), aimRay = new THREE.Raycaster();
+  let mouseIn = false, aimOk = false;
   let nitro = 1; // depósito de turbo (0-1)
   let shownStars = -1, bustedUntil = 0;
   let weapons = null, mgHeld = false, cannonHeld = false;
@@ -57,18 +61,19 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       <div class="hscore"><small>PUNTOS</small><b class="pts">0</b><span class="combo"></span><em class="best">Récord ${best.toLocaleString('es-ES')}</em></div>
       <div class="hstars">${[0, 1, 2, 3, 4].map(() => `<i>${icon('star', { size: 22, stroke: 2.2 })}</i>`).join('')}<u class="hbust"><b></b></u></div>
       <div class="hlife"><span class="hhp"><b></b></span><span class="hvhp"><b></b></span></div>
-      <div class="hguns"><span>${icon('zap', { size: 13 })} Ametralladora <kbd>J</kbd> / clic</span><span class="hcannon">${icon('rocket', { size: 13 })} Cañón <kbd>K</kbd> / clic derecho<i><u></u></i></span></div>
+      <div class="hguns"><span>${icon('zap', { size: 13 })} Ametralladora <kbd>J</kbd> / clic</span><span class="hcannon">${icon('rocket', { size: 13 })} Cañón <kbd>K</kbd> / clic derecho<i><u></u></i></span><span class="hgunhint">${icon('compass', { size: 13 })} Apunta con el ratón</span></div>
       <div class="hbanner"></div>
       <div class="hhint"></div>
       <div class="hspeed"><b>0</b><small>km/h</small><i><u></u></i><em class="hnitro">${icon('zap', { size: 12 })}<i><u></u></i></em></div>
       <div class="hkeys">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse</span>
         <span><kbd>⇧</kbd> correr</span><span><kbd>Espacio</kbd> saltar · freno de mano</span>
-        <span><kbd>F</kbd> subir / bajar</span><span><kbd>Q</kbd> katana · <kbd>E</kbd> o clic cortar</span>
-        <span><kbd>⇧</kbd> en coche: turbo · <kbd>H</kbd> claxon</span><span><kbd>J</kbd> ametralladora · <kbd>K</kbd> cañón</span><span><kbd>C</kbd> personalizar tu muñeco</span><span><kbd>Ratón</kbd> mirar</span><span><kbd>M</kbd> sonido</span><span><kbd>Esc</kbd> salir</span>
+        <span><kbd>F</kbd> subir / bajar</span><span><kbd>Q</kbd> katana / pistola / nada</span><span><kbd>Clic</kbd> cortar o disparar hacia el puntero</span>
+        <span><kbd>⇧</kbd> en coche: turbo · <kbd>H</kbd> claxon</span><span><kbd>J</kbd> ametralladora · <kbd>K</kbd> cañón</span><span><kbd>C</kbd> personalizar tu muñeco</span><span><kbd>Ratón</kbd> apuntar · arrastrar con clic derecho: girar cámara</span><span><kbd>M</kbd> sonido</span><span><kbd>Esc</kbd> salir</span>
       </div>
       <canvas class="hmini" width="220" height="220"></canvas>
-      <div class="hflash"></div>`;
+      <div class="hflash"></div>
+      <div class="hreticle"><i></i><i></i><i></i><i></i><b></b></div>`;
     document.body.appendChild(hud);
     mini = hud.querySelector('.hmini');
     miniCtx = mini.getContext('2d');
@@ -307,7 +312,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     weapons = createWeapons({ scene, r, sfx: { blip, noise }, onShake: (v) => { shake = Math.max(shake, v); }, hitRay, solidAt, blast });
     hp = 100; dead = false; lastHurt = -10;
     katana = makeKatana();
-    armed = false;
+    armed = false; gunOut = false; mouseFire = false;
     hint('Camina hasta un vehículo y pulsa <kbd>F</kbd>. <kbd>Q</kbd> saca la katana. Cuidado: las fechorías suben las estrellas.');
     setTimeout(() => hint(''), 6000);
   }
@@ -328,7 +333,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     for (const w of wrecks) { w.c.stunned = 0; w.c.wrecked = false; w.c.mesh.rotation.set(0, w.c.mesh.rotation.y, 0); city.releaseCar(w.c); }
     wrecks.length = 0;
     katana?.parent?.remove(katana);
-    katana = null; armed = false;
+    katana = null; armed = false; gunOut = false; mouseFire = false;
+    document.body.classList.remove('aiming');
     for (const p of peds) { if (p.parts) for (const pt of p.parts) pt.o.parent?.remove(pt.o); scene.remove(p.person.root); }
     peds = [];
     for (const f of fx) { if (f.mesh) scene.remove(f.mesh); if (f.label) { scene.remove(f.label); f.label.element.remove(); } }
@@ -427,6 +433,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         if (armed) { katana.parent?.remove(katana); armed = false; }
         player.person = person;
         if (wasArmed) setArmed(true);
+        if (gunOut) person.hold?.('gun');
       },
       onClose: () => { custom = null; keys.clear(); },
     });
@@ -443,9 +450,75 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       blip(1800, 2600, 0.12, 'sine', 0.12); noise(0.18, 0.12, 5000);
     } else katana.parent?.remove(katana);
   }
+  // punto de mira: rayo de la cámara por el puntero contra un plano a la altura del arma
+  const _aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  function updateAim() {
+    const aiming = active && !dead && (!!car || gunOut || armed);
+    document.body.classList.toggle('aiming', aiming && mouseIn);
+    aimOk = false;
+    if (!mouseIn || !player) return;
+    const base = car ? car.mesh.position : player.pos;
+    _aimPlane.constant = -(base.y + (car ? 1.2 : 1.1));
+    aimRay.setFromCamera(mouseNdc, cam);
+    if (aimRay.ray.intersectPlane(_aimPlane, aimAt) && aimAt.distanceTo(base) < 120) aimOk = true;
+    else {
+      // puntero en el cielo: apunta lejos en esa dirección
+      const d = aimRay.ray.direction;
+      const h = Math.hypot(d.x, d.z);
+      if (h > 1e-3) { aimAt.set(base.x + (d.x / h) * 80, base.y + 1.1, base.z + (d.z / h) * 80); aimOk = true; }
+    }
+    // con la pistola, el muñeco mira hacia donde apuntas
+    if (aimOk && gunOut && !car) {
+      const pr = player.person.root;
+      let dy = Math.atan2(aimAt.x - player.pos.x, aimAt.z - player.pos.z) - pr.rotation.y;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      pr.rotation.y += dy * 0.35;
+    }
+  }
+
+  // ---------- pistola ----------
+  function setGun(on) {
+    if (!player || car) return;
+    if (on && armed) setArmed(false);
+    gunOut = on;
+    player.person.hold?.(on ? 'gun' : null);
+    if (on) { blip(900, 500, 0.08, 'square', 0.1); noise(0.05, 0.1, 3000); }
+  }
+  // Q: nada → katana → pistola → nada
+  function cycleWeapon() {
+    if (car) return;
+    if (!armed && !gunOut) setArmed(true);
+    else if (armed) { setArmed(false); setGun(true); }
+    else setGun(false);
+  }
+  const playerTracer = new THREE.BoxGeometry(0.05, 0.05, 2.2);
+  function fireGun() {
+    if (!gunOut || car || dead || gunCd > 0) return;
+    gunCd = 0.2;
+    const dir = aimOk ? aimAt.clone().sub(player.pos).setY(0) : new THREE.Vector3(Math.sin(player.person.root.rotation.y), 0, Math.cos(player.person.root.rotation.y));
+    if (dir.lengthSq() < 0.01) return;
+    dir.normalize();
+    player.person.root.rotation.y = Math.atan2(dir.x, dir.z);
+    player.person.shoot?.();
+    const from = player.pos.clone().setY(player.pos.y + 1.25).addScaledVector(dir, 0.55);
+    dir.x += (r() - 0.5) * 0.03; dir.z += (r() - 0.5) * 0.03; dir.normalize();
+    const hit = hitRay(from, dir, 60);
+    const L = hit ? hit.dist : 60;
+    const m = new THREE.Mesh(playerTracer, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(3), toneMapped: false }));
+    m.position.copy(from).addScaledVector(dir, Math.min(L, 1.2));
+    m.lookAt(m.position.clone().add(dir));
+    scene.add(m);
+    fx.push({ shot: m, dir, left: L, life: 0.4, max: 0.4 });
+    if (hit) { hit.apply(dir.clone()); sparks(from.clone().addScaledVector(dir, L)); }
+    noise(0.08, 0.22, 1800);
+    blip(240, 90, 0.08, 'square', 0.12);
+    shake = Math.max(shake, 0.06);
+    police?.addHeat(3); // los disparos llaman la atención
+  }
   function attack() {
     if (!armed || car || slashCd > 0) return;
     slashCd = 0.38;
+    if (aimOk) { const dx = aimAt.x - player.pos.x, dz = aimAt.z - player.pos.z; if (dx * dx + dz * dz > 0.25) player.person.root.rotation.y = Math.atan2(dx, dz); }
     player.person.attack?.();
     const yaw = player.person.root.rotation.y;
     const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -652,8 +725,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (!active) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     keys.add(e.code);
-    if (e.code === 'KeyF') { if (car) leaveCar(); else { const c = nearestCar(); if (c) { if (armed) setArmed(false); enterCar(c); } } }
-    if (e.code === 'KeyQ' && !car) setArmed(!armed);
+    if (e.code === 'KeyF') { if (car) leaveCar(); else { const c = nearestCar(); if (c) { if (armed) setArmed(false); if (gunOut) setGun(false); enterCar(c); } } }
+    if (e.code === 'KeyQ' && !car) cycleWeapon();
     if (e.code === 'KeyC' && !car && !custom) customize();
     if (e.code === 'KeyE') attack();
     if (e.code === 'KeyH' && !e.repeat) horn();
@@ -673,25 +746,40 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (e.code === 'KeyJ') mgHeld = false;
     if (e.code === 'KeyK') cannonHeld = false;
   });
-  addEventListener('blur', () => keys.clear());
+  let mouseMG = false, mouseCannon = false;
+  addEventListener('blur', () => { keys.clear(); mouseFire = false; mouseMG = false; mouseCannon = false; });
   let drag = null;
   let down = null;
-  let mouseMG = false, mouseCannon = false;
+  // el ratón apunta: clic izquierdo dispara o corta hacia el puntero; clic derecho
+  // arrastrado gira la cámara (en un vehículo, el clic derecho es el cañón)
   labels.addEventListener('pointerdown', (e) => {
     if (!active) return;
-    if (e.button === 2) { mouseCannon = true; return; }
-    drag = [e.clientX, e.clientY]; down = [e.clientX, e.clientY];
-    if (car) mouseMG = true; // en un vehículo, mantener el clic dispara (y arrastrar apunta)
+    setMouse(e);
+    if (e.button === 2) {
+      if (car) mouseCannon = true;
+      else drag = [e.clientX, e.clientY];
+      return;
+    }
+    if (car) { mouseMG = true; return; }
+    if (gunOut) { mouseFire = true; fireGun(); return; }
+    if (armed) { attack(); return; }
+    drag = [e.clientX, e.clientY]; down = [e.clientX, e.clientY]; // sin arma: arrastrar gira la cámara
   });
+  function setMouse(e) {
+    mouseNdc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    mouseIn = true;
+    if (hud) { const rt = hud.querySelector('.hreticle'); if (rt) rt.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; }
+  }
+  document.addEventListener('mouseleave', () => { mouseIn = false; });
   labels.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });
   addEventListener('pointerup', (e) => {
-    // clic sin arrastrar = tajo (si llevas la katana)
-    if (active && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5 && armed) attack();
     drag = null; down = null;
-    if (e.button === 2) mouseCannon = false; else mouseMG = false;
+    if (e.button === 2) mouseCannon = false; else { mouseMG = false; mouseFire = false; }
   });
   addEventListener('pointermove', (e) => {
-    if (!active || !drag) return;
+    if (!active) return;
+    setMouse(e);
+    if (!drag) return;
     camYaw -= (e.clientX - drag[0]) * 0.006;
     camPitch = Math.max(0.08, Math.min(1.25, camPitch + (e.clientY - drag[1]) * 0.004));
     drag = [e.clientX, e.clientY];
@@ -707,6 +795,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (!active) return;
     time += dt;
     slashCd = Math.max(0, slashCd - dt);
+    gunCd = Math.max(0, gunCd - dt);
+    updateAim();
+    if (mouseFire) fireGun();
     const fwdIn = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     const sideIn = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let focus;
@@ -848,7 +939,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const pr = player.person.root;
       pr.position.copy(player.pos);
       const moving = Math.hypot(player.vel.x, player.vel.z) > 0.3;
-      if (moving) {
+      if (moving && !gunOut) { // con la pistola fuera, caminas sin dejar de apuntar
         const yaw = Math.atan2(player.vel.x, player.vel.z);
         let dy = yaw - pr.rotation.y;
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -996,7 +1087,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     }
 
     // armas del vehículo, explosiones y chatarra
-    if (weapons) weapons.update(dt, { mg: !!car && (mgHeld || mouseMG), cannon: !!car && (cannonHeld || mouseCannon), aimYaw: camYaw + Math.PI });
+    if (weapons) weapons.update(dt, { mg: !!car && (mgHeld || mouseMG), cannon: !!car && (cannonHeld || mouseCannon), aimYaw: camYaw + Math.PI, aimAt: car && aimOk ? aimAt : null });
     for (let i = wrecks.length - 1; i >= 0; i--) {
       const w = wrecks[i], m = w.c.mesh;
       w.t += dt;
@@ -1131,7 +1222,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     debugDrive() { if (!active || car) return false; const c = city.cars[0]; player.pos.copy(c.mesh.position); enterCar(c); return true; },
     get score() { return score; },
     // para pruebas
-    debug: { get car() { return car; }, get drive() { return drive; }, get world() { return world; }, get hp() { return hp; }, get police() { return police; }, get player() { return player; }, get peds() { return peds; }, setArmed, attack },
+    debug: { get car() { return car; }, get drive() { return drive; }, get world() { return world; }, get hp() { return hp; }, get police() { return police; }, get player() { return player; }, get peds() { return peds; }, get aim() { return { aimOk, mouseIn, gunOut, armed, at: aimAt.toArray().map((v) => +v.toFixed(1)), pos: player?.pos.toArray().map((v) => +v.toFixed(1)) }; }, get cam() { return cam; }, setArmed, attack },
     resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); },
   };
 }

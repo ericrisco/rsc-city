@@ -42,8 +42,8 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
   - Atropellar peatones da puntos con combo (hasta ×8); chocar con otro coche da +50.
   - Tienes velocímetro, minimapa y récord. `Intro` en la puerta de una torre te mete en la oficina, `M` quita el sonido y `Esc` te devuelve a la vista de la ciudad.
   - **Sal de la ciudad:** las calles siguen por puentes (o pasarelas de neón en el espacio) hasta un mundo procedural sin fin con el estilo de la ciudad: campo, pueblos, granjas y molinos; aldeas, castillos y ríos; colonias y minas en Marte; islas flotantes en el espacio.
-  - **Armas en el vehículo:** una torreta apunta hacia donde mira la cámara. Ametralladora con `J` o el clic; cañón con `K` o el clic derecho. Las explosiones lanzan coches, patrullas y peatones por los aires.
-  - **Katana a pie:** `Q` la saca, `E` o el clic corta (estilo dibujo, chispas, sin sangre). La gente huye al verla.
+  - **Armas en el vehículo:** la torreta apunta al puntero del ratón. Ametralladora con `J` o el clic; cañón con `K` o el clic derecho. Las explosiones lanzan coches, patrullas y peatones por los aires.
+  - **Se apunta con el ratón:** un punto de mira sigue al puntero y todo dispara hacia él. `Q` cambia entre katana, pistola y nada; el clic corta o dispara hacia el puntero (con la pistola caminas sin dejar de apuntar). Arrastrar con el clic derecho gira la cámara. La gente huye al ver un arma.
   - **Estrellas de búsqueda:** cada fechoría suma. Con estrellas llegan patrullas; a pie, los agentes bajan y te persiguen pistola en mano. La policía no detiene: dispara a matar desde la primera estrella (desde 2, también desde las patrullas). Si les das esquinazo, las estrellas bajan.
   - **Vida** tuya y del vehículo; si revienta, sales despedido. `⇧` en un vehículo es el turbo y `H` el claxon.
   - **En el medieval vas a caballo** y te ves montado.

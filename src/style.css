@@ -518,3 +518,16 @@ body.playing .labels .btag { opacity: .85; }
 .cz-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
 .cz-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 860px) { .cz-body { grid-template-columns: 1fr; grid-template-rows: 45% 1fr; } .cz-stage { border-right: 0; border-bottom: 1px solid var(--line); } .cz-poses span { display: none; } .cz-poses button { min-width: 36px; } }
+
+/* ---- punto de mira (modo juego) ---- */
+.hreticle { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 30; opacity: 0; transition: opacity .12s; }
+body.aiming .hreticle { opacity: 1; }
+body.aiming, body.aiming * { cursor: none !important; }
+.hreticle i { position: absolute; background: #fff; box-shadow: 0 0 6px rgba(255, 210, 122, .9), 0 0 1px #000; border-radius: 2px; }
+.hreticle i:nth-child(1) { width: 2px; height: 9px; left: -1px; top: -16px; }
+.hreticle i:nth-child(2) { width: 2px; height: 9px; left: -1px; top: 7px; }
+.hreticle i:nth-child(3) { width: 9px; height: 2px; left: -16px; top: -1px; }
+.hreticle i:nth-child(4) { width: 9px; height: 2px; left: 7px; top: -1px; }
+.hreticle b { position: absolute; width: 4px; height: 4px; left: -2px; top: -2px; border-radius: 50%; background: #ffd27a; box-shadow: 0 0 8px #ffb347; }
+.hreticle::after { content: ''; position: absolute; width: 26px; height: 26px; left: -13px; top: -13px; border: 1.5px solid rgba(255, 255, 255, .35); border-radius: 50%; }
+.hguns .hgunhint { opacity: .75; }

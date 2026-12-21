@@ -106,12 +106,21 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     turret.t.rotation.y = cur + d * Math.min(1, dt * 10);
   }
   function muzzle(obj, out) { obj.getWorldPosition(out); return out; }
-  function forward(out) { turret.t.getWorldDirection(out); out.y = 0; return out.normalize(); }
+  // si hay punto de mira (el puntero del ratón), se dispara justo hacia él
+  let aimPoint = null;
+  const _tp = new THREE.Vector3();
+  function forward(out, from) {
+    if (aimPoint && from) {
+      out.copy(aimPoint).sub(from); out.y = 0;
+      if (out.lengthSq() > 1) return out.normalize();
+    }
+    turret.t.getWorldDirection(out); out.y = 0; return out.normalize();
+  }
 
   function fireMG() {
     const m = turret.mgTips[side]; side = 1 - side;
     muzzle(m.tip, _o);
-    forward(_d);
+    forward(_d, _o);
     _d.x += (r() - 0.5) * MG_SPREAD * 2; _d.z += (r() - 0.5) * MG_SPREAD * 2; _d.y = (r() - 0.5) * 0.02;
     _d.normalize();
     const hit = hitRay(_o, _d, MG_RANGE);
@@ -133,7 +142,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
 
   function fireCannon() {
     muzzle(turret.cTip, _o);
-    forward(_d);
+    forward(_d, _o);
     const s = new THREE.Mesh(shellGeo, neon(0xffb347, 3));
     s.position.copy(_o);
     scene.add(s);
@@ -195,9 +204,14 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
   }
   const pick2 = (rr) => (rr() < 0.5 ? 0xff8a2a : 0xffd166);
 
-  function update(dt, { mg, cannon, aimYaw }) {
+  function update(dt, { mg, cannon, aimYaw, aimAt }) {
     mgCd -= dt; cannonCd -= dt;
+    aimPoint = aimAt || null;
     if (turret) {
+      if (aimPoint) {
+        turret.t.getWorldPosition(_tp);
+        aimYaw = Math.atan2(aimPoint.x - _tp.x, aimPoint.z - _tp.z);
+      }
       aim(aimYaw, dt);
       if (mg && mgCd <= 0) { mgCd = MG_RATE; fireMG(); }
       if (cannon && cannonCd <= 0) { cannonCd = CANNON_CD; fireCannon(); }
