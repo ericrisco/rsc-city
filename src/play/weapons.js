@@ -176,6 +176,15 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
   }
 
   // explosión: bola de fuego, núcleo, humo, metralla, destello de luz y onda que lo lanza todo
+  // luces de explosión: un grupo fijo que vive siempre en la escena (intensidad 0 en reposo).
+  // Añadir/quitar luces cambia el número de luces y obliga a recompilar todos los
+  // materiales: eso era el tirón de las explosiones en cadena.
+  const blastLights = Array.from({ length: 4 }, () => {
+    const l = new THREE.PointLight(0xff9a40, 0, 1, 2);
+    scene.add(l);
+    return { l, busy: 0 };
+  });
+  let nextLight = 0;
   function explode(p, R = BLAST_R, power = 1) {
     const ball = new THREE.Mesh(fireGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff7a1a).multiplyScalar(3), transparent: true, opacity: 1, toneMapped: false }));
     ball.position.copy(p); ball.position.y = Math.max(p.y, 0.8);
@@ -185,9 +194,12 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     core.position.copy(ball.position);
     scene.add(core);
     vfx.push({ kind: 'fire', m: core, life: 0.3, max: 0.3, size: R * 0.32 });
-    const light = new THREE.PointLight(0xff9a40, 80 * power, R * 5, 2);
+    const slot = blastLights[nextLight++ % blastLights.length];
+    const light = slot.l;
+    light.distance = R * 5;
     light.position.copy(ball.position).add(new THREE.Vector3(0, 1.5, 0));
-    scene.add(light);
+    light.intensity = 80 * power;
+    for (let j = vfx.length - 1; j >= 0; j--) if (vfx[j].m === light) vfx.splice(j, 1); // la luz reutilizada deja su efecto anterior
     vfx.push({ kind: 'light', m: light, life: 0.5, max: 0.5, base: 80 * power });
     for (let i = 0; i < 14; i++) {
       const m = new THREE.Mesh(smokeGeo, neon(pick2(r), 2.5));
@@ -257,6 +269,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
       }
       if (f.life <= 0) {
         if (f.kind === 'flash') f.m.visible = false;
+        else if (f.kind === 'light') f.m.intensity = 0;
         else {
           scene.remove(f.m);
           if (f.kind !== 'light' && f.m.material && f.kind !== 'tracer' && f.kind !== 'bit') f.m.material.dispose();
@@ -268,8 +281,9 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
 
   function dispose() {
     unmount();
-    for (const f of vfx) { if (f.kind === 'flash') f.m.visible = false; else scene.remove(f.m); }
+    for (const f of vfx) { if (f.kind === 'flash') f.m.visible = false; else if (f.kind !== 'light') scene.remove(f.m); }
     vfx.length = 0;
+    for (const b of blastLights) scene.remove(b.l);
   }
 
   return {

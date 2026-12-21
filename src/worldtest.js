@@ -1,5 +1,5 @@
 // Banco de pruebas del mundo exterior: la ciudad de verdad (sin edificios) + el mundo procedural,
-// un coche sencillo y una cámara de persecución. /world.html?theme=urban|medieval|mars|space
+// un coche sencillo y una cámara de persecución. /world.html?theme=urban|medieval|mars|space|wasteland
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -10,7 +10,9 @@ const q = new URLSearchParams(location.search);
 const themeId = q.get('theme') || q.get('style') || 'urban';
 // theme.js elige el estilo con ?style=: lo ponemos antes de importarlo
 if (q.get('style') !== themeId) { q.set('style', themeId); history.replaceState(null, '', '?' + q.toString()); }
-const { T } = await import('./theme.js');
+// el páramo es un mundo aparte (no es un estilo de la ciudad): su propio aspecto y su fortín en el centro
+const WASTE = themeId === 'wasteland' ? await import('./themes/wasteland/world.js') : null;
+const T = WASTE ? (await import('./themes/wasteland.js')).default : (await import('./theme.js')).T;
 const { createCity } = await import('./city.js');
 const { createWorld, cityExits, hideCitySurroundings } = await import('./world.js');
 const { rng } = await import('./kit.js');
@@ -48,13 +50,23 @@ sun.shadow.normalBias = 0.05;
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 500 });
 scene.add(sun, sun.target);
 
-// ciudad real (sin torres) y su borde
-const city = createCity(4);
-scene.add(city.group);
-const { bounds, exits } = cityExits(city);
-const restore = hideCitySurroundings(city.group, bounds);
-const world = createWorld({ scene, theme: T.id, bounds, exits, seed: Number(q.get('seed') || 7) });
-scene.add(world.group);
+// ciudad real (sin torres) y su borde; en el páramo, el fortín de chatarra
+let city, bounds, exits, restore, world;
+if (WASTE) {
+  const wl = WASTE.createWasteland({ scene, seed: Number(q.get('seed') || 1234) });
+  window.__wasteland = wl;
+  city = { group: wl.hub.group, updateCars() {} };
+  ({ bounds, exits } = wl.hub);
+  restore = () => {};
+  world = wl.world;
+} else {
+  city = createCity(4);
+  scene.add(city.group);
+  ({ bounds, exits } = cityExits(city));
+  restore = hideCitySurroundings(city.group, bounds);
+  world = createWorld({ scene, theme: T.id, bounds, exits, seed: Number(q.get('seed') || 7) });
+  scene.add(world.group);
+}
 
 // coche
 const car = T.vehicle(rng(3));

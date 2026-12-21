@@ -118,12 +118,15 @@ export const POOLS = {
   space: { citizen: 1, office: 0.4, worker: 0.2, guard: 0.05, space: 0.9, medieval: 0 },
   mars: { citizen: 0.8, office: 0.3, worker: 0.4, guard: 0.05, space: 1.2, medieval: 0 },
   medieval: { citizen: 0.15, office: 0, worker: 0.2, guard: 0, space: 0, medieval: 1.6 },
+  // páramo: mundo aparte (no es estilo de ciudad); chatarreros y saqueadores
+  wasteland: { citizen: 0.9, office: 0, worker: 0.9, guard: 0.3, space: 0, medieval: 0.45 },
 };
 export const AGENT_POOLS = {
   urban: { office: 1, citizen: 0.6 },
   space: { office: 1, citizen: 0.4, space: 0.6 },
   mars: { office: 1, citizen: 0.4, space: 0.8 },
   medieval: { medieval: 1 },
+  wasteland: { worker: 0.6, citizen: 0.6, office: 0.3 },
 };
 // objetos sueltos de otros paquetes (en unidades de persona)
 export const PROPS = {

@@ -15,7 +15,8 @@ import { updateTweens, tween, ease, rng, hash, COLORS, STATUS_LABEL } from './ki
 import { createUI, agentName } from './ui.js';
 import { startDemo } from './demo.js';
 import { createPlay } from './play.js';
-import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen } from './modals.js';
+import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen, api } from './modals.js';
+import { createWhip } from './whip.js';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
@@ -119,6 +120,7 @@ let lastRaw = null;
 // lo que el usuario acaba de hacer, antes de que lo confirmen los ficheros de sesión
 const summoned = new Map(); // agente → hasta cuándo vuelve a la oficina
 const talking = new Set(); // agentes con un mensaje tuyo en marcha
+const whipped = new Map(); // agente → hasta cuándo se le ve currando tras un latigazo
 const deleted = new Set();
 // proyectos que has quitado de la ciudad (se guarda en el navegador)
 const hiddenProjects = new Set(JSON.parse(localStorage.getItem('rsc-hidden-projects') || '[]'));
@@ -153,6 +155,19 @@ const ui = createUI({
 
 // ---------- modo juego ----------
 let play = null;
+// botón «Páramo»: entra a jugar directamente en el mundo aparte
+const paramoBtn = document.createElement('button');
+paramoBtn.className = 'card paramobtn';
+paramoBtn.title = 'Mundo aparte: desierto, bandas y chatarra (dentro del juego, N va y vuelve)';
+paramoBtn.innerHTML = `<span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20"/><path d="M4 20l4-7 3 4 3-6 6 9"/><circle cx="17" cy="5" r="2"/></svg></span><b>Páramo</b><small>N</small>`;
+paramoBtn.addEventListener('click', () => {
+  if (!play || play.active) return;
+  closeModal();
+  if (openId || underground) { exitBuilding(); setTimeout(() => play.start({ world: 'wasteland' }), 1200); }
+  else play.start({ world: 'wasteland' });
+});
+document.body.appendChild(paramoBtn);
+
 function togglePlay() {
   if (!play) return;
   if (!play.active && (openId || underground)) { exitBuilding(); setTimeout(() => play.start(), 1200); return; }
@@ -170,6 +185,7 @@ function applyOverrides(state) {
       ...p,
       agents: p.agents.filter((a) => !deleted.has(a.id)).map((a) => {
         if (talking.has(a.id)) return { ...a, status: 'working', activity: 'Hablando contigo', idleMs: 0 };
+        if ((whipped.get(a.id) || 0) > now && a.status !== 'working') return { ...a, status: 'working', activity: 'Se pone las pilas tras el latigazo', idleMs: 0 };
         if ((summoned.get(a.id) || 0) > now && a.status === 'home') return { ...a, status: 'idle', activity: 'Le has llamado: vuelve a su mesa' };
         return a;
       }),
@@ -203,6 +219,53 @@ function openAgent(id) {
       refreshView();
     },
   });
+}
+
+// ---------- modo látigo ----------
+// Dentro de una empresa, con el látigo (botón o tecla L), un clic en un agente parado
+// le da un latigazo y le manda un mensaje de verdad para que siga con su tarea.
+const whip = createWhip({ scene, camera, onToggle: (on) => ui.toast(on ? 'Modo látigo: haz clic en un agente parado' : 'Látigo guardado', 'done') });
+let whipShown = false;
+const WHIP_TEXT = () => localStorage.getItem('rsc-whip-text') || 'Continúa con lo que estabas haciendo hasta terminarlo.';
+function whipAgent(id) {
+  const f = findAgent(id);
+  const rec = people.get(id) || people.get(String(id).split('/')[0]);
+  if (!f || !rec) return;
+  const { agent, project } = f;
+  const name = agentName(agent.id);
+  if (agent.status === 'working' || talking.has(agent.id)) {
+    whip.lash(rec.person, { text: '¡Ya curra!', onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
+    ui.toast(`${name} ya está trabajando: no hace falta`, 'done');
+    return;
+  }
+  if (agent.status === 'help') {
+    whip.lash(rec.person, { text: '¡Ay!', onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
+    ui.toast(`${name} espera tu respuesta: ábrelo y contéstale`, 'help');
+    return;
+  }
+  if (agent.status === 'home') return;
+  whip.lash(rec.person, {
+    text: '¡ZAS!',
+    onCrack: () => {
+      rec.person.playOnce?.('hit', { upper: true });
+      whipped.set(agent.id, Date.now() + (DEMO ? 25_000 : 45_000));
+      refreshView();
+      ui.toast(`${name} vuelve al trabajo`, 'done');
+      if (!DEMO) sendWhip(agent, project).catch((err) => { whipped.delete(agent.id); refreshView(); ui.toast(`No he podido mandarle el mensaje: ${err.message || err}`, 'help'); });
+    },
+  });
+}
+// le manda el mensaje en su sesión, como si se lo escribieras tú; la respuesta se deja correr
+async function sendWhip(agent, project) {
+  const provider = agent.provider || 'claude';
+  let prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem('rsc-prefs-' + provider) || '{}'); } catch {}
+  const rid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const res = await api('/api/agent/send', { rid, provider, id: agent.id, project: project.path, cwd: agent.cwd, text: WHIP_TEXT(), ...prefs, fresh: false, fork: false });
+  if (!res.ok) throw new Error(res.statusText || 'error');
+  const reader = res.body?.getReader();
+  if (!reader) return;
+  for (;;) { const { done } = await reader.read(); if (done) break; }
 }
 
 function newAgent(project) {
@@ -803,6 +866,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'p' || e.key === 'P') showProjects();
   if (e.key === 'q' || e.key === 'Q') rotateCamera(-1);
   if (e.key === 'e' || e.key === 'E') rotateCamera(1);
+  if ((e.key === 'l' || e.key === 'L') && openId && !underground) whip.setOn(!whip.on);
 });
 
 // clic en un edificio
@@ -828,7 +892,7 @@ labels.domElement.addEventListener('pointerup', (e) => {
     for (const h of ray.intersectObjects(roots, true)) {
       let o = h.object;
       while (o && !o.userData.agentId) o = o.parent;
-      if (o) { openAgent(o.userData.agentId); return; }
+      if (o) { if (whip.on) whipAgent(o.userData.agentId); else openAgent(o.userData.agentId); return; }
     }
   }
   const hits = ray.intersectObjects([...buildings.values()].map((x) => x.b.group), true);
@@ -882,6 +946,9 @@ function frame() {
     b.beaconMat.emissiveIntensity = pulse;
   }
   if (!play?.active) backdrop.update(dt, camera.zoom, viewSize / 2);
+  whip.update(dt);
+  const whipShow = !!openId && !underground && !play?.active;
+  if (whipShow !== whipShown) { whipShown = whipShow; whip.shown(whipShow); }
   composer.render();
   labels.render(scene, play?.active ? play.camera : camera);
   requestAnimationFrame(frame);
@@ -913,6 +980,7 @@ function connect() {
 
 play = createPlay({
   scene, renderPass, labels: labels.domElement, backdrop, orthoCamera: camera, T,
+  renderer, bloom, hemi, rim, sun, // el Páramo cambia exposición, bloom y luces (y las devuelve al volver)
   getCity: () => city, getBuildings: () => buildings, getParks: () => parks,
   onStart: () => { controls.enabled = false; },
   onStop: () => { controls.enabled = true; placeCamera(); },
@@ -931,4 +999,4 @@ function fmtLoc(n) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-window.__rscCity = { enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };
+window.__rscCity = { whip: () => whip, whipAgent, state: () => lastState, enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };

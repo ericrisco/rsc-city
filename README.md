@@ -47,7 +47,12 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
   - **Estrellas de búsqueda:** cada fechoría suma. Con estrellas llegan patrullas; a pie, los agentes bajan y te persiguen pistola en mano. La policía no detiene: dispara a matar desde la primera estrella (desde 2, también desde las patrullas). Si les das esquinazo, las estrellas bajan.
   - **Vida** tuya y del vehículo; si revienta, sales despedido. `⇧` en un vehículo es el turbo y `H` el claxon.
   - **En el medieval vas a caballo** y te ves montado.
+  - **El Páramo, un mundo aparte:** con `N` (o el botón «Páramo» junto a «Jugar») viajas a un desierto sin fin con una fortaleza de chatarra, campamentos, campos de petróleo y tormentas de arena. Tres bandas (Óxido, Hueso y Voltio) se persiguen y se matan entre ellas y, si las provocas, van a por ti. Botín de vida, chapa y turbo. `N` te devuelve a tu ciudad tal como estaba.
   - **Tu muñeco:** `C` abre el personalizador (20 personajes, color de la ropa, gafas y maleta), con vista previa animada en 3D. Se guarda en el navegador.
+
+## Modo látigo
+
+Dentro de una empresa, el botón **Látigo** (o `L`) cambia el cursor. Un clic en un agente parado o que ha terminado le da un latigazo y le escribe en su sesión «Continúa con lo que estabas haciendo hasta terminarlo» (se cambia guardando otro texto en `localStorage` con la clave `rsc-whip-text`). A uno que ya trabaja no se le manda nada, y a uno que pide ayuda te avisa de que espera tu respuesta.
 
 ## Arrancar
 

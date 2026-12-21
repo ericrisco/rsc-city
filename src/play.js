@@ -7,6 +7,8 @@ import { openCustomizer, loadPlayerLook } from './customizer.js';
 import { rng, pick, ease } from './kit.js';
 import { icon } from './icons.js';
 import { createPolice } from './play/police.js';
+import { createRaiders, GANGS } from './play/raiders.js';
+import { openParamo } from './play/paramo.js';
 import { makeKatana, slashTrail, cutPerson } from './play/katana.js';
 import { createWeapons } from './play/weapons.js';
 import { createWorld, cityExits, hideCitySurroundings } from './world.js';
@@ -14,8 +16,10 @@ import { createWorld, cityExits, hideCitySurroundings } from './world.js';
 const SHIRTS = [0xe07a5f, 0x3d5a80, 0x81b29a, 0xf2cc8f, 0x9b5de5, 0xf15bb5, 0x00bbf9, 0xfee440, 0x8d99ae, 0xef476f];
 const WALK = 4.2, RUN = 8.5, JUMP = 7, G = 24;
 const PLAYER_R = 0.45;
+// bandas del páramo: solo en el estilo «wasteland» (allí no hay policía). ?raiders=1 las fuerza en cualquier estilo (pruebas)
+const RAIDERS_FLAG = typeof location !== 'undefined' && new URLSearchParams(location.search).get('raiders') === '1';
 
-export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getBuildings, getParks, T, onStart, onStop, onEnterBuilding }) {
+export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getBuildings, getParks, T, onStart, onStop, onEnterBuilding, renderer = null, bloom = null, hemi = null, rim = null, sun: sunLight = null }) {
   const cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 9000);
   scene.add(cam);
   const r = rng(99);
@@ -34,6 +38,15 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const fx = []; // partículas y textos que suben
   let audio = null;
   let police = null;
+  // el Páramo: un mundo aparte al que se viaja desde el modo juego (N). realm = null → la ciudad de los agentes
+  const cityT = T; // el estilo de la ciudad (en el Páramo, T pasa a ser el tema del Páramo)
+  let realm = null;
+  const gangsOn = () => !!realm || RAIDERS_FLAG;
+  const NOWHERE = { minX: 1e9, maxX: -1e9, minZ: 1e9, maxZ: -1e9 }; // en el Páramo no hay «dentro de la ciudad»
+  const NO_LOTS = new Map();
+  const buildingsNow = () => (realm ? NO_LOTS : getBuildings());
+  const parksNow = () => (realm ? NO_LOTS : getParks());
+  let raiders = null, lastGang = -1, lastGangAt = -10, shownGangs = -1; // quién te ha dado el último golpe
   let katana = null, armed = false, slashCd = 0; // katana en la mano
   let gunOut = false, gunCd = 0, mouseFire = false; // pistola a pie
   // punto de mira: el puntero del ratón proyectado sobre el suelo
@@ -60,6 +73,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     hud.innerHTML = `
       <div class="hscore"><small>PUNTOS</small><b class="pts">0</b><span class="combo"></span><em class="best">Récord ${best.toLocaleString('es-ES')}</em></div>
       <div class="hstars">${[0, 1, 2, 3, 4].map(() => `<i>${icon('star', { size: 22, stroke: 2.2 })}</i>`).join('')}<u class="hbust"><b></b></u></div>
+      <!-- páramo (o ?raiders=1, clase .gangs del HUD): en vez de estrellas, el peligro de cada banda y el botín -->
+      <div class="hgangs"><small>${icon('warn', { size: 12 })} Peligro · tus bajas</small>${GANGS.map((g) => `<p style="--c:${g.css}"><i></i><b>${g.name}</b><u><s></s></u><em>0</em></p>`).join('')}<span class="hloot">${icon('tool', { size: 13 })} Botín <b>0</b></span></div>
+      <button class="hrealm"></button>
       <div class="hlife"><span class="hhp"><b></b></span><span class="hvhp"><b></b></span></div>
       <div class="hguns"><span>${icon('zap', { size: 13 })} Ametralladora <kbd>J</kbd> / clic</span><span class="hcannon">${icon('rocket', { size: 13 })} Cañón <kbd>K</kbd> / clic derecho<i><u></u></i></span><span class="hgunhint">${icon('compass', { size: 13 })} Apunta con el ratón</span></div>
       <div class="hbanner"></div>
@@ -69,12 +85,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse</span>
         <span><kbd>⇧</kbd> correr</span><span><kbd>Espacio</kbd> saltar · freno de mano</span>
         <span><kbd>F</kbd> subir / bajar</span><span><kbd>Q</kbd> katana / pistola / nada</span><span><kbd>Clic</kbd> cortar o disparar hacia el puntero</span>
-        <span><kbd>⇧</kbd> en coche: turbo · <kbd>H</kbd> claxon</span><span><kbd>J</kbd> ametralladora · <kbd>K</kbd> cañón</span><span><kbd>C</kbd> personalizar tu muñeco</span><span><kbd>Ratón</kbd> apuntar · arrastrar con clic derecho: girar cámara</span><span><kbd>M</kbd> sonido</span><span><kbd>Esc</kbd> salir</span>
+        <span><kbd>⇧</kbd> en coche: turbo · <kbd>H</kbd> claxon</span><span><kbd>J</kbd> ametralladora · <kbd>K</kbd> cañón</span><span><kbd>C</kbd> personalizar tu muñeco</span><span><kbd>Ratón</kbd> apuntar · arrastrar con clic derecho: girar cámara</span><span><kbd>M</kbd> sonido</span><span><kbd>N</kbd> Páramo / ciudad</span><span><kbd>Esc</kbd> salir</span>
       </div>
       <canvas class="hmini" width="220" height="220"></canvas>
       <div class="hflash"></div>
-      <div class="hreticle"><i></i><i></i><i></i><i></i><b></b></div>`;
+      <div class="hreticle"><i></i><i></i><i></i><i></i><b></b></div>
+      <div class="hfade"></div>`;
     document.body.appendChild(hud);
+    hud.querySelector('.hrealm').addEventListener('click', (e) => { e.stopPropagation(); travel(); });
     mini = hud.querySelector('.hmini');
     miniCtx = mini.getContext('2d');
   }
@@ -129,7 +147,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (!world) colliders.push({ minX: W2, maxX: W2 + walls, minZ: -D2 - walls, maxZ: D2 + walls, edge: true });
     if (!world) colliders.push({ minX: -W2, maxX: W2, minZ: -D2 - walls, maxZ: -D2, edge: true });
     if (!world) colliders.push({ minX: -W2, maxX: W2, minZ: D2, maxZ: D2 + walls, edge: true });
-    for (const [, e] of getBuildings()) {
+    for (const [, e] of buildingsNow()) {
       const h = e.b.W / 2 + 0.35;
       colliders.push({ minX: e.lot.x - h, maxX: e.lot.x + h, minZ: e.lot.z - h, maxZ: e.lot.z + h, building: e });
     }
@@ -137,7 +155,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const p = h.group.position;
       colliders.push({ minX: p.x - 2.9, maxX: p.x + 2.9, minZ: p.z - 2.9, maxZ: p.z + 2.9 });
     }
-    for (const [, g] of getParks()) {
+    for (const [, g] of parksNow()) {
       if (!g) continue;
       const p = g.position;
       colliders.push({ circle: true, x: p.x, z: p.z, r: 7.4 });
@@ -186,7 +204,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     for (let k = 0; k <= city.n; k++) LX.push(city.roadX(k) - city.SIDE, city.roadX(k) + city.SIDE);
     for (let k = 0; k <= city.m; k++) LZ.push(city.roadZ(k) - city.SIDE, city.roadZ(k) + city.SIDE);
   }
-  const nodePos = (ix, iz) => new THREE.Vector3(LX[ix], 0.26, LZ[iz]);
+  const nodePos = (ix, iz) => new THREE.Vector3(LX[ix], realm ? groundY(LX[ix], LZ[iz]) : 0.26, LZ[iz]);
 
   function spawnPed(ped) {
     const ix = Math.floor(r() * LX.length), iz = Math.floor(r() * LZ.length);
@@ -213,7 +231,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   }
 
   function makePeds() {
-    const count = Math.min(60, 26 + city.n * 4);
+    let count = Math.min(60, 26 + city.n * 4);
+    if (gangsOn()) count = Math.round(count * 0.35); // en el páramo quedan pocos civiles (chatarreros)
     for (let i = 0; i < count; i++) {
       const person = createPerson('peaton-' + i, 'claude', { shirt: pick(SHIRTS, r), logo: false });
       person.setPose('walk');
@@ -265,7 +284,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   }
 
   // ---------- entrar y salir ----------
-  function start() {
+  function start(opts = {}) {
     city = getCity();
     if (!city || active) return;
     active = true;
@@ -273,35 +292,54 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     document.body.classList.add('playing');
     buildHud();
     initAudio();
-    try {
-      const ex = cityExits(city);
-      worldBounds = ex.bounds;
-      world = createWorld({ scene, theme: T.id, bounds: ex.bounds, exits: ex.exits, seed: 1234 });
-      scene.add(world.group);
-      restoreSurroundings = hideCitySurroundings(city.group, ex.bounds);
-      scene.traverse((o) => { if (!sun && o.isDirectionalLight && o.castShadow) sun = o; });
-      if (sun) { sunHome = { p: sun.position.clone(), t: sun.target.position.clone() }; sunOff = sun.position.clone().sub(sun.target.position); }
-    } catch (err) { console.warn('Mundo exterior no disponible', err); world = null; worldBounds = null; }
-    buildColliders();
-    sidewalks();
-    makePeds();
-    // apareces en la acera más cercana al centro
-    let bx = 0, bz = 0, bd = Infinity;
-    for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.hypot(LX[i], LZ[j] - 6); if (d < bd) { bd = d; bx = i; bz = j; } }
+    scene.traverse((o) => { if (!sun && o.isDirectionalLight && o.castShadow) sun = o; });
+    if (sun) { sunHome = { p: sun.position.clone(), t: sun.target.position.clone() }; sunOff = sun.position.clone().sub(sun.target.position); }
     const person = createPerson('jugador', 'claude', { look: loadPlayerLook(), logo: false });
     scene.add(person.root);
-    player = { person, pos: nodePos(bx, bz), vel: new THREE.Vector3(), yaw: 0, onGround: true };
-    world?.warm(player.pos.x, player.pos.z);
-    person.root.position.copy(player.pos);
-    camYaw = Math.PI; // la cámara empieza detrás, mirando hacia el centro
-    camPitch = 0.38;
-    camDist = 9;
+    player = { person, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, onGround: true };
     cam.aspect = innerWidth / innerHeight;
     cam.updateProjectionMatrix();
     renderPass.camera = cam;
     if (backdrop) cam.add(backdrop.group);
     score = 0; combo = 1; hits = 0; nitro = 1; shownStars = -1;
-    police = createPolice({
+    katana = makeKatana();
+    armed = false; gunOut = false; mouseFire = false;
+    setupSession();
+    hint(gangsOn() ? 'Tres bandas se matan entre ellas y, si te acercas o les disparas, irán a por ti. Recoge el botín que sueltan.' : `Camina hasta un vehículo y pulsa <kbd>F</kbd>. <kbd>Q</kbd> saca la katana. <kbd>N</kbd> viaja al Páramo.`);
+    setTimeout(() => hint(''), 6000);
+    if (opts.world === 'wasteland') travel(); // para el botón «Jugar en el Páramo» de la interfaz
+  }
+
+  // ---------- una «sesión» = el mundo donde juegas: la ciudad de los agentes o el Páramo ----------
+  // Monta todo lo que depende del mundo: terreno, colisiones, peatones, tu sitio de salida, policía o bandas
+  function setupSession() {
+    try {
+      if (realm) {
+        // Páramo: todo es terreno del mundo (no hay «dentro de la ciudad»)
+        world = realm.world;
+        worldBounds = NOWHERE;
+      } else {
+        const ex = cityExits(city);
+        worldBounds = ex.bounds;
+        world = createWorld({ scene, theme: T.id, bounds: ex.bounds, exits: ex.exits, seed: 1234 });
+        scene.add(world.group);
+        restoreSurroundings = hideCitySurroundings(city.group, ex.bounds);
+      }
+    } catch (err) { console.warn('Mundo exterior no disponible', err); world = null; worldBounds = null; }
+    // armas del vehículo (y su reserva fija de luces de explosión): una por sesión, se desmonta al viajar
+    weapons = createWeapons({ scene, r, sfx: { blip, noise }, onShake: (v) => { shake = Math.max(shake, v); }, hitRay, solidAt, blast });
+    buildColliders();
+    sidewalks();
+    makePeds();
+    spawnPoint(player.pos);
+    player.vel.set(0, 0, 0);
+    player.person.root.position.copy(player.pos);
+    world?.warm(player.pos.x, player.pos.z);
+    camYaw = realm ? Math.atan2(player.pos.x - realm.center.x, player.pos.z - realm.center.z) : Math.PI; // la cámara empieza detrás
+    camPitch = 0.38;
+    camDist = 9;
+    cam.position.copy(player.pos).add(new THREE.Vector3(Math.sin(camYaw) * 9, 4, Math.cos(camYaw) * 9));
+    police = gangsOn() ? null : createPolice({
       scene, T, r, getCity: () => city, collide,
       getTarget: () => ({ pos: player.pos, inCar: !!car, carPos: car?.mesh.position, vel: drive?.vel || player.vel, speed: drive ? drive.vel.length() : 0 }),
       onBusted: busted, sfx: { blip, noise }, burst, floatText, addScore,
@@ -309,36 +347,139 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       carY: (x, z) => (world ? carY(x, z) : (T.vehicleY ?? 0.3)), footY: (x, z) => (world ? groundY(x, z) : 0.26),
       blocked: (x, z) => (world ? blocked(x, z) : false),
     });
-    weapons = createWeapons({ scene, r, sfx: { blip, noise }, onShake: (v) => { shake = Math.max(shake, v); }, hitRay, solidAt, blast });
+    // bandas: en el Páramo (o con ?raiders=1); allí no hay policía
+    raiders = gangsOn() ? createRaiders({
+      scene, T, r, getCity: () => city, getWorld: () => world, collide,
+      getTarget: () => ({ pos: player.pos, inCar: !!car, carPos: car?.mesh.position, vel: drive?.vel || player.vel, speed: drive ? drive.vel.length() : 0 }),
+      getTraffic: () => city.cars, sfx: { blip, noise }, burst, sparks, floatText, addScore,
+      explode: (...a) => weapons?.explode(...a), smoke: (...a) => weapons?.smoke(...a),
+      carY: (x, z) => (world ? carY(x, z) : (T.vehicleY ?? 0.3)), footY: (x, z) => (world ? groundY(x, z) : 0.26),
+      blocked: (x, z) => (world ? blocked(x, z) : false), rayWalls,
+      hitPlayer: gangHitsPlayer, onLoot: takeLoot, runOverPeds: gangRunsOverPeds,
+      gates: realm?.gates, // las puertas del fortín
+    }) : null;
+    lastGang = -1; shownGangs = -1;
     hp = 100; dead = false; lastHurt = -10;
-    katana = makeKatana();
-    armed = false; gunOut = false; mouseFire = false;
-    hint('Camina hasta un vehículo y pulsa <kbd>F</kbd>. <kbd>Q</kbd> saca la katana. Cuidado: las fechorías suben las estrellas.');
-    setTimeout(() => hint(''), 6000);
+    hud?.classList.toggle('gangs', gangsOn());
+    hud?.classList.toggle('paramo', !!realm);
+    document.body.classList.toggle('paramo', !!realm); // oculta las etiquetas de la ciudad (main.js las reenseña cada fotograma)
+    if (hud) $('.hrealm').innerHTML = realm ? `${icon('city', { size: 14 })} Volver a la ciudad <kbd>N</kbd>` : `${icon('compass', { size: 14 })} Ir al Páramo <kbd>N</kbd>`;
+  }
+  // dónde apareces: en la ciudad, la acera más cercana al centro; en el Páramo, el fuerte (junto a un vehículo)
+  function spawnPoint(out) {
+    if (realm) return realm.spawn(out); // al lado de un coche aparcado del fortín
+    let bx = 0, bz = 0, bd = Infinity;
+    for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.hypot(LX[i], LZ[j] - 6); if (d < bd) { bd = d; bx = i; bz = j; } }
+    return out.copy(nodePos(bx, bz));
+  }
+  // desmonta lo que depende del mundo (tú, la cámara, las armas y la puntuación se quedan)
+  function teardownSession() {
+    if (car) leaveCar();
+    police?.dispose(); police = null;
+    raiders?.dispose(); raiders = null;
+    restoreSurroundings?.(); restoreSurroundings = null;
+    if (world && !realm) { scene.remove(world.group); world.dispose(); }
+    world = null; worldBounds = null;
+    if (sun && sunHome) { sun.position.copy(sunHome.p); sun.target.position.copy(sunHome.t); sun.target.updateMatrixWorld(); }
+    for (const w of wrecks) { w.c.stunned = 0; w.c.wrecked = false; w.c.mesh.rotation.set(0, w.c.mesh.rotation.y, 0); city.releaseCar(w.c); }
+    wrecks.length = 0;
+    for (const p of peds) { if (p.parts) for (const pt of p.parts) pt.o.parent?.remove(pt.o); scene.remove(p.person.root); }
+    peds = [];
+    for (const f of fx) {
+      if (f.mesh) scene.remove(f.mesh); if (f.shot) scene.remove(f.shot); if (f.trail) scene.remove(f.trail);
+      if (f.label) { scene.remove(f.label); f.label.element.remove(); }
+    }
+    fx.length = 0;
+    weapons?.dispose(); weapons = null; // trazadoras, humo y luces de explosión
+  }
+
+  // ---------- viajar entre la ciudad y el Páramo (un mundo aparte) ----------
+  let traveling = false, hiddenCity = null;
+  const fadeTo = (on) => new Promise((res) => {
+    const f = hud?.querySelector('.hfade');
+    if (!f) return res();
+    f.classList.toggle('on', on);
+    setTimeout(res, on ? 420 : 50);
+  });
+  // esconde la ciudad entera (torres, casas, tráfico, gente y sus etiquetas) y lo devuelve todo luego
+  function hideCity(only) {
+    const objs = [], tags = [];
+    for (const o of scene.children) {
+      if (!only.has(o)) continue; // lo que ha añadido el Páramo no se toca
+      if (o === cam || o === player?.person.root || o.isLight || !o.visible) continue;
+      o.visible = false; objs.push(o);
+      o.traverse((x) => { if (x.isCSS2DObject && x.visible) { x.visible = false; tags.push(x); } });
+    }
+    const bd = backdrop?.group; // el cielo del estilo de la ciudad
+    if (bd?.visible) bd.visible = false;
+    return () => { for (const o of objs) o.visible = true; for (const x of tags) x.visible = true; if (bd) bd.visible = true; };
+  }
+  // luces, bloom y renderer sobre los que el Páramo pone su aspecto (si main.js no los pasa, se buscan las luces en la escena)
+  function lookTargets() {
+    let h = hemi, rm = rim, sn = sunLight;
+    if (!h || !rm || !sn) scene.traverse((o) => {
+      if (o.isHemisphereLight && !h) h = o;
+      else if (o.isDirectionalLight) { if (o.castShadow) sn ||= o; else rm ||= o; }
+    });
+    return { renderer, bloom, hemi: h, rim: rm, sun: sn, camera: cam, scene, hide: [] };
+  }
+  async function travel() {
+    if (!active || traveling || dead) return;
+    traveling = true;
+    keys.clear(); mgHeld = cannonHeld = false; mouseFire = mouseMG = mouseCannon = false;
+    try {
+      await fadeTo(true);
+      teardownSession();
+      if (!realm) {
+        const before = new Set(scene.children); // la ciudad, tal como está ahora
+        const P = openParamo({ scene, seed: 1234 });
+        hiddenCity = hideCity(before); // ciudad, tráfico, gente, etiquetas y el cielo del estilo
+        P.applyLook(lookTargets()); // luces, exposición, bloom, niebla, fondo y su cielo
+        realm = P;
+        T = P.T;
+        city = paramoCity(P);
+      } else leaveParamo();
+      setupSession();
+      hint(realm ? '<b>El Páramo</b>: tres bandas se matan entre ellas y, si te acercas o les disparas, irán a por ti. Tienes un vehículo al lado (<kbd>F</kbd>).' : '');
+      setTimeout(() => hint(''), 6000);
+    } catch (err) {
+      console.error('No se ha podido viajar', err);
+    } finally {
+      await fadeTo(false);
+      traveling = false;
+    }
+  }
+  function leaveParamo() {
+    realm.restoreLook();
+    realm.dispose();
+    hiddenCity?.(); hiddenCity = null;
+    realm = null;
+    T = cityT;
+    city = getCity();
+  }
+  // el fortín del Páramo visto como «ciudad» por el resto del modo juego: su rejilla de calles
+  // (aceras para los chatarreros, navegación de las bandas, minimapa) y sus coches aparcados para robar
+  function paramoCity(P) {
+    const h = P.hub;
+    return {
+      paramo: true, group: h.group, n: h.n, m: h.m, roadX: h.roadX, roadZ: h.roadZ, sw: h.sw, sd: h.sd, W: h.W, D: h.D,
+      SIDE: 4, houses: [], cars: P.parked,
+      releaseCar(c) { c.driven = false; },
+    };
   }
 
   function stop() {
     if (!active) return;
     if (car) leaveCar();
     active = false;
-    police?.dispose();
-    police = null;
-    restoreSurroundings?.(); restoreSurroundings = null;
-    if (world) { scene.remove(world.group); world.dispose(); world = null; worldBounds = null; }
-    if (sun && sunHome) { sun.position.copy(sunHome.p); sun.target.position.copy(sunHome.t); sun.target.updateMatrixWorld(); }
+    teardownSession();
+    if (realm) leaveParamo();
     sun = null; sunHome = null;
-    weapons?.dispose();
     weapons = null;
     mgHeld = cannonHeld = false;
-    for (const w of wrecks) { w.c.stunned = 0; w.c.wrecked = false; w.c.mesh.rotation.set(0, w.c.mesh.rotation.y, 0); city.releaseCar(w.c); }
-    wrecks.length = 0;
     katana?.parent?.remove(katana);
     katana = null; armed = false; gunOut = false; mouseFire = false;
     document.body.classList.remove('aiming');
-    for (const p of peds) { if (p.parts) for (const pt of p.parts) pt.o.parent?.remove(pt.o); scene.remove(p.person.root); }
-    peds = [];
-    for (const f of fx) { if (f.mesh) scene.remove(f.mesh); if (f.label) { scene.remove(f.label); f.label.element.remove(); } }
-    fx.length = 0;
     if (player) scene.remove(player.person.root);
     player = null;
     hud?.remove();
@@ -347,7 +488,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (backdrop) orthoCamera.add(backdrop.group);
     audio?.eg.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
     audio?.ctx.suspend();
-    document.body.classList.remove('playing');
+    document.body.classList.remove('playing', 'paramo');
     onStop?.();
   }
 
@@ -514,6 +655,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     blip(240, 90, 0.08, 'square', 0.12);
     shake = Math.max(shake, 0.06);
     police?.addHeat(3); // los disparos llaman la atención
+    raiders?.alarm(player.pos, 1.5); // y ponen nerviosas a las bandas que los oyen
   }
   function attack() {
     if (!armed || car || slashCd > 0) return;
@@ -539,6 +681,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       }
     }
     n += police?.slash(player.pos, dir, 2.9, 0.35, (p, dd) => { sparks(p.root.position); return cutPerson(scene, p, dd, r); }) || 0;
+    n += raiders?.slash(player.pos, dir, 2.9, 0.35, (p, dd) => { sparks(p.root.position); return cutPerson(scene, p, dd, r); }) || 0;
     if (n) { blip(220, 80, 0.3, 'sawtooth', 0.2); shake = Math.max(shake, 0.25 + n * 0.1); flash('rgba(200, 240, 255, .18)'); }
   }
   // chispas blancas y azules (no sangre)
@@ -609,14 +752,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     ped.spin.set((r() - 0.5) * 14, (r() - 0.5) * 10, (r() - 0.5) * 14);
     if (ped.person.die) ped.person.die(); else ped.person.setPose('stand');
     burst(ped.person.root.position, 14);
-    addScore(pts, ped.person.root.position, label);
+    if (pts) addScore(pts, ped.person.root.position, label); // 0 = no lo has hecho tú (explosión de las bandas)
     police?.addHeat(30);
   }
-  function wreckCar(c, vel) {
+  function wreckCar(c, vel, silent = false) {
     if (c.wrecked || c === car) return;
     c.wrecked = true; c.stunned = 1e9;
     wrecks.push({ c, v: new THREE.Vector3(vel.x, 11 + r() * 5, vel.z), s: new THREE.Vector3((r() - 0.5) * 7, 0, (r() - 0.5) * 7), t: 0, landed: false });
-    addScore(200, c.mesh.position, '¡BOOM!');
+    if (!silent) addScore(200, c.mesh.position, '¡BOOM!');
     police?.addHeat(40);
   }
   // lo primero que encuentra un disparo: peatones, agentes, patrullas, coches o una pared
@@ -627,6 +770,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (police) {
       for (const c of police.cops) if (c.state === 'run') consider(raySphere(o, d, _c.copy(c.person.root.position).setY(1), 0.75, best), (dir) => police.hitCop(c, dir.clone().multiplyScalar(9).setY(6)));
       for (const u of police.units) if (!u.wreck) consider(raySphere(o, d, _c.copy(u.mesh.position).setY(0.9), 1.7, best), (dir) => police.damageUnit(u, 7, dir));
+    }
+    if (raiders) {
+      for (const m of raiders.men) if (m.state === 'run') consider(raySphere(o, d, _c.copy(m.pos).setY(m.pos.y + 1), 0.75, best), (dir) => raiders.hitMan(m, dir));
+      for (const u of raiders.cars) if (!u.wreck) consider(raySphere(o, d, _c.copy(u.pos).setY(u.pos.y + 0.9), 1.7, best), (dir) => raiders.damageCar(u, 8, dir, 'player'));
     }
     for (const c of city.cars) if (c !== car && !c.wrecked) consider(raySphere(o, d, _c.copy(c.mesh.position).setY(0.9), 1.7, best), (dir) => {
       c.hp = (c.hp ?? 60) - 7; c.stunned = Math.max(c.stunned || 0, 0.4);
@@ -646,16 +793,18 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // la onda expansiva: todo lo que pilla sale volando
   function blast(p, R, power) {
     const push = (pos, k) => new THREE.Vector3(pos.x - p.x, 0, pos.z - p.z).normalize().multiplyScalar(14 * k).setY(10 + 8 * k);
-    for (const ped of peds) { const d = ped.person.root.position.distanceTo(p); if (d < R) launchPed(ped, push(ped.person.root.position, 1 - d / R), 150, 'EXPLOSIÓN'); }
+    const npc = !!raiders?.npcBlast; // la ha provocado una banda: no son puntos tuyos
+    for (const ped of peds) { const d = ped.person.root.position.distanceTo(p); if (d < R) launchPed(ped, push(ped.person.root.position, 1 - d / R), npc ? 0 : 150, 'EXPLOSIÓN'); }
+    raiders?.blast(p, R, power);
     if (police) {
       for (const c of police.cops) { const d = c.person.root.position.distanceTo(p); if (d < R) police.hitCop(c, push(c.person.root.position, 1 - d / R)); }
       for (const u of police.units) { const d = u.mesh.position.distanceTo(p); if (d < R + 1) police.damageUnit(u, 180 * power * (1 - d / (R + 1)) + 40, push(u.mesh.position, 1).normalize()); }
     }
-    for (const c of city.cars) { if (c === car) continue; const d = c.mesh.position.distanceTo(p); if (d < R + 1) wreckCar(c, push(c.mesh.position, 1 - d / (R + 1)).multiplyScalar(0.4)); }
+    for (const c of city.cars) { if (c === car) continue; const d = c.mesh.position.distanceTo(p); if (d < R + 1) wreckCar(c, push(c.mesh.position, 1 - d / (R + 1)).multiplyScalar(0.4), npc); }
     // a ti también te alcanza
     const me = car ? car.mesh.position : player.pos;
     const d = me.distanceTo(p);
-    if (d < R) { if (car) hurtCar(60 * (1 - d / R) * power); else hurt(70 * (1 - d / R) * power); }
+    if (d < R) { if (npc && raiders.creditGang >= 0) { lastGang = raiders.creditGang; lastGangAt = time; } if (car) hurtCar(60 * (1 - d / R) * power); else hurt(70 * (1 - d / R) * power); }
   }
   // un agente te dispara: trazadora roja; a veces falla
   const enemyTracer = new THREE.BoxGeometry(0.05, 0.05, 2);
@@ -696,6 +845,32 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       hurt(35);
     }
   }
+  // ---------- bandas: te dan, te pisan, sueltan botín ----------
+  function gangHitsPlayer(footDmg, carDmg, g) {
+    if (dead) return;
+    lastGang = g; lastGangAt = time;
+    if (car) hurtCar(carDmg); else hurt(footDmg);
+  }
+  function takeLoot(kind, pos, label) {
+    let txt = '';
+    if (kind === 'vida') { hp = Math.min(100, hp + 35); txt = '+35 VIDA'; }
+    else if (kind === 'chapa') { if (car) { car.hp = Math.min(100, (car.hp ?? 100) + 45); txt = '+45 CHAPA'; } else { hp = Math.min(100, hp + 15); txt = '+15 VIDA'; } }
+    else { nitro = 1; txt = 'TURBO LLENO'; if (!car) hp = Math.min(100, hp + 10); }
+    floatText(pos, `${txt}<small>${label === 'TURBO' ? 'BOTÍN' : 'BOTÍN · ' + label}</small>`, 'loot');
+    blip(660, 1320, 0.18, 'triangle', 0.18);
+    flash('rgba(80, 255, 160, .16)');
+    if (hud) $('.hloot b').textContent = String(raiders.stats.lootTaken);
+  }
+  // los coches de las bandas también se llevan por delante a los chatarreros (sin puntos para ti)
+  const _pv = new THREE.Vector3();
+  function gangRunsOverPeds(p, vx, vz, speed) {
+    for (const ped of peds) {
+      if (ped.state !== 'walk') continue;
+      const pp = ped.person.root.position;
+      if (Math.abs(pp.x - p.x) < 2 && Math.abs(pp.z - p.z) < 2 && Math.hypot(pp.x - p.x, pp.z - p.z) < 2) launchPed(ped, _pv.set(vx * 0.9, 8 + speed * 0.3, vz * 0.9), 0);
+    }
+  }
+
   function die() {
     dead = true;
     if (car) leaveCar();
@@ -704,15 +879,16 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     combo = 1;
     $('.pts').textContent = score.toLocaleString('es-ES');
     const byCops = police && police.stars > 0;
-    banner(`<b class="ko">${byCops ? 'ABATIDO' : 'K.O.'}</b><small>${byCops ? 'La policía no detiene: dispara · ' : ''}−${lost.toLocaleString('es-ES')} puntos</small>`);
+    const byGang = raiders && lastGang >= 0 && time - lastGangAt < 4 ? GANGS[lastGang] : null;
+    if (byGang) banner(`<b class="ko">LIQUIDADO</b><small>Te ha cazado la banda <span style="color:${byGang.css}">${byGang.name}</span> · −${lost.toLocaleString('es-ES')} puntos</small>`);
+    else banner(`<b class="ko">${byCops ? 'ABATIDO' : 'K.O.'}</b><small>${byCops ? 'La policía no detiene: dispara · ' : ''}−${lost.toLocaleString('es-ES')} puntos</small>`);
     player.person.die?.();
     police?.clear();
+    raiders?.playerDied();
     blip(300, 60, 1.2, 'sawtooth', 0.25);
     setTimeout(() => {
       if (!active) return;
-      let bx = 0, bz = 0, bd = Infinity;
-      for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.hypot(LX[i], LZ[j] - 6); if (d < bd) { bd = d; bx = i; bz = j; } }
-      player.pos.copy(nodePos(bx, bz));
+      spawnPoint(player.pos); // la acera del centro o, en el Páramo, el fuerte
       player.person.root.rotation.set(0, 0, 0);
       player.person.restore?.();
       player.person.setPose('stand');
@@ -732,6 +908,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (e.code === 'KeyH' && !e.repeat) horn();
     if (e.code === 'KeyJ') mgHeld = true;
     if (e.code === 'KeyK') cannonHeld = true;
+    if (e.code === 'KeyN' && !e.repeat) travel(); // viajar al Páramo / volver a la ciudad
     if (e.code === 'KeyM' && audio) {
       const muted = audio.master.gain.value > 0;
       audio.master.gain.value = muted ? 0 : 0.5;
@@ -872,6 +1049,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         }
       }
       police?.runOver(p, d.vel, speed);
+      raiders?.runOver(p, d.vel, speed);
       // golpes a otros vehículos
       for (const c of city.cars) {
         if (c === car) continue;
@@ -955,7 +1133,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       // pistas: coche cerca o puerta de una torre
       const c = nearestCar();
       doorNear = null;
-      for (const [, e] of getBuildings()) {
+      for (const [, e] of buildingsNow()) {
         const door = new THREE.Vector3(e.lot.x, 0, e.lot.z + e.b.W / 2 + 0.9);
         if (Math.hypot(door.x - player.pos.x, door.z - player.pos.z) < 2.6) doorNear = e;
       }
@@ -968,19 +1146,22 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     for (const ped of peds) {
       const pr = ped.person.root;
       if (ped.state === 'walk' && !ped.flee && armed && !car && pr.position.distanceTo(player.pos) < 5.5) ped.flee = 2.5;
+      // páramo: los chatarreros huyen de los tiroteos y explosiones de las bandas
+      if (raiders && ped.state === 'walk' && !ped.flee) { const z = raiders.dangerNear(pr.position, 16); if (z) { ped.flee = 3; ped.fleeFrom = _pv.set(z.x, 0, z.z).clone(); } }
       if (ped.state === 'walk' && ped.flee > 0) {
         // huye corriendo de ti (katana o claxon)
         ped.flee -= dt;
-        const from = car ? car.mesh.position : player.pos;
+        const from = ped.fleeFrom || (car ? car.mesh.position : player.pos);
         const d = pr.position.clone().sub(from); d.y = 0;
         if (d.lengthSq() < 1e-4) d.set(1, 0, 0);
         d.normalize();
         pr.position.addScaledVector(d, 6.5 * dt);
+        if (realm) pr.position.y = groundY(pr.position.x, pr.position.z);
         collide(pr.position, 0.4);
         pr.rotation.y = Math.atan2(d.x, d.z);
         ped.person.setPose('run');
         ped.person.update(dt, t);
-        if (ped.flee <= 0) { ped.flee = 0; ped.person.setPose('walk'); // vuelve a su acera más cercana
+        if (ped.flee <= 0) { ped.flee = 0; ped.fleeFrom = null; ped.person.setPose('walk'); // vuelve a su acera más cercana
           let bi = 0, bj = 0, bd = Infinity;
           for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const dd = Math.hypot(LX[i] - pr.position.x, LZ[j] - pr.position.z); if (dd < bd) { bd = dd; bi = i; bj = j; } }
           ped.ix = bi; ped.iz = bj; ped.target = nodePos(bi, bj);
@@ -998,6 +1179,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
           dy = Math.atan2(Math.sin(dy), Math.cos(dy));
           pr.rotation.y += dy * Math.min(1, dt * 8);
         }
+        if (realm) pr.position.y = groundY(pr.position.x, pr.position.z); // el Páramo no es llano
         // si viene un coche a toda velocidad, a veces se apartan corriendo
         if (car && drive && drive.vel.length() > 12) {
           const cp = car.mesh.position;
@@ -1010,8 +1192,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         ped.vel.y -= G * dt;
         pr.position.addScaledVector(ped.vel, dt);
         pr.rotation.x += ped.spin.x * dt; pr.rotation.y += ped.spin.y * dt; pr.rotation.z += ped.spin.z * dt;
-        if (pr.position.y < 0.26) {
-          pr.position.y = 0.26;
+        const floor = realm ? groundY(pr.position.x, pr.position.z) : 0.26;
+        if (pr.position.y < floor) {
+          pr.position.y = floor;
           ped.vel.y = Math.abs(ped.vel.y) * 0.35; ped.vel.x *= 0.6; ped.vel.z *= 0.6;
           ped.spin.multiplyScalar(0.5);
         }
@@ -1078,7 +1261,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     // el mundo exterior se genera alrededor de ti, y el sol (sombras) te sigue
     if (world) {
       const me = car ? car.mesh.position : player.pos;
-      world.update(me.x, me.z, dt);
+      // en el Páramo, su update mueve también el fortín (banderas, fuegos) y su cielo pegado a la cámara
+      if (realm) realm.update(me.x, me.z, dt, { zoom: 1, halfHeight: 4500 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) });
+      else world.update(me.x, me.z, dt);
       if (sun && sunOff) {
         if (inCity(me.x, me.z)) { sun.position.copy(sunHome.p); sun.target.position.copy(sunHome.t); }
         else { sun.target.position.set(me.x, 0, me.z); sun.position.copy(sun.target.position).add(sunOff); }
@@ -1128,6 +1313,19 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       $('.hstars').classList.toggle('search', st.searching);
       $('.hbust b').style.width = Math.min(100, st.bust * 100) + '%';
       $('.hbust').classList.toggle('on', st.bust > 0.02);
+    }
+    // bandas del páramo y su marcador de peligro
+    if (raiders) {
+      raiders.update(dt, { dead });
+      if (time - shownGangs > 0.2) {
+        shownGangs = time;
+        const host = raiders.hostility, st = raiders.stats;
+        hud.querySelectorAll('.hgangs p').forEach((el, i) => {
+          el.querySelector('s').style.width = host[i] + '%';
+          el.classList.toggle('hot', host[i] >= 30);
+          el.querySelector('em').textContent = String(st.byPlayer[i]);
+        });
+      }
     }
     if (bustedUntil && time > bustedUntil) { bustedUntil = 0; $('.hbanner').classList.remove('on'); }
 
@@ -1180,12 +1378,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         g.beginPath(); g.moveTo(tx(sg.ax), tz(sg.az)); g.lineTo(tx(sg.bx), tz(sg.bz)); g.stroke();
       }
     }
-    g.fillStyle = 'rgba(120, 140, 180, .25)';
-    g.fillRect(tx(-city.sw / 2), tz(-city.sd / 2), city.sw * sc, city.sd * sc);
-    g.fillStyle = 'rgba(200, 215, 240, .35)';
-    for (let a = 0; a <= city.n; a++) g.fillRect(tx(city.roadX(a)) - 2, tz(-city.D / 2 - 3), 4, (city.D + 6) * sc);
-    for (let b = 0; b <= city.m; b++) g.fillRect(tx(-city.W / 2 - 3), tz(city.roadZ(b)) - 2, (city.W + 6) * sc, 4);
-    for (const [, e] of getBuildings()) {
+    { // la ciudad o, en el Páramo, las calles del fortín
+      g.fillStyle = 'rgba(120, 140, 180, .25)';
+      g.fillRect(tx(-city.sw / 2), tz(-city.sd / 2), city.sw * sc, city.sd * sc);
+      g.fillStyle = 'rgba(200, 215, 240, .35)';
+      for (let a = 0; a <= city.n; a++) g.fillRect(tx(city.roadX(a)) - 2, tz(-city.D / 2 - 3), 4, (city.D + 6) * sc);
+      for (let b = 0; b <= city.m; b++) g.fillRect(tx(-city.W / 2 - 3), tz(city.roadZ(b)) - 2, (city.W + 6) * sc, 4);
+    }
+    for (const [, e] of buildingsNow()) {
       const h = e.b.W / 2;
       g.fillStyle = 'rgba(56, 225, 255, .75)';
       g.fillRect(tx(e.lot.x - h), tz(e.lot.z - h), e.b.W * sc, e.b.W * sc);
@@ -1199,6 +1399,12 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       g.fillStyle = blink ? '#ff3b4a' : '#3b7bff';
       for (const u of police.units) { g.beginPath(); g.arc(tx(u.mesh.position.x), tz(u.mesh.position.z), 3.6, 0, Math.PI * 2); g.fill(); }
       for (const c of police.cops) { g.beginPath(); g.arc(tx(c.person.root.position.x), tz(c.person.root.position.z), 2.2, 0, Math.PI * 2); g.fill(); }
+    }
+    if (raiders) {
+      for (const u of raiders.cars) { g.fillStyle = u.wreck ? '#555' : GANGS[u.g].css; g.fillRect(tx(u.pos.x) - 3, tz(u.pos.z) - 3, 6, 6); }
+      for (const m of raiders.men) if (m.state === 'run') { g.fillStyle = GANGS[m.g].css; g.beginPath(); g.arc(tx(m.pos.x), tz(m.pos.z), 2.2, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = '#4ade80';
+      for (const L of raiders.loot) g.fillRect(tx(L.grp.position.x) - 2, tz(L.grp.position.z) - 2, 4, 4);
     }
     // tú
     const me = car ? car.mesh.position : player.pos;
@@ -1222,7 +1428,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     debugDrive() { if (!active || car) return false; const c = city.cars[0]; player.pos.copy(c.mesh.position); enterCar(c); return true; },
     get score() { return score; },
     // para pruebas
-    debug: { get car() { return car; }, get drive() { return drive; }, get world() { return world; }, get hp() { return hp; }, get police() { return police; }, get player() { return player; }, get peds() { return peds; }, get aim() { return { aimOk, mouseIn, gunOut, armed, at: aimAt.toArray().map((v) => +v.toFixed(1)), pos: player?.pos.toArray().map((v) => +v.toFixed(1)) }; }, get cam() { return cam; }, setArmed, attack },
+    debug: { get car() { return car; }, get drive() { return drive; }, get world() { return world; }, get hp() { return hp; }, get police() { return police; }, get raiders() { return raiders; }, get realm() { return realm; }, travel, get player() { return player; }, get peds() { return peds; }, get aim() { return { aimOk, mouseIn, gunOut, armed, at: aimAt.toArray().map((v) => +v.toFixed(1)), pos: player?.pos.toArray().map((v) => +v.toFixed(1)) }; }, get cam() { return cam; }, setArmed, attack },
     resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); },
   };
 }

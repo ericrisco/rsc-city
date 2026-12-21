@@ -1,0 +1,55 @@
+// Paleta del «Páramo»: arena ocre, sal blanca, rocas rojizas, óxido, chapa galvanizada vieja,
+// madera gastada por el sol, trapos de colores y luces cálidas de bombilla y de fuego.
+export const WL = {
+  // terreno
+  sand: 0xd6a466,
+  sandLight: 0xe4b97c,
+  sandPale: 0xefd3a0,
+  sandDark: 0xb7854e,
+  packed: 0xc49462,
+  salt: 0xece3cf,
+  saltDark: 0xd2c4a6,
+  bed: 0x9c7a56, // cauce seco
+  pebble: 0x8a6a4c,
+  rock: 0xa65c3a,
+  rockDark: 0x7a3e28,
+  rockPale: 0xc98a5c,
+  strata: [0xa8603c, 0xc47b4e, 0x8c4a2e, 0xb86c44, 0xd49a6a],
+  scrub: 0x8a7a48,
+  scrubDark: 0x6a5c36,
+  deadwood: 0x6e5a44,
+  cactus: 0x6f8a4a,
+  cactusDark: 0x56703a,
+  bone: 0xeee4cc,
+  boneDark: 0xc9bc9c,
+  // chatarra
+  asphalt: 0x4c4741,
+  rust: 0x9c4a24,
+  rustDark: 0x6a3018,
+  rustLight: 0xc06a34,
+  orange: 0xd9772e,
+  iron: 0x77716a,
+  ironLight: 0x9c968c,
+  ironDark: 0x3e3a36,
+  steel: 0xa8a49c,
+  galv: 0xb4b2aa,
+  tyre: 0x23211f,
+  plank: 0x9a7650,
+  plankDark: 0x6a4e34,
+  plankPale: 0xb89670,
+  canvas: 0xcbb68a,
+  canvasDark: 0x9e8a62,
+  glassDark: 0x1d1a18,
+  // contenedores (colores de flota desteñidos por el sol)
+  containers: [0x9a4a2a, 0x3f6a6e, 0xb8862e, 0x5d6b3a, 0x7a7d80, 0x34506e, 0x8a3a3a, 0xa67a4a],
+  // trapos y banderas
+  rags: [0xb23a2a, 0xd9a23a, 0x2f5f7a, 0xe8dcc0, 0x5e7a3a, 0x8a2a4a, 0x1e1e1e],
+  // coches viejos
+  cars: [0x8a3a22, 0x4a5a5e, 0xb8862e, 0x5a4a3a, 0x6a6e5a, 0x2e3a4a, 0x9a8a6a, 0x7a2a2a, 0x3e3a36],
+  // luces
+  bulb: 0xffc474,
+  fire: 0xff8a2a,
+  fireCore: 0xffd27a,
+  signal: 0xff4a24,
+  accents: [0xff7a2a, 0xe8c547, 0x4fd1c5, 0xd9534f, 0x9bd16a, 0xf2994a, 0x7aa7d9, 0xe86fb0],
+};

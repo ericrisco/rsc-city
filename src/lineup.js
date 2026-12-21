@@ -1,6 +1,6 @@
 // Galería de desarrollo: personas en sus posturas y los vehículos de cada estilo, de cerca.
 // Abre /lineup.html con el servidor de desarrollo (npx vite).
-//   ?focus=space|urban|medieval|mars  vehículos de un estilo
+//   ?focus=space|urban|medieval|mars|wasteland  vehículos de un estilo (wasteland = el páramo, mundo aparte)
 //   ?crowd                            multitud de 120 personas (rendimiento)
 //   ?iso                              cámara lejana, como en la ciudad
 //   ?custom | ?custom=open            botón (o abierto) del personalizador
@@ -15,6 +15,7 @@ import space from './themes/space.js';
 import urban from './themes/urban.js';
 import medieval from './themes/medieval.js';
 import mars from './themes/mars.js';
+import wasteland from './themes/wasteland.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(devicePixelRatio);
@@ -124,7 +125,7 @@ function build() {
     return;
   }
   if (focus !== 'people') {
-    const Th = { space, urban, medieval, mars }[focus] || urban;
+    const Th = { space, urban, medieval, mars, wasteland }[focus] || urban;
     const r = rng(7);
     for (let i = 0; i < 6; i++) {
       const v = Th.vehicle(r);
