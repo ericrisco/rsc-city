@@ -3,7 +3,7 @@ import path from 'node:path';
 import { collect, knownProject } from './collect.mjs';
 import { brainGraph, noteDetail } from './brain.mjs';
 import { TOKEN, hiddenList } from './state.mjs';
-import { history, capabilities, send, stop, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
+import { history, capabilities, send, stop, isRunning, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
 
 export { TOKEN };
 
@@ -91,7 +91,7 @@ export async function handleApi(req, res) {
       if (!found) { json(res, 404, { error: 'Agente no encontrado' }); return true; }
       const { agent, project } = found;
       const [h, caps] = await Promise.all([history(agent.provider, agent.id), capabilities(agent.provider, project.path, agent.id)]);
-      json(res, 200, { ...h, ...caps, models: MODELS[agent.provider], modes: MODES[agent.provider], cwd: agent.cwd, project: project.path });
+      json(res, 200, { ...h, ...caps, running: isRunning(agent.id), models: MODELS[agent.provider], modes: MODES[agent.provider], cwd: agent.cwd, project: project.path });
       return true;
     }
     if (url.pathname === '/api/project/caps' && !isPost) {
@@ -114,12 +114,14 @@ export async function handleApi(req, res) {
       const model = MODELS[provider].some((m) => m.id === data.model) ? data.model : '';
       const mode = MODES[provider].some((m) => m.id === data.mode) ? data.mode : '';
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
-      const child = send({ provider, id: data.id, cwd, text: String(data.text), model, mode, fresh: !!data.fresh || !data.id, fork: !!data.fork },
-        (ev) => res.write(JSON.stringify(ev) + '\n'), () => res.end());
-      res.on('close', () => { if (!res.writableEnded) child?.kill('SIGINT'); });
+      // Si cierras la ventana, el agente sigue trabajando: solo se para con el botón de parar.
+      const rid = typeof data.rid === 'string' ? data.rid.slice(0, 64) : '';
+      send({ provider, id: data.id, cwd, text: String(data.text), model, mode, fresh: !!data.fresh || !data.id, fork: !!data.fork, rid },
+        (ev) => { if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify(ev) + '\n'); },
+        () => { if (!res.writableEnded) res.end(); });
       return true;
     }
-    if (url.pathname === '/api/agent/stop' && isPost) { json(res, 200, { ok: stop(data.id) }); return true; }
+    if (url.pathname === '/api/agent/stop' && isPost) { json(res, 200, { ok: stop(data.id) || stop(data.rid ? 'rid:' + data.rid : '') }); return true; }
     if (url.pathname === '/api/agent/delete' && isPost) {
       const found = findAgent(data.provider, data.id);
       if (!found) { json(res, 404, { error: 'Agente no encontrado' }); return true; }

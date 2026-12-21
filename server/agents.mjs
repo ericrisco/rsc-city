@@ -70,7 +70,7 @@ export async function sessionFile(provider, id) {
 }
 
 // ---------- conversación ----------
-const SYSTEM_TEXT = /^\s*<(command-|local-command|system-reminder|environment_context|user_instructions|task-notification|bash-|user-prompt)/;
+const SYSTEM_TEXT = /^\s*(<(command-|local-command|system-reminder|environment_context|user_instructions|permissions|collaboration_mode|skills_instructions|task-notification|bash-|user-prompt)|# AGENTS\.md instructions)/;
 
 function textOf(content) {
   if (typeof content === 'string') return content;
@@ -202,13 +202,18 @@ export async function capabilities(provider, cwd, sessionId) {
 // ---------- escribir a un agente ----------
 const running = new Map(); // sesión → proceso
 
+// ¿lo ha lanzado la ciudad y sigue en marcha? (aunque hayas cerrado la ventana)
+export function isRunning(id) { return !!id && running.has(id); }
+
 export function stop(id) {
-  const p = running.get(id);
-  if (p) { p.kill('SIGINT'); running.delete(id); return true; }
-  return false;
+  const p = id && running.get(id);
+  if (!p) return false;
+  p.kill('SIGINT');
+  for (const [k, v] of running) if (v === p) running.delete(k);
+  return true;
 }
 
-export function send({ provider, id, cwd, text, model, mode, fresh, fork }, write, end) {
+export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid }, write, end) {
   if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: 'No encuentro la carpeta del agente.' }); return end(); }
   let cmd, args;
   if (provider === 'claude') {
@@ -231,6 +236,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork }, writ
   const child = spawn(cmd, args, { cwd, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
   const key = id || 'nuevo:' + Date.now();
   running.set(key, child);
+  if (rid) running.set('rid:' + rid, child);
   child.stdin.end(text);
   write({ type: 'start', cmd: [cmd, ...args].join(' ') });
   let buf = '';
@@ -247,6 +253,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork }, writ
       for (const ev of translate(provider, e)) {
         if (ev.type === 'init') {
           newId = ev.sessionId;
+          if (newId) running.set(newId, child);
           rememberSession(ev.sessionId, { model: ev.model, mode: ev.mode, mcps: ev.mcps, tools: ev.tools, skills: ev.skills });
           if (fresh && id && newId !== id) hide(id, { reason: 'contexto limpiado', replacedBy: newId, provider, cwd });
         }
@@ -258,7 +265,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork }, writ
   child.stderr.on('data', (c) => { err += c.toString(); });
   child.on('error', (e) => { write({ type: 'error', text: `No se pudo lanzar ${cmd}: ${e.message}` }); });
   child.on('close', (code) => {
-    running.delete(key);
+    for (const [k, v] of running) if (v === child) running.delete(k);
     if (code && err.trim()) write({ type: 'error', text: err.trim().split('\n').slice(-3).join(' ') });
     write({ type: 'end', code, sessionId: newId });
     end();

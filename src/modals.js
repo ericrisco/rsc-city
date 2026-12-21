@@ -9,12 +9,23 @@ const fmt = (n) => Number(n || 0).toLocaleString('es-ES');
 const logo = (p) => `/logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
 
 // ---------- llamadas al servidor (con el token que el servidor pone en la página) ----------
-export async function api(path, body) {
+// El token cambia cada vez que arranca el servidor: si la página es de antes, lo vuelve a pedir y reintenta.
+async function refreshToken() {
+  try {
+    const html = await (await fetch('/', { cache: 'no-store' })).text();
+    const m = html.match(/window\.RSC_TOKEN=("[^"]*")/);
+    if (m) { window.RSC_TOKEN = JSON.parse(m[1]); return true; }
+  } catch {}
+  return false;
+}
+
+export async function api(path, body, retried = false) {
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
     headers: { 'x-rsc-token': window.RSC_TOKEN || '', ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 403 && !retried && (await refreshToken())) return api(path, body, true);
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
   return res;
 }
@@ -135,6 +146,8 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
   let fresh = isNew;
   let busy = false;
   let reader = null;
+  let following = false; // sigue un envío que lanzaste y dejaste al cerrar la ventana
+  let rid = null; // identifica el envío en curso, para poder pararlo aunque aún no haya sesión
   let info = null;
   let speak = localStorage.getItem('rsc-tts') === '1';
   const name = agent ? agentName(agent.id) : 'Agente nuevo';
@@ -245,7 +258,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
     const mode = $('.mode').value;
     const w = [];
     if (/bypass/i.test(mode)) w.push('Bypass: el agente puede ejecutar y escribir sin pedir permiso.');
-    if (agent?.status === 'working' && !fresh && sessionId === agent.id) w.push(provider === 'claude' ? 'Está trabajando en otra terminal: tu mensaje irá a una copia de la sesión (fork) para no pisarle.' : 'Está trabajando en otra terminal: espera a que termine o limpia el contexto.');
+    if (agent?.status === 'working' && !fresh && sessionId === agent.id && !following) w.push(provider === 'claude' ? 'Está trabajando en otra terminal: tu mensaje irá a una copia de la sesión (fork) para no pisarle.' : 'Está trabajando en otra terminal: espera a que termine o limpia el contexto.');
     if (mode === 'plan') w.push('Modo plan: propone, no toca ficheros.');
     $('.cwarn').innerHTML = w.map((x) => `<div>${icon('warn', { size: 13 })}<span>${esc(x)}</span></div>`).join('');
     $('.ctx').textContent = fresh ? 'Contexto limpio · sesión nueva' : sessionId ? `sesión ${sessionId.slice(0, 8)}` : '';
@@ -260,10 +273,37 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
       msgs.innerHTML = `<div class="hint err">No he podido leer al agente: ${esc(e.message)}</div>`;
       return;
     }
+    following = !!info.running;
     renderHistory(isNew ? [] : info.messages);
     fillSelects();
     renderCaps();
     input.focus();
+    if (following) follow();
+  }
+
+  // Lo lanzaste tú desde la ciudad y cerraste la ventana: sigue trabajando.
+  // Al volver a abrirla, se ve en directo hasta que termina.
+  async function follow() {
+    setBusy(true);
+    let thinking = thinkingEl();
+    thinking.querySelector('.t').textContent = 'Sigue trabajando';
+    let seen = info.messages.length;
+    while (following && current?.el?.contains(m)) {
+      await new Promise((r) => setTimeout(r, 2000));
+      let next;
+      try { next = await (await api(`/api/agent?provider=${provider}&id=${encodeURIComponent(agent.id)}`)).json(); } catch { continue; }
+      if (next.messages.length !== seen) {
+        seen = next.messages.length;
+        renderHistory(next.messages);
+        const last = [...next.messages].reverse().find((x) => x.role === 'tool');
+        thinking = thinkingEl();
+        thinking.querySelector('.t').textContent = last ? clipTxt(last.text, 70) : 'Sigue trabajando';
+      }
+      if (!next.running) following = false;
+    }
+    thinking.remove();
+    following = false;
+    if (current?.el?.contains(m)) { setBusy(false); warn(); }
   }
 
   // ----- enviar -----
@@ -296,7 +336,8 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
     try {
       if (demo) await demoStream(text, onEvent);
       else {
-        const res = await api('/api/agent/send', { provider, id: fresh ? (agent?.id || null) : sessionId, project: project.path, cwd: agent?.cwd, text, ...prefs, fresh, fork: agent?.status === 'working' && sessionId === agent.id });
+        rid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        const res = await api('/api/agent/send', { rid, provider, id: fresh ? (agent?.id || null) : sessionId, project: project.path, cwd: agent?.cwd, text, ...prefs, fresh, fork: agent?.status === 'working' && sessionId === agent.id });
         reader = res.body.getReader();
         const dec = new TextDecoder();
         let buf = '';
@@ -377,8 +418,9 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
   });
   $('.send').addEventListener('click', () => {
     if (!busy) return sendMsg();
+    following = false;
     reader?.cancel();
-    if (!demo && sessionId) api('/api/agent/stop', { id: sessionId }).catch(() => {});
+    if (!demo && (sessionId || rid)) api('/api/agent/stop', { id: sessionId, rid }).catch(() => {});
   });
   $('.mic').addEventListener('click', toggleMic);
   $('.tts').addEventListener('click', (e) => { speak = !speak; localStorage.setItem('rsc-tts', speak ? '1' : '0'); e.currentTarget.classList.toggle('on', speak); if (!speak) speechSynthesis?.cancel(); });
