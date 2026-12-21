@@ -17,6 +17,8 @@ import { startDemo } from './demo.js';
 import { createPlay } from './play.js';
 import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen, api } from './modals.js';
 import { createWhip } from './whip.js';
+import { createKill } from './kill.js';
+import { mergeStatic } from './merge.js';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
@@ -29,6 +31,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserv
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
+renderer.info.autoReset = false; // se pone a cero en cada fotograma (frame): cuenta también sombras y bloom
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = T.lights.exposure ?? 1.0;
@@ -65,8 +68,8 @@ controls.enableRotate = false;
 controls.enableDamping = true;
 controls.dampingFactor = 0.12;
 controls.screenSpacePanning = false;
-controls.minZoom = 0.35;
-controls.maxZoom = 9;
+controls.minZoom = 0.45;
+controls.maxZoom = 9; // se recalcula con el tamaño de la ciudad (frameHome)
 controls.zoomToCursor = true;
 
 function resize() {
@@ -109,6 +112,22 @@ sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
+// el sol, alto (las torres de 100 plantas no tapan media ciudad) y lejos (cabe la más alta)
+const SUN_DIR = new THREE.Vector3(0.35, 1.5, 0.55).normalize();
+const SUN_DIST = 900;
+// la caja de sombras sigue a lo que miras: de lejos, toda la ciudad; de cerca, nítidas
+let shadowSpan = 0;
+function aimShadows(center, span) {
+  sun.target.position.copy(center).setY(0);
+  sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, SUN_DIST);
+  sun.target.updateMatrixWorld();
+  const sc = sun.shadow.camera;
+  if (Math.abs(span - shadowSpan) > span * 0.08) {
+    shadowSpan = span;
+    Object.assign(sc, { left: -span, right: span, top: span, bottom: -span, near: 1, far: SUN_DIST * 2.2 });
+    sc.updateProjectionMatrix();
+  }
+}
 
 // ---------- estado ----------
 let city = null;
@@ -121,6 +140,7 @@ let lastRaw = null;
 const summoned = new Map(); // agente → hasta cuándo vuelve a la oficina
 const talking = new Set(); // agentes con un mensaje tuyo en marcha
 const whipped = new Map(); // agente → hasta cuándo se le ve currando tras un latigazo
+const killing = new Set(); // agentes abatidos esperando que confirmes su eliminación
 const deleted = new Set();
 // proyectos que has quitado de la ciudad (se guarda en el navegador)
 const hiddenProjects = new Set(JSON.parse(localStorage.getItem('rsc-hidden-projects') || '[]'));
@@ -224,7 +244,9 @@ function openAgent(id) {
 // ---------- modo látigo ----------
 // Dentro de una empresa, con el látigo (botón o tecla L), un clic en un agente parado
 // le da un latigazo y le manda un mensaje de verdad para que siga con su tarea.
-const whip = createWhip({ scene, camera, onToggle: (on) => ui.toast(on ? 'Modo látigo: haz clic en un agente parado' : 'Látigo guardado', 'done') });
+const whip = createWhip({ scene, camera, onToggle: (on) => { if (on) kill?.setOn(false); ui.toast(on ? 'Modo látigo: haz clic en un agente parado' : 'Látigo guardado', 'done'); } });
+// modo pistola: un disparo a un agente lo mata y pregunta si lo eliminamos de verdad
+const kill = createKill({ scene, camera, onToggle: (on) => { if (on) whip.setOn(false); ui.toast(on ? 'Modo pistola: haz clic en un agente para eliminarlo' : 'Pistola guardada', on ? 'help' : 'done'); } });
 let whipShown = false;
 const WHIP_TEXT = () => localStorage.getItem('rsc-whip-text') || 'Continúa con lo que estabas haciendo hasta terminarlo.';
 function whipAgent(id) {
@@ -255,6 +277,55 @@ function whipAgent(id) {
     },
   });
 }
+async function killAgent(id) {
+  const f = findAgent(id);
+  const rec = people.get(id) || people.get(String(id).split('/')[0]);
+  if (!f || !rec || killing.has(rec.id) || rec.person.dead) return;
+  const { agent } = f;
+  killing.add(rec.id);
+  kill.shoot(rec.person);
+  rec.person.die?.();
+  await new Promise((r) => setTimeout(r, 1100)); // que se vea caer antes de preguntar
+  const gone = await confirmDelete(agent);
+  if (!gone) {
+    // perdonado (o no se pudo borrar): se levanta y vuelve a lo suyo
+    rec.person.restore?.();
+    killing.delete(rec.id);
+    rec.person.setPose('sit', rec.action);
+    refreshView();
+    return;
+  }
+  killing.delete(rec.id);
+  refreshView();
+}
+
+// la ventana de «¿seguro?» y, si dices que sí, el borrado de verdad. Devuelve si se ha ido
+async function confirmDelete(agent) {
+  const name = agentName(agent.id);
+  const yes = await kill.confirmKill({ name, prompt: agent.prompt || agent.title || '', working: agent.status === 'working' });
+  if (!yes) { ui.toast(`${name} ha resucitado`, 'done'); return false; }
+  try {
+    let trash = null;
+    if (!DEMO) trash = (await (await api('/api/agent/delete', { provider: agent.provider || 'claude', id: agent.id })).json()).trash;
+    deleted.add(agent.id);
+    ui.toast(`${name} eliminado${trash ? ' · su sesión está en ~/.rsc-city/papelera' : ''}`, 'done');
+    return true;
+  } catch (err) {
+    ui.toast(`No he podido eliminarlo: ${err.message || err}`, 'help');
+    return false;
+  }
+}
+
+// los agentes que bajan a la calle en el modo juego (los subagentes se quedan dentro)
+function streetAgents() {
+  const out = [];
+  for (const p of lastState?.projects || []) for (const a of p.agents || []) {
+    if (String(a.id).includes('/') || deleted.has(a.id)) continue;
+    out.push({ id: a.id, provider: a.provider || 'claude', name: agentName(a.id), projectId: p.id, prompt: a.prompt, title: a.title, status: a.status });
+  }
+  return out;
+}
+
 // le manda el mensaje en su sesión, como si se lo escribieras tú; la respuesta se deja correr
 async function sendWhip(agent, project) {
   const provider = agent.provider || 'claude';
@@ -294,17 +365,47 @@ function buildCity(n) {
   parks.clear();
   for (const p of people.values()) { p.person.root.parent?.remove(p.person.root); disposeLabels(p.person.root); }
   people.clear();
-  city = createCity(n);
+  city = createCity(n, { maxFloors });
   scene.add(city.group);
-  viewSize = city.size * 0.74;
-  const s = city.size * 0.75;
-  Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 600 });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.position.set(city.size * 0.35, 160, city.size * 0.55);
-  controls.target.set(0, 8, 0);
+  homeH = 0;
+  frameHome(true);
+}
+
+// encuadre de inicio: toda la ciudad y la torre más alta, vistas en isométrico
+let homeH = 0;
+const homeTarget = new THREE.Vector3(0, 8, 0);
+function frameHome(force = false) {
+  if (!city) return;
+  const tops = [...buildings.values()].map((e) => [e.lot.x, e.b.height + 3, e.lot.z]);
+  const maxH = Math.max(0, ...tops.map((t) => t[1]));
+  if (!force && Math.abs(maxH - homeH) < 2) return;
+  homeH = maxH;
+  const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+  const view = new THREE.Vector3(Math.sin(az) * Math.cos(ELEV), Math.sin(ELEV), Math.cos(az) * Math.cos(ELEV)); // hacia la cámara
+  const up = new THREE.Vector3().crossVectors(view, right).normalize();
+  const pts = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * city.sw / 2, 0, sz * city.sd / 2));
+  for (const [x, y, z] of tops) pts.push(new THREE.Vector3(x, y, z));
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of pts) { const a = p.dot(right), b = p.dot(up); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); }
+  const aspect = innerWidth / innerHeight;
+  // margen: arriba va la barra de estado y la etiqueta de la torre más alta
+  const padTop = (y1 - y0) * 0.16, padBot = (y1 - y0) * 0.03;
+  y1 += padTop; y0 -= padBot;
+  viewSize = Math.max(y1 - y0, (x1 - x0) / aspect) * 1.03;
+  // el centro del encuadre, llevado por la línea de mirada hasta y = 8
+  const c = right.clone().multiplyScalar((x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
+  c.addScaledVector(view, (8 - c.y) / view.y);
+  homeTarget.copy(c);
+  controls.maxZoom = Math.max(9, viewSize / 7);
+  if (force || (!openId && !underground && !play?.active)) {
+    controls.target.copy(homeTarget);
+    camera.zoom = 1;
+  }
   resize();
   placeCamera();
 }
+let maxFloors = 6;
 
 // CSS2DRenderer no borra del DOM las etiquetas de objetos quitados de la escena
 function disposeLabels(obj) {
@@ -352,6 +453,7 @@ function ensureBuilding(project, takenLots) {
   scene.add(b.group);
   b.group.updateMatrixWorld(true);
   const deco = decorateLot(city.group, lot, b.W, rng(hash(project.id) + 3));
+  if (deco) mergeStatic(deco, { canonical: true }); // decoración estática del solar → pocas llamadas de dibujo
   const tag = makeBuildingTag(project);
   tag.position.set(0, b.height + 1.2, 0);
   b.group.add(tag);
@@ -604,7 +706,8 @@ function removeBuilding(id) {
 function reconcile(state, firstLoad) {
   const projects = state.projects;
   const n = gridFor(projects.length);
-  if (!city || n > city.n || (n < city.n && state.filterChanged)) { buildCity(n); firstLoad = true; }
+  maxFloors = Math.max(0, ...projects.map((p) => p.floors ?? 0));
+  if (!city || n > city.coreN || (n < city.coreN && state.filterChanged)) { buildCity(n); firstLoad = true; }
   // torres de proyectos que ya no están (filtrados u olvidados)
   const ids = new Set(projects.map((p) => p.id));
   for (const id of [...buildings.keys()]) if (!ids.has(id)) removeBuilding(id);
@@ -651,7 +754,7 @@ function reconcile(state, firstLoad) {
       } else if (a.status !== 'home' && rec.where === 'home') {
         walkToWork(rec, entry);
       }
-      if (rec.where === 'office' && rec.desk) {
+      if (rec.where === 'office' && rec.desk && !killing.has(rec.id)) {
         rec.person.setPose('sit', action);
         rec.desk.setStatus(a.status === 'done' || a.status === 'help' || a.status === 'working' ? a.status : 'idle');
       }
@@ -688,7 +791,8 @@ function reconcile(state, firstLoad) {
       parks.set(i, city.parkLot(lot));
     }
   });
-  for (const h of city.houses) h.winMat.emissiveIntensity = h.residents.size ? 1.4 : 0;
+  for (const h of city.houses) h.winMat.emissiveIntensity = h.residents.size ? 1.4 : nightGlow * 0.5;
+  frameHome();
   ui.render(state, openId);
   if (underground) renderBrainPanel();
   else if (openId) ui.renderPanel(projects.find((p) => p.id === openId), state.now);
@@ -838,7 +942,7 @@ function exitBuilding() {
   const entry = buildings.get(openId);
   openId = null;
   entry?.b.close();
-  moveCamera(new THREE.Vector3(0, 8, 0), 1, 1.0);
+  moveCamera(homeTarget.clone(), 1, 1.0);
   document.body.classList.remove('inside');
   ui.renderPanel(null);
   if (lastState) reconcile(lastState, false);
@@ -867,6 +971,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'q' || e.key === 'Q') rotateCamera(-1);
   if (e.key === 'e' || e.key === 'E') rotateCamera(1);
   if ((e.key === 'l' || e.key === 'L') && openId && !underground) whip.setOn(!whip.on);
+  if ((e.key === 'k' || e.key === 'K') && openId && !underground) kill.setOn(!kill.on);
 });
 
 // clic en un edificio
@@ -892,7 +997,7 @@ labels.domElement.addEventListener('pointerup', (e) => {
     for (const h of ray.intersectObjects(roots, true)) {
       let o = h.object;
       while (o && !o.userData.agentId) o = o.parent;
-      if (o) { if (whip.on) whipAgent(o.userData.agentId); else openAgent(o.userData.agentId); return; }
+      if (o) { if (kill.on) killAgent(o.userData.agentId); else if (whip.on) whipAgent(o.userData.agentId); else openAgent(o.userData.agentId); return; }
     }
   }
   const hits = ray.intersectObjects([...buildings.values()].map((x) => x.b.group), true);
@@ -925,19 +1030,50 @@ function hourNow() {
   return d.getHours() + d.getMinutes() / 60;
 }
 
+// de noche: menos sol, cielo oscuro y ventanas encendidas (torres, bloques y casas). En el espacio
+// la luz es constante. ?hour=22 fuerza una hora.
+let nightGlow = 0; // 0 = día, 1 = noche cerrada
+const baseLights = { sun: sun.intensity, hemi: hemi.intensity, rim: rim.intensity };
 function applyDaylight() {
-  // en el espacio la luz es constante; las ventanas de las cápsulas las enciende reconcile()
+  if (T.id === 'space') return;
+  const h = hourNow();
+  // amanece de 6 a 8, anochece de 19 a 21
+  const day = h < 6 || h > 21 ? 0 : h < 8 ? (h - 6) / 2 : h > 19 ? 1 - (h - 19) / 2 : 1;
+  nightGlow = 1 - day;
+  sun.intensity = baseLights.sun * (0.12 + 0.88 * day);
+  hemi.intensity = baseLights.hemi * (0.35 + 0.65 * day);
+  rim.intensity = baseLights.rim * (0.6 + 0.4 * day);
+  document.body.classList.toggle('night', nightGlow > 0.5);
+  if (nightGlow > 0.02) document.body.style.setProperty('background', `linear-gradient(rgba(6, 10, 28, ${0.82 * nightGlow}), rgba(10, 14, 34, ${0.7 * nightGlow})), ${T.css}`, 'important');
+  else document.body.style.setProperty('background', T.css, 'important');
+  applyWindows();
+}
+function applyWindows() {
+  const k = nightGlow;
+  const lit = new Set(city?.lit || []);
+  for (const { b } of buildings.values()) for (const m of b.windowsLit) lit.add(m);
+  for (const m of lit) {
+    if (!m.emissive) continue;
+    m.userData.dayEI ??= m.emissiveIntensity;
+    m.emissiveIntensity = m.userData.dayEI + k * Math.max(0.9, 1.6 - m.userData.dayEI);
+  }
 }
 
 // ---------- bucle ----------
 const timer = new THREE.Timer();
 function frame() {
+  renderer.info.reset();
   timer.update();
   const dt = Math.min(0.05, timer.getDelta());
   const t = timer.getElapsed();
   updateTweens(dt);
   if (play?.active) play.update(dt, t); else controls.update();
-  if (city) city.updateCars(dt);
+  if (city) {
+    city.updateCars(dt);
+    city.life?.update(dt, t, { zoom: camera.zoom, playing: !!play?.active, cam: play?.active ? play.camera.position : null });
+  }
+  // sombras: siguen a lo que miras (en el modo juego, las mueve play.js)
+  if (!play?.active && city) aimShadows(controls.target, THREE.MathUtils.clamp((viewSize / camera.zoom) * 0.8, 40, city.size * 0.75));
   tickScreens(dt);
   for (const rec of people.values()) rec.person.update(dt, t);
   if (underground) buildings.get(openId)?.basement?.update(dt, t);
@@ -947,23 +1083,24 @@ function frame() {
   }
   if (!play?.active) backdrop.update(dt, camera.zoom, viewSize / 2);
   whip.update(dt);
+  kill.update(dt);
   const whipShow = !!openId && !underground && !play?.active;
-  if (whipShow !== whipShown) { whipShown = whipShow; whip.shown(whipShow); }
+  if (whipShow !== whipShown) { whipShown = whipShow; whip.shown(whipShow); kill.shown(whipShow); }
   composer.render();
   labels.render(scene, play?.active ? play.camera : camera);
   requestAnimationFrame(frame);
 }
 
 // ---------- datos ----------
-let first = true;
+let first = true, buildingsBuilt = -1;
 function onState(state) {
   lastRaw = state;
   for (const [id, until] of summoned) if (until < Date.now()) summoned.delete(id);
   state = applyOverrides(state);
   lastState = state;
   reconcile(state, first);
+  if (first || buildingsBuilt !== buildings.size) { buildingsBuilt = buildings.size; applyDaylight(); }
   if (first) {
-    applyDaylight();
     setInterval(applyDaylight, 60_000);
     ui.ready();
   }
@@ -982,9 +1119,11 @@ play = createPlay({
   scene, renderPass, labels: labels.domElement, backdrop, orthoCamera: camera, T,
   renderer, bloom, hemi, rim, sun, // el Páramo cambia exposición, bloom y luces (y las devuelve al volver)
   getCity: () => city, getBuildings: () => buildings, getParks: () => parks,
-  onStart: () => { controls.enabled = false; },
-  onStop: () => { controls.enabled = true; placeCamera(); },
+  onStart: () => { controls.enabled = false; city?.life?.setPlay(true); },
+  onStop: () => { controls.enabled = true; city?.life?.setPlay(false); placeCamera(); },
   onEnterBuilding: (id) => enterBuilding(id),
+  getAgents: streetAgents,
+  onKillAgent: async (a) => { const gone = await confirmDelete(a); if (gone) refreshView(); return gone; },
 });
 resize();
 loadPeople().then(connect, (e) => console.error('No se han podido cargar los personajes', e)); // los muñecos 3D, antes que nadie
@@ -999,4 +1138,4 @@ function fmtLoc(n) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-window.__rscCity = { whip: () => whip, whipAgent, state: () => lastState, enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };
+window.__rscCity = { get city() { return city; }, renderInfo: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, life: city?.life?.count }), whip: () => whip, whipAgent, killAgent, state: () => lastState, enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };

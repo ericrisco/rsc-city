@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS, SPACE, mat, box, cyl, at, pick, neon, neonBox, neonFrame, deckMat } from '../kit.js';
 import { createBackdrop } from '../space.js';
+import { inst } from './urban/parts.js';
 
 const LOT = 22, ROAD = 6;
 
@@ -117,6 +118,72 @@ export default {
         const s = (f.t - 0.5) * span;
         if (f.axis === 0) { f.mesh.position.set(s, f.alt, -sd * 0.15); f.mesh.rotation.y = Math.PI / 2; }
         else { f.mesh.position.set(sw * 0.2, f.alt, -s); f.mesh.rotation.y = Math.PI; }
+      }
+    });
+  },
+
+  // borde: campo de fuerza alrededor de la plataforma (emisores en las esquinas y cada pocos
+  // metros, cortina de luz que ondula) y naves que atracan en los muelles del borde. No se sale.
+  boundary(ctx) {
+    const { group, sw, sd, r, animated } = ctx;
+    const H = 6;
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 128;
+    const g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 0, 128);
+    grd.addColorStop(0, 'rgba(56,225,255,0)'); grd.addColorStop(0.75, 'rgba(56,225,255,0.35)'); grd.addColorStop(1, 'rgba(120,240,255,0.9)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 128);
+    g.fillStyle = 'rgba(180,250,255,0.55)';
+    for (let y = 0; y < 128; y += 8) g.fillRect(0, y, 64, 1);
+    for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 1, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    const fieldMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
+    const mats = [];
+    for (const [len, x, z, ry] of [[sw, 0, sd / 2 - 0.4, 0], [sw, 0, -sd / 2 + 0.4, 0], [sd, sw / 2 - 0.4, 0, Math.PI / 2], [sd, -sw / 2 + 0.4, 0, Math.PI / 2]]) {
+      const m2 = fieldMat.clone();
+      m2.map = tex.clone(); m2.map.needsUpdate = true; m2.map.repeat.set(len / 6, 1);
+      mats.push(m2);
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(len, H), m2);
+      wall.position.set(x, 0.2 + H / 2, z);
+      wall.rotation.y = ry;
+      wall.renderOrder = 2;
+      group.add(wall);
+    }
+    // emisores
+    const posts = [];
+    for (let x = -sw / 2 + 0.4; x <= sw / 2 - 0.4 + 0.01; x += 14) posts.push([x, sd / 2 - 0.4], [x, -sd / 2 + 0.4]);
+    for (let z = -sd / 2 + 14.4; z < sd / 2 - 7; z += 14) posts.push([sw / 2 - 0.4, z], [-sw / 2 + 0.4, z]);
+    group.add(inst(new THREE.CylinderGeometry(0.22, 0.32, 1.6, 8), mat(0x3a4252, { metalness: 0.6, roughness: 0.35 }), posts.map(([x, z]) => [x, 0.8, z])));
+    const tipIm = inst(new THREE.OctahedronGeometry(0.28, 0), neon(SPACE.cyan, 3), posts.map(([x, z]) => [x, 1.85, z]));
+    group.add(tipIm);
+    group.add(inst(new THREE.BoxGeometry(0.12, 0.12, 1), neon(SPACE.cyan, 2.6), [[0, H + 0.2, sd / 2 - 0.4, 0, 1, 1, sw], [0, H + 0.2, -sd / 2 + 0.4, 0, 1, 1, sw], [sw / 2 - 0.4, H + 0.2, 0, Math.PI / 2, 1, 1, sd], [-sw / 2 + 0.4, H + 0.2, 0, Math.PI / 2, 1, 1, sd]]));
+    // muelles en el borde con lanzaderas que llegan, se posan y se van
+    const docks = [];
+    const nD = Math.max(3, Math.round(sw / 60));
+    for (let k = 0; k < nD; k++) {
+      const x = (k - (nD - 1) / 2) * (sw / nD);
+      const pad = box(9, 0.5, 9, 0x2b313d, { metalness: 0.5, roughness: 0.45 });
+      pad.position.set(x, -0.3, sd / 2 + 6.5);
+      group.add(pad);
+      group.add(at(neonFrame(8.6, 8.6, SPACE.orange, 2), x, -0.03, sd / 2 + 6.5));
+      group.add(at(box(1.6, 0.4, 3, 0x3a4252, { metalness: 0.5 }), x, -0.35, sd / 2 + 1.6));
+      const ship = createShuttle(pick(SPACE.accents, r), r);
+      ship.scale.setScalar(1.3);
+      group.add(ship);
+      docks.push({ ship, x, z: sd / 2 + 6.5, ph: r() * 40 });
+    }
+    animated.push((dt, t) => {
+      for (const m2 of mats) m2.map.offset.x = (m2.map.offset.x + dt * 0.02) % 1;
+      fieldMat.opacity = 0.5 + Math.sin(t * 2) * 0.08;
+      for (const m2 of mats) m2.opacity = 0.42 + Math.sin(t * 1.7) * 0.1;
+      for (const d of docks) {
+        // ciclo de 40 s: posada, despega, se aleja, vuelve y se posa
+        const k = ((t + d.ph) % 40) / 40;
+        const up = k < 0.45 ? 0 : k < 0.55 ? (k - 0.45) / 0.1 : k < 0.85 ? 1 : 1 - (k - 0.85) / 0.15;
+        const away = k < 0.55 ? 0 : k < 0.7 ? (k - 0.55) / 0.15 : k < 0.8 ? 1 : k < 0.85 ? 1 - (k - 0.8) / 0.05 : 0;
+        d.ship.position.set(d.x, 0.3 + up * 14 + Math.sin(t * 2 + d.ph) * 0.08, d.z + away * 60);
+        d.ship.rotation.y = Math.PI;
       }
     });
   },

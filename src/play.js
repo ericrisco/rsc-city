@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createPerson } from './person.js';
+import { createStreetAgents } from './play/agents.js';
 import { openCustomizer, loadPlayerLook } from './customizer.js';
 import { rng, pick, ease } from './kit.js';
 import { icon } from './icons.js';
@@ -11,7 +12,6 @@ import { createRaiders, GANGS } from './play/raiders.js';
 import { openParamo } from './play/paramo.js';
 import { makeKatana, slashTrail, cutPerson } from './play/katana.js';
 import { createWeapons } from './play/weapons.js';
-import { createWorld, cityExits, hideCitySurroundings } from './world.js';
 
 const SHIRTS = [0xe07a5f, 0x3d5a80, 0x81b29a, 0xf2cc8f, 0x9b5de5, 0xf15bb5, 0x00bbf9, 0xfee440, 0x8d99ae, 0xef476f];
 const WALK = 4.2, RUN = 8.5, JUMP = 7, G = 24;
@@ -19,10 +19,20 @@ const PLAYER_R = 0.45;
 // bandas del páramo: solo en el estilo «wasteland» (allí no hay policía). ?raiders=1 las fuerza en cualquier estilo (pruebas)
 const RAIDERS_FLAG = typeof location !== 'undefined' && new URLSearchParams(location.search).get('raiders') === '1';
 
-export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getBuildings, getParks, T, onStart, onStop, onEnterBuilding, renderer = null, bloom = null, hemi = null, rim = null, sun: sunLight = null }) {
+export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getBuildings, getParks, T, onStart, onStop, onEnterBuilding, getAgents = () => [], onKillAgent = null, renderer = null, bloom = null, hemi = null, rim = null, sun: sunLight = null }) {
   const cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 9000);
   scene.add(cam);
   const r = rng(99);
+  // los agentes bajan a la calle; al matar a uno se pausa el juego mientras decides
+  let paused = false;
+  const streetAgents = createStreetAgents({ scene, r, getAgents, getBuildings: () => buildingsNow(), onKilled: async (s) => {
+    if (!onKillAgent) { streetAgents.resolve(s, false); return; }
+    paused = true; keys.clear();
+    let gone = false;
+    try { gone = await onKillAgent(s.agent); } catch { gone = false; }
+    paused = false;
+    if (active) streetAgents.resolve(s, gone);
+  } });
   const keys = new Set();
   let active = false;
   let city = null;
@@ -42,7 +52,6 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const cityT = T; // el estilo de la ciudad (en el Páramo, T pasa a ser el tema del Páramo)
   let realm = null;
   const gangsOn = () => !!realm || RAIDERS_FLAG;
-  const NOWHERE = { minX: 1e9, maxX: -1e9, minZ: 1e9, maxZ: -1e9 }; // en el Páramo no hay «dentro de la ciudad»
   const NO_LOTS = new Map();
   const buildingsNow = () => (realm ? NO_LOTS : getBuildings());
   const parksNow = () => (realm ? NO_LOTS : getParks());
@@ -57,14 +66,16 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let weapons = null, mgHeld = false, cannonHeld = false;
   let hp = 100, lastHurt = -10, dead = false;
   const wrecks = []; // coches del tráfico que han volado por los aires
-  // el mundo de fuera de la ciudad (procedural, infinito)
-  let world = null, worldBounds = null, restoreSurroundings = null, sun = null, sunOff = null, sunHome = null;
-  const inCity = (x, z) => !worldBounds || (x > worldBounds.minX && x < worldBounds.maxX && z > worldBounds.minZ && z < worldBounds.maxZ);
-  // altura del suelo para ti (dentro de la ciudad, la acera) y para un vehículo
-  const groundY = (x, z) => (inCity(x, z) ? 0.26 : world.heightAt(x, z));
-  const carY = (x, z) => (inCity(x, z) ? (T.vehicleY ?? 0.3) : world.heightAt(x, z) + ((T.vehicleY ?? 0.3) - 0.1));
-  // fuera de la ciudad: ¿se puede pisar? (agua y vacío no)
-  const blocked = (x, z) => !inCity(x, z) && /^(water|void)$/.test(world.surfaceAt(x, z));
+  // el terreno: la ciudad de los agentes es llana y tiene borde (no hay nada fuera); el Páramo trae
+  // su propio mundo (relieve, obstáculos, agua). world = el del Páramo o null
+  let world = null, sun = null, sunOff = null, sunHome = null, shadowHome = null;
+  // altura del suelo para ti (en la ciudad, la acera) y para un vehículo
+  const groundY = (x, z) => (world ? world.heightAt(x, z) : 0.26);
+  const carY = (x, z) => (world ? world.heightAt(x, z) + ((T.vehicleY ?? 0.3) - 0.1) : (T.vehicleY ?? 0.3));
+  // en el Páramo: ¿se puede pisar? (agua y vacío no)
+  const blocked = (x, z) => !!world && /^(water|void)$/.test(world.surfaceAt(x, z));
+  // la gente quieta de la ciudad (bancos, terrazas, corrillos, paradas): también se puede atropellar
+  const lifeTargets = () => (!realm && city?.life ? city.life.targets.filter((tg) => tg.state === 'ok' && tg.person.root.visible) : []);
 
   // ---------- HUD ----------
   function buildHud() {
@@ -141,7 +152,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // ---------- mundo: obstáculos y aceras ----------
   function buildColliders() {
     colliders = [];
-    const W2 = city.sw / 2 - 0.6, D2 = city.sd / 2 - 0.6;
+    // el borde de la ciudad (muralla, malecón, campo de fuerza, valla): de aquí no se pasa
+    const W2 = city.sw / 2 - 1.1, D2 = city.sd / 2 - 1.1;
     const walls = 50;
     if (!world) colliders.push({ minX: -W2 - walls, maxX: -W2, minZ: -D2 - walls, maxZ: D2 + walls, edge: true });
     if (!world) colliders.push({ minX: W2, maxX: W2 + walls, minZ: -D2 - walls, maxZ: D2 + walls, edge: true });
@@ -160,12 +172,20 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const p = g.position;
       colliders.push({ circle: true, x: p.x, z: p.z, r: 7.4 });
     }
+    // edificios, gradas, puestos y pilares de los barrios (h = altura, para disparos y cámara)
+    if (!realm) for (const o of city.obstacles || []) colliders.push({ ...o });
   }
 
   // empuja un círculo fuera de los obstáculos; devuelve la normal del choque (o null)
   function collide(pos, rad) {
     let hitN = null;
-    if (world && !inCity(pos.x, pos.z)) {
+    // el autobús de la ciudad: una caja que se mueve
+    if (!realm) for (const mv of city?.life?.movers || []) {
+      const cx = Math.max(mv.x - mv.hx, Math.min(pos.x, mv.x + mv.hx)), cz = Math.max(mv.z - mv.hz, Math.min(pos.z, mv.z + mv.hz));
+      const dx = pos.x - cx, dz = pos.z - cz, d = Math.hypot(dx, dz);
+      if (d < rad && d > 1e-4) { pos.x = cx + (dx / d) * rad; pos.z = cz + (dz / d) * rad; hitN = new THREE.Vector3(dx / d, 0, dz / d); }
+    }
+    if (world) {
       for (const o of world.obstacles(pos.x, pos.z, rad + 6)) {
         const dx = pos.x - o.x, dz = pos.z - o.z;
         const d = Math.hypot(dx, dz), min = o.r + rad;
@@ -231,7 +251,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   }
 
   function makePeds() {
-    let count = Math.min(60, 26 + city.n * 4);
+    let count = Math.min(70, 26 + city.n * 4);
     if (gangsOn()) count = Math.round(count * 0.35); // en el páramo quedan pocos civiles (chatarreros)
     for (let i = 0; i < count; i++) {
       const person = createPerson('peaton-' + i, 'claude', { shirt: pick(SHIRTS, r), logo: false });
@@ -293,7 +313,12 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     buildHud();
     initAudio();
     scene.traverse((o) => { if (!sun && o.isDirectionalLight && o.castShadow) sun = o; });
-    if (sun) { sunHome = { p: sun.position.clone(), t: sun.target.position.clone() }; sunOff = sun.position.clone().sub(sun.target.position); }
+    if (sun) {
+      sunHome = { p: sun.position.clone(), t: sun.target.position.clone() };
+      sunOff = sun.position.clone().sub(sun.target.position);
+      const sc = sun.shadow.camera;
+      shadowHome = { left: sc.left, right: sc.right, top: sc.top, bottom: sc.bottom };
+    }
     const person = createPerson('jugador', 'claude', { look: loadPlayerLook(), logo: false });
     scene.add(person.root);
     player = { person, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, onGround: true };
@@ -313,24 +338,20 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // ---------- una «sesión» = el mundo donde juegas: la ciudad de los agentes o el Páramo ----------
   // Monta todo lo que depende del mundo: terreno, colisiones, peatones, tu sitio de salida, policía o bandas
   function setupSession() {
-    try {
-      if (realm) {
-        // Páramo: todo es terreno del mundo (no hay «dentro de la ciudad»)
-        world = realm.world;
-        worldBounds = NOWHERE;
-      } else {
-        const ex = cityExits(city);
-        worldBounds = ex.bounds;
-        world = createWorld({ scene, theme: T.id, bounds: ex.bounds, exits: ex.exits, seed: 1234 });
-        scene.add(world.group);
-        restoreSurroundings = hideCitySurroundings(city.group, ex.bounds);
-      }
-    } catch (err) { console.warn('Mundo exterior no disponible', err); world = null; worldBounds = null; }
+    // Páramo: todo es terreno de su mundo. Ciudad: llana y cerrada por su borde
+    world = realm ? realm.world : null;
+    // sombras: en la ciudad, una caja pequeña que te sigue (nítidas); en el Páramo, la de siempre
+    if (sun && shadowHome) {
+      const sc = sun.shadow.camera, sp = 75;
+      Object.assign(sc, realm ? shadowHome : { left: -sp, right: sp, top: sp, bottom: -sp });
+      sc.updateProjectionMatrix();
+    }
     // armas del vehículo (y su reserva fija de luces de explosión): una por sesión, se desmonta al viajar
     weapons = createWeapons({ scene, r, sfx: { blip, noise }, onShake: (v) => { shake = Math.max(shake, v); }, hitRay, solidAt, blast });
     buildColliders();
     sidewalks();
     makePeds();
+    if (!realm) streetAgents.spawn();
     spawnPoint(player.pos);
     player.vel.set(0, 0, 0);
     player.person.root.position.copy(player.pos);
@@ -377,14 +398,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (car) leaveCar();
     police?.dispose(); police = null;
     raiders?.dispose(); raiders = null;
-    restoreSurroundings?.(); restoreSurroundings = null;
-    if (world && !realm) { scene.remove(world.group); world.dispose(); }
-    world = null; worldBounds = null;
+    world = null;
     if (sun && sunHome) { sun.position.copy(sunHome.p); sun.target.position.copy(sunHome.t); sun.target.updateMatrixWorld(); }
+    if (sun && shadowHome) { Object.assign(sun.shadow.camera, shadowHome); sun.shadow.camera.updateProjectionMatrix(); }
     for (const w of wrecks) { w.c.stunned = 0; w.c.wrecked = false; w.c.mesh.rotation.set(0, w.c.mesh.rotation.y, 0); city.releaseCar(w.c); }
     wrecks.length = 0;
     for (const p of peds) { if (p.parts) for (const pt of p.parts) pt.o.parent?.remove(pt.o); scene.remove(p.person.root); }
     peds = [];
+    streetAgents.clear();
     for (const f of fx) {
       if (f.mesh) scene.remove(f.mesh); if (f.shot) scene.remove(f.shot); if (f.trail) scene.remove(f.trail);
       if (f.label) { scene.remove(f.label); f.label.element.remove(); }
@@ -474,7 +495,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     active = false;
     teardownSession();
     if (realm) leaveParamo();
-    sun = null; sunHome = null;
+    sun = null; sunHome = null; shadowHome = null;
     weapons = null;
     mgHeld = cannonHeld = false;
     katana?.parent?.remove(katana);
@@ -592,22 +613,34 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     } else katana.parent?.remove(katana);
   }
   // punto de mira: rayo de la cámara por el puntero contra un plano a la altura del arma
-  const _aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   function updateAim() {
     const aiming = active && !dead && (!!car || gunOut || armed);
     document.body.classList.toggle('aiming', aiming && mouseIn);
     aimOk = false;
     if (!mouseIn || !player) return;
-    const base = car ? car.mesh.position : player.pos;
-    _aimPlane.constant = -(base.y + (car ? 1.2 : 1.1));
+    // el punto de mira es lo que hay de verdad bajo el puntero: una persona, un vehículo,
+    // una pared o el suelo (si es el cielo, un punto lejano en esa dirección)
     aimRay.setFromCamera(mouseNdc, cam);
-    if (aimRay.ray.intersectPlane(_aimPlane, aimAt) && aimAt.distanceTo(base) < 120) aimOk = true;
-    else {
-      // puntero en el cielo: apunta lejos en esa dirección
-      const d = aimRay.ray.direction;
-      const h = Math.hypot(d.x, d.z);
-      if (h > 1e-3) { aimAt.set(base.x + (d.x / h) * 80, base.y + 1.1, base.z + (d.z / h) * 80); aimOk = true; }
+    const o = aimRay.ray.origin, d = aimRay.ray.direction;
+    const MAXT = 220;
+    const hit = hitRay(o, d, MAXT);
+    let t = hit ? hit.dist : MAXT;
+    // suelo: avanza por el rayo hasta quedar por debajo del terreno y afina
+    if (d.y < -0.01) {
+      let prev = 0;
+      for (let s = 1.5; s < t; s += 1.5) {
+        const x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s;
+        if (y <= groundY(x, z)) {
+          let a = prev, b = s;
+          for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (o.y + d.y * m <= groundY(o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; }
+          t = b;
+          break;
+        }
+        prev = s;
+      }
     }
+    aimAt.copy(o).addScaledVector(d, t);
+    aimOk = true;
     // con la pistola, el muñeco mira hacia donde apuntas
     if (aimOk && gunOut && !car) {
       const pr = player.person.root;
@@ -636,21 +669,28 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   function fireGun() {
     if (!gunOut || car || dead || gunCd > 0) return;
     gunCd = 0.2;
-    const dir = aimOk ? aimAt.clone().sub(player.pos).setY(0) : new THREE.Vector3(Math.sin(player.person.root.rotation.y), 0, Math.cos(player.person.root.rotation.y));
-    if (dir.lengthSq() < 0.01) return;
-    dir.normalize();
-    player.person.root.rotation.y = Math.atan2(dir.x, dir.z);
+    const flat = aimOk ? aimAt.clone().sub(player.pos).setY(0) : new THREE.Vector3(Math.sin(player.person.root.rotation.y), 0, Math.cos(player.person.root.rotation.y));
+    if (flat.lengthSq() < 0.01) return;
+    flat.normalize();
+    player.person.root.rotation.y = Math.atan2(flat.x, flat.z);
     player.person.shoot?.();
-    const from = player.pos.clone().setY(player.pos.y + 1.25).addScaledVector(dir, 0.55);
-    dir.x += (r() - 0.5) * 0.03; dir.z += (r() - 0.5) * 0.03; dir.normalize();
-    const hit = hitRay(from, dir, 60);
-    const L = hit ? hit.dist : 60;
+    const from = player.pos.clone().setY(player.pos.y + 1.25).addScaledVector(flat, 0.55);
+    // la bala va en 3D hasta el punto de mira y acaba allí (o antes, si toca algo)
+    const dir = aimOk ? aimAt.clone().sub(from) : flat.clone();
+    const want = aimOk ? dir.length() : 60;
+    dir.normalize();
+    const spread = Math.min(0.015, 0.25 / Math.max(want, 1));
+    dir.x += (r() - 0.5) * spread * 2; dir.z += (r() - 0.5) * spread * 2; dir.normalize();
+    const range = Math.min(want + 0.2, 120);
+    const hit = hitRay(from, dir, range);
+    const L = hit ? hit.dist : range;
     const m = new THREE.Mesh(playerTracer, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(3), toneMapped: false }));
     m.position.copy(from).addScaledVector(dir, Math.min(L, 1.2));
     m.lookAt(m.position.clone().add(dir));
     scene.add(m);
     fx.push({ shot: m, dir, left: L, life: 0.4, max: 0.4 });
-    if (hit) { hit.apply(dir.clone()); sparks(from.clone().addScaledVector(dir, L)); }
+    if (hit) hit.apply(dir.clone());
+    impact(from.clone().addScaledVector(dir, L)); // impacto justo donde acaba la bala
     noise(0.08, 0.22, 1800);
     blip(240, 90, 0.08, 'square', 0.12);
     shake = Math.max(shake, 0.06);
@@ -680,11 +720,32 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         n++;
       }
     }
+    for (const tg of lifeTargets()) {
+      const pp = tg.person.root.position;
+      const dx = pp.x - player.pos.x, dz = pp.z - player.pos.z, dd = Math.hypot(dx, dz);
+      if (dd < 2.9 && dd > 0.01 && (dx * dir.x + dz * dir.z) / dd > 0.35 && city.life.knock(tg, dir.clone().multiplyScalar(6).setY(5))) { sparks(pp); addScore(150, pp, '¡CORTE!'); police?.addHeat(45); n++; }
+    }
+    for (const sa of streetAgents.targets) {
+      const pp = sa.person.root.position;
+      const dx = pp.x - player.pos.x, dz = pp.z - player.pos.z, dd = Math.hypot(dx, dz);
+      if (dd < 2.9 && dd > 0.01 && (dx * dir.x + dz * dir.z) / dd > 0.35 && agentDown(sa, dir.clone().multiplyScalar(6).setY(5))) { sparks(pp); n++; }
+    }
     n += police?.slash(player.pos, dir, 2.9, 0.35, (p, dd) => { sparks(p.root.position); return cutPerson(scene, p, dd, r); }) || 0;
     n += raiders?.slash(player.pos, dir, 2.9, 0.35, (p, dd) => { sparks(p.root.position); return cutPerson(scene, p, dd, r); }) || 0;
     if (n) { blip(220, 80, 0.3, 'sawtooth', 0.2); shake = Math.max(shake, 0.25 + n * 0.1); flash('rgba(200, 240, 255, .18)'); }
   }
   // chispas blancas y azules (no sangre)
+  // impacto de bala: chispas pequeñas exactamente en el punto (material compartido)
+  const impactMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe08a).multiplyScalar(3), toneMapped: false });
+  function impact(pos) {
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(confettiGeo, impactMat);
+      m.scale.setScalar(0.28);
+      m.position.copy(pos);
+      scene.add(m);
+      fx.push({ mesh: m, v: new THREE.Vector3((r() - 0.5) * 6, 1.5 + r() * 4, (r() - 0.5) * 6), life: 0.25 + r() * 0.2, max: 0.45, spin: (r() - 0.5) * 30, shared: true });
+    }
+  }
   function sparks(pos) {
     for (let i = 0; i < 16; i++) {
       const m = new THREE.Mesh(confettiGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(pick([0xffffff, 0xbfeaff, 0x7dd3fc], r)).multiplyScalar(2), transparent: true, toneMapped: false }));
@@ -714,6 +775,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     blip(392, 392, 0.35, 'square', 0.14); blip(494, 494, 0.35, 'square', 0.1);
     const p = car ? car.mesh.position : player.pos;
     for (const ped of peds) if (ped.state === 'walk' && ped.person.root.position.distanceTo(p) < 12) ped.flee = 2;
+    if (!realm) city.life?.scare(p, 10);
   }
 
   // ---------- combate: disparos, explosiones, vida ----------
@@ -733,6 +795,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     for (const c of colliders) {
       if (c.circle || c.edge) continue;
       if (c.building && o.y > c.building.b.height) continue;
+      if (c.h != null && o.y > c.h) continue;
       let t0 = 0, t1 = best;
       for (const [oa, da, lo, hi] of [[o.x, d.x, c.minX, c.maxX], [o.z, d.z, c.minZ, c.maxZ]]) {
         if (Math.abs(da) < 1e-6) { if (oa < lo || oa > hi) { t0 = Infinity; break; } continue; }
@@ -744,6 +807,13 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       if (t0 <= t1 && t0 < best) best = t0;
     }
     return best;
+  }
+  // ha caído un agente de verdad: sin puntos ni policía, solo la pregunta
+  function agentDown(sa, vel) {
+    if (!streetAgents.kill(sa, vel)) return false;
+    burst(sa.person.root.position, 14);
+    flash('rgba(255, 80, 80, .25)');
+    return true;
   }
   function launchPed(ped, vel, pts, label) {
     if (ped.state !== 'walk') return;
@@ -767,6 +837,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     let best = rayWalls(o, d, range), hit = null;
     const consider = (t, apply) => { if (t != null && t < best) { best = t; hit = apply; } };
     for (const ped of peds) if (ped.state === 'walk') consider(raySphere(o, d, _c.copy(ped.person.root.position).setY(1), 0.75, best), (dir) => launchPed(ped, dir.clone().multiplyScalar(9).setY(6), 120, 'DIANA'));
+    for (const sa of streetAgents.targets) consider(raySphere(o, d, _c.copy(sa.person.root.position).setY(1), 0.75, best), (dir) => agentDown(sa, dir.clone().multiplyScalar(9).setY(6)));
+    for (const tg of lifeTargets()) consider(raySphere(o, d, _c.copy(tg.person.root.position).setY(0.9), 0.75, best), (dir) => { if (city.life.knock(tg, dir.clone().multiplyScalar(9).setY(6))) { burst(tg.person.root.position, 14); addScore(120, tg.person.root.position, 'DIANA'); police?.addHeat(30); } });
     if (police) {
       for (const c of police.cops) if (c.state === 'run') consider(raySphere(o, d, _c.copy(c.person.root.position).setY(1), 0.75, best), (dir) => police.hitCop(c, dir.clone().multiplyScalar(9).setY(6)));
       for (const u of police.units) if (!u.wreck) consider(raySphere(o, d, _c.copy(u.mesh.position).setY(0.9), 1.7, best), (dir) => police.damageUnit(u, 7, dir));
@@ -783,10 +855,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     return { dist: best, apply: hit };
   }
   function solidAt(p) {
-    if (world && !inCity(p.x, p.z) && p.y < world.heightAt(p.x, p.z) + 0.2) return true;
+    if (world && p.y < world.heightAt(p.x, p.z) + 0.2) return true;
     for (const c of colliders) {
       if (c.circle || c.edge) continue;
-      if (p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ && (!c.building || p.y < c.building.b.height)) return true;
+      if (p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ && (!c.building || p.y < c.building.b.height) && (c.h == null || p.y < c.h)) return true;
     }
     return false;
   }
@@ -795,6 +867,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     const push = (pos, k) => new THREE.Vector3(pos.x - p.x, 0, pos.z - p.z).normalize().multiplyScalar(14 * k).setY(10 + 8 * k);
     const npc = !!raiders?.npcBlast; // la ha provocado una banda: no son puntos tuyos
     for (const ped of peds) { const d = ped.person.root.position.distanceTo(p); if (d < R) launchPed(ped, push(ped.person.root.position, 1 - d / R), npc ? 0 : 150, 'EXPLOSIÓN'); }
+    for (const sa of streetAgents.targets) { const d = sa.person.root.position.distanceTo(p); if (d < R) agentDown(sa, push(sa.person.root.position, 1 - d / R)); }
+    for (const tg of lifeTargets()) { const d = tg.person.root.position.distanceTo(p); if (d < R && city.life.knock(tg, push(tg.person.root.position, 1 - d / R))) addScore(150, tg.person.root.position, 'EXPLOSIÓN'); }
     raiders?.blast(p, R, power);
     if (police) {
       for (const c of police.cops) { const d = c.person.root.position.distanceTo(p); if (d < R) police.hitCop(c, push(c.person.root.position, 1 - d / R)); }
@@ -898,7 +972,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
 
   // ---------- teclado y ratón ----------
   addEventListener('keydown', (e) => {
-    if (!active) return;
+    if (!active || paused) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     keys.add(e.code);
     if (e.code === 'KeyF') { if (car) leaveCar(); else { const c = nearestCar(); if (c) { if (armed) setArmed(false); if (gunOut) setGun(false); enterCar(c); } } }
@@ -930,7 +1004,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // el ratón apunta: clic izquierdo dispara o corta hacia el puntero; clic derecho
   // arrastrado gira la cámara (en un vehículo, el clic derecho es el cañón)
   labels.addEventListener('pointerdown', (e) => {
-    if (!active) return;
+    if (!active || paused) return;
     setMouse(e);
     if (e.button === 2) {
       if (car) mouseCannon = true;
@@ -970,6 +1044,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let doorNear = null;
   function update(dt, t) {
     if (!active) return;
+    if (paused) { streetAgents.update(0, t); return; }
+    streetAgents.update(dt, t);
     time += dt;
     slashCd = Math.max(0, slashCd - dt);
     gunCd = Math.max(0, gunCd - dt);
@@ -1020,14 +1096,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       if (car.mesh.userData.seat) player.person.update(dt, t); // a caballo se te ve: anímalo
       p.y = carY(p.x, p.z) + (T.hover ? Math.sin(t * 3) * 0.1 : 0);
       car.mesh.rotation.set(0, d.heading, 0);
-      if (world && !inCity(p.x, p.z) && !T.hover) {
+      if (world && !T.hover) {
         // inclina el vehículo con la cuesta
         const fx = Math.sin(d.heading) * 1.6, fz = Math.cos(d.heading) * 1.6;
         car.mesh.rotation.x = -Math.atan2(world.heightAt(p.x + fx, p.z + fz) - world.heightAt(p.x - fx, p.z - fz), 3.2);
       }
       if (T.hover) car.mesh.rotation.z = -d.steer * speedK * 0.35;
       else car.mesh.rotation.z = -d.steer * speedK * 0.06;
-      if (inCity(p.x, p.z) || T.hover) car.mesh.rotation.x = -(fwdIn * 0.02);
+      if (!world || T.hover) car.mesh.rotation.x = -(fwdIn * 0.02);
       // atropellos
       for (const ped of peds) {
         if (ped.state !== 'walk') continue;
@@ -1046,6 +1122,18 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
           noise(0.12, 0.25, 2200);
           shake = Math.max(shake, 0.35);
           flash('rgba(255, 210, 80, .22)');
+        }
+      }
+      if (speed > 3.5) for (const sa of streetAgents.targets) {
+        const pp = sa.person.root.position;
+        if (Math.hypot(pp.x - p.x, pp.z - p.z) < 2.0 && agentDown(sa, d.vel.clone().multiplyScalar(0.9).add(new THREE.Vector3(0, 8 + speed * 0.35, 0)))) { hits++; shake = Math.max(shake, 0.35); blip(700, 120, 0.35, 'square', 0.22); }
+      }
+      // la gente de los bancos, terrazas y paradas
+      if (speed > 3.5) for (const tg of lifeTargets()) {
+        const pp = tg.person.root.position;
+        if (Math.hypot(pp.x - p.x, pp.z - p.z) < 2.0 && city.life.knock(tg, d.vel.clone().multiplyScalar(0.9).add(new THREE.Vector3((r() - 0.5) * 4, 8 + speed * 0.35, (r() - 0.5) * 4)))) {
+          hits++; burst(pp); addScore(100 + Math.round(speed * 4), pp, ''); police?.addHeat(35);
+          blip(700 + r() * 300, 120, 0.35, 'square', 0.22); shake = Math.max(shake, 0.3);
         }
       }
       police?.runOver(p, d.vel, speed);
@@ -1250,7 +1338,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         f.label.element.style.opacity = Math.min(1, f.life * 2.5);
       }
       if (f.life <= 0) {
-        if (f.mesh) { scene.remove(f.mesh); f.mesh.material.dispose(); }
+        if (f.mesh) { scene.remove(f.mesh); if (!f.shared) f.mesh.material.dispose(); }
         if (f.trail) { scene.remove(f.trail); f.trail.material.dispose(); }
         if (f.shot) { scene.remove(f.shot); f.shot.material.dispose(); }
         if (f.label) { scene.remove(f.label); f.label.element.remove(); }
@@ -1258,17 +1346,18 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       }
     }
 
-    // el mundo exterior se genera alrededor de ti, y el sol (sombras) te sigue
-    if (world) {
+    // el sol (la caja de sombras) te sigue; en el Páramo, su mundo se genera alrededor de ti
+    {
       const me = car ? car.mesh.position : player.pos;
       // en el Páramo, su update mueve también el fortín (banderas, fuegos) y su cielo pegado a la cámara
       if (realm) realm.update(me.x, me.z, dt, { zoom: 1, halfHeight: 4500 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) });
-      else world.update(me.x, me.z, dt);
       if (sun && sunOff) {
-        if (inCity(me.x, me.z)) { sun.position.copy(sunHome.p); sun.target.position.copy(sunHome.t); }
-        else { sun.target.position.set(me.x, 0, me.z); sun.position.copy(sun.target.position).add(sunOff); }
+        sun.target.position.set(me.x, 0, me.z);
+        sun.position.copy(sun.target.position).add(sunOff);
         sun.target.updateMatrixWorld();
       }
+      // con un arma en la mano, la gente quieta de la ciudad sale corriendo
+      if (!realm && city.life && (armed || gunOut) && !car && (time % 0.5) < dt) city.life.scare(player.pos, 6);
     }
 
     // armas del vehículo, explosiones y chatarra
@@ -1341,11 +1430,12 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     // que la cámara no se meta dentro de las torres: si choca, se acerca
     const probe = want.clone();
     for (const c of colliders) {
-      if (c.circle || c.edge || !c.building) continue;
-      const top = c.building.b.height;
+      if (c.circle || c.edge) continue;
+      const top = c.building ? c.building.b.height : c.h;
+      if (top == null) continue;
       if (probe.y < top && probe.x > c.minX && probe.x < c.maxX && probe.z > c.minZ && probe.z < c.maxZ) probe.y = top + 1;
     }
-    if (world && !inCity(probe.x, probe.z)) probe.y = Math.max(probe.y, world.heightAt(probe.x, probe.z) + 2);
+    if (world) probe.y = Math.max(probe.y, world.heightAt(probe.x, probe.z) + 2);
     cam.position.lerp(probe, Math.min(1, dt * 10));
     if (shake > 0) {
       cam.position.add(new THREE.Vector3((r() - 0.5) * shake, (r() - 0.5) * shake, (r() - 0.5) * shake));
@@ -1361,7 +1451,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   function drawMinimap() {
     const g = miniCtx, S = 220;
     const meP = car ? car.mesh.position : player.pos;
-    const outside = world && !inCity(meP.x, meP.z);
+    const outside = !!world; // en el Páramo el minimapa te sigue; la ciudad cabe entera
     const span = outside ? 360 : Math.max(city.sw, city.sd) + 10;
     const sc = S / span;
     const cx = outside ? meP.x : 0, cz = outside ? meP.z : 0;
@@ -1428,7 +1518,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     debugDrive() { if (!active || car) return false; const c = city.cars[0]; player.pos.copy(c.mesh.position); enterCar(c); return true; },
     get score() { return score; },
     // para pruebas
-    debug: { get car() { return car; }, get drive() { return drive; }, get world() { return world; }, get hp() { return hp; }, get police() { return police; }, get raiders() { return raiders; }, get realm() { return realm; }, travel, get player() { return player; }, get peds() { return peds; }, get aim() { return { aimOk, mouseIn, gunOut, armed, at: aimAt.toArray().map((v) => +v.toFixed(1)), pos: player?.pos.toArray().map((v) => +v.toFixed(1)) }; }, get cam() { return cam; }, setArmed, attack },
+    debug: { get car() { return car; }, get drive() { return drive; }, get world() { return world; }, get hp() { return hp; }, get police() { return police; }, get raiders() { return raiders; }, get realm() { return realm; }, travel, get player() { return player; }, get peds() { return peds; }, get agents() { return streetAgents; }, agentDown, hitRay, get aim() { return { aimOk, mouseIn, gunOut, armed, at: aimAt.toArray().map((v) => +v.toFixed(1)), pos: player?.pos.toArray().map((v) => +v.toFixed(1)) }; }, get cam() { return cam; }, setArmed, attack },
     resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); },
   };
 }

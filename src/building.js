@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { T } from './theme.js';
 import { COLORS, SPACE, mat, box, cyl, at, rng, hash, pick, tween, ease, neon, neonBox, neonFrame } from './kit.js';
+import { mergeStatic } from './merge.js';
 
 export const FLOOR_H = 2.6;
 export const OFFICE_H = 3.0;
@@ -152,6 +153,16 @@ export function createBuilding(project, agentCount) {
   const style = T.tower({ shell, W, floors, accent, r, FLOOR_H, project });
   const facade = style.facade;
   const windowsLit = [...(style.lit || [])];
+  // cada 10 plantas (100.000 líneas) una franja del color del proyecto: se cuentan de un vistazo
+  if (floors >= 10) {
+    const bandMat = T.id === 'space' || T.id === 'mars' ? neon(accent, 1.4) : mat(accent, { roughness: 0.6 });
+    for (let f = 10; f <= floors; f += 10) {
+      const y = 0.3 + f * FLOOR_H;
+      shell.add(at(new THREE.Mesh(new THREE.BoxGeometry(W + 0.42, 0.24, W + 0.42), bandMat), 0, y - 0.02, 0));
+    }
+  }
+  // miles de piezas (plantas, ventanas, molduras) → unas pocas mallas
+  mergeStatic(shell);
 
   // --- planta de oficina ---
   const officeY = 0.3 + floors * FLOOR_H;
@@ -348,6 +359,7 @@ export function createBuilding(project, agentCount) {
   const lid = new THREE.Group();
   lidPivot.add(lid);
   const beaconAt = T.roof(lid, { W, r, accent, metal }) || new THREE.Vector3(-W / 2 + 0.9, 1.15, W / 2 - 0.9);
+  mergeStatic(lid);
 
   // baliza: el color dice el estado del edificio
   const beaconMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x3b82f6, emissiveIntensity: 1.2 });

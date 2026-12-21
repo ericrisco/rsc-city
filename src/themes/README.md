@@ -25,13 +25,14 @@ está en `y = 0.26` (todo lo que se coloca en un solar parte de ahí). Las perso
 | `vehicle(r)` | un vehículo (Object3D) que mira a **+z**, ~1,6 × 3,4, origen en el suelo del vehículo |
 | `facility(lot, r, idx, animated)` | lo que ocupa un solar vacío (parque, plaza…); devuelve un Group colocado en (lot.x, 0.26, lot.z) |
 | `decorateLot(group, lot, W, r)` | detalles alrededor de una torre de ancho W (camino a la puerta en +z, plantas, cajas…); añade y devuelve un Group |
+| `boundary(ctx)` | opcional: el borde de la ciudad (malecón, muralla, campo de fuerza, valla). Lo que se pueda chocar va a `ctx.obstacles` (cajas `{minX,maxX,minZ,maxZ,h}` o círculos `{circle,x,z,r}` en coordenadas del mundo). El modo juego pone además paredes invisibles en el borde |
 | `tree(r, scale)` | un árbol |
 | `tower({ shell, W, floors, accent, r, FLOOR_H })` | las plantas macizas de la torre (FLOOR_H = 2,6, base en y = 0.3, puerta en +z). Devuelve `{ facade, lit }` |
 | `glass` | `{ color, opacity, emissive }` de los cristales de la oficina |
 | `officeWall(len, { OFFICE_H, WALL_T, accent, facade, glassMat })` | una pared de la oficina (alto OFFICE_H = 3), centrada en x, grosor WALL_T |
 | `roof(lid, { W, r, accent })` | el tejado-tapa, se abre con bisagra. Debe cubrir W+0,3. Devuelve la posición (local) de la baliza de estado |
 
-`ctx` = `{ group, r, animated, n, m, W, D, sw, sd, margin, lotX, lotZ, roadX, roadZ, LOT, ROAD, P }`.
+`ctx` = `{ group, r, animated, n, m, W, D, sw, sd, margin, lotX, lotZ, roadX, roadZ, LOT, ROAD, P, obstacles, maxFloors }`. `n`×`m` es la rejilla entera (torres de los proyectos en el centro y anillos de barrios alrededor).
 `animated.push((dt, t) => …)` para lo que se mueve. `r()` es aleatorio con semilla (usa siempre `r`, no `Math.random`).
 
 Helpers en `src/kit.js`: `mat`, `box`, `cyl`, `at`, `neon`, `neonBox`, `neonFrame`, `pick`, `rng`, `deckMat`.

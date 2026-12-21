@@ -112,12 +112,9 @@ function torch(group, x, z, flames) {
   b.cyl(0.24, 0.28, 0.25, 6, M.stoneDark, 0, 0.12, 0);
   const g = new THREE.Group();
   g.add(b.mesh());
-  const f = new THREE.Mesh(coneGeo(0.15, 0.5, 6), neon(M.fire, 3));
-  f.position.y = 3.05;
-  g.add(f);
   g.position.set(x, 0.26, z);
   group.add(g);
-  flames.push(f);
+  flames.push([x, 0.26 + 3.05, z]); // las llamas van todas en una malla instanciada (ver lamps)
   return g;
 }
 
@@ -386,8 +383,9 @@ export default {
     group.add(wall);
     // almenas bajas en el borde
     const merlons = [];
-    for (let x = -sw / 2 + 0.6; x <= sw / 2 - 0.6; x += 1.6) merlons.push([x, 0.35, sd / 2 + 0.05], [x, 0.35, -sd / 2 - 0.05]);
-    for (let z = -sd / 2 + 0.6; z <= sd / 2 - 0.6; z += 1.6) merlons.push([sw / 2 + 0.05, 0.35, z], [-sw / 2 - 0.05, 0.35, z]);
+    // almenas sobre el parapeto de la muralla (ver boundary)
+    for (let x = -sw / 2 + 0.6; x <= sw / 2 - 0.6; x += 1.6) merlons.push([x, 1.65, sd / 2 - 0.25], [x, 1.65, -sd / 2 + 0.25]);
+    for (let z = -sd / 2 + 0.6; z <= sd / 2 - 0.6; z += 1.6) merlons.push([sw / 2 - 0.25, 1.65, z], [-sw / 2 + 0.25, 1.65, z]);
     // las que tapan una calle que sale al mundo van aparte: en el modo juego se esconden (exitGate)
     const xs = [], zs = [];
     for (let k = 0; k <= ctx.n; k++) xs.push(ctx.roadX(k));
@@ -468,6 +466,69 @@ export default {
     });
   },
 
+  // borde: parapeto de la muralla (con sus almenas encima, ver ground), torres de vigía a media
+  // muralla con antorcha y barcas que dan vueltas por el foso. No se puede salir.
+  boundary(ctx) {
+    const { group, sw, sd, r, animated } = ctx;
+    const H = 1.3, T = 0.9;
+    const pm = (len) => stoneWallMat(len / 4, H / 2.5);
+    for (const [w, d, x, z] of [[sw, T, 0, sd / 2 - T / 2], [sw, T, 0, -sd / 2 + T / 2], [T, sd - 2 * T, sw / 2 - T / 2, 0], [T, sd - 2 * T, -sw / 2 + T / 2, 0]]) {
+      const m = new THREE.Mesh(boxGeo(w, H, d), pm(Math.max(w, d)));
+      m.position.set(x, H / 2, z);
+      m.castShadow = true; m.receiveShadow = true;
+      group.add(m);
+    }
+    // torres de vigía cuadradas a lo largo de la muralla
+    const b = new Baker();
+    const flames = [];
+    const towersAt = [];
+    const stepX = sw / Math.max(2, Math.round(sw / 70)), stepZ = sd / Math.max(2, Math.round(sd / 70));
+    for (let x = -sw / 2 + stepX; x < sw / 2 - 1; x += stepX) towersAt.push([x, sd / 2], [x, -sd / 2]);
+    for (let z = -sd / 2 + stepZ; z < sd / 2 - 1; z += stepZ) towersAt.push([sw / 2, z], [-sw / 2, z]);
+    for (const [x, z] of towersAt) {
+      if (Math.abs(x) < 8 && z > 0) continue; // la puerta principal
+      b.box(4.2, 12, 4.2, M.stone[1], x, 0.0, z);
+      b.box(4.6, 0.4, 4.6, M.stoneDark, x, 6.2, z);
+      for (let k = 0; k < 4; k++) for (const s of [-1, 1]) {
+        b.box(0.8, 0.8, 0.5, M.stone[2], x + (k - 1.5) * 1.15, 6.8, z + s * 2.05);
+        b.box(0.5, 0.8, 0.8, M.stone[2], x + s * 2.05, 6.8, z + (k - 1.5) * 1.15);
+      }
+      b.box(0.4, 1.0, 0.1, 0x2a1e16, x, 4.4, z + (z > 0 ? -2.12 : 2.12));
+      flames.push([x, 7.6, z]);
+      ctx.obstacles?.push({ minX: x - 2.2, maxX: x + 2.2, minZ: z - 2.2, maxZ: z + 2.2, h: 7.2 });
+    }
+    group.add(b.mesh());
+    const im = new THREE.InstancedMesh(coneGeo(0.35, 1.0, 6), neon(M.fire, 3), Math.max(1, flames.length));
+    const o = new THREE.Object3D();
+    const flick = (t) => flames.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.scale.set(1, 1 + Math.sin(t * 11 + i) * 0.2, 1); o.rotation.y = t + i; o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+    flick(0); im.computeBoundingSphere(); group.add(im);
+    // barcas por el foso
+    const boats = [];
+    for (let i = 0; i < 5; i++) {
+      const bb = new Baker();
+      bb.box(1.2, 0.4, 3.2, M.wood, 0, 0.2, 0); bb.box(1.0, 0.1, 2.8, M.timber, 0, 0.42, 0);
+      bb.add(coneGeo(0.6, 0.9, 4), M.wood, 0, 0.2, 1.9, Math.PI / 2, Math.PI / 4, 0, 1, 1, 0.5);
+      bb.box(0.6, 0.6, 0.4, pick(M.cloth, r), 0, 0.75, -0.4);
+      for (const s of [-1, 1]) bb.box(0.06, 0.06, 1.8, M.woodLight, s * 0.9, 0.5, 0.2, 0.3, s * 0.5);
+      const g = new THREE.Group(); g.add(bb.mesh()); group.add(g);
+      boats.push({ g, s: r() * 4, sp: (0.006 + r() * 0.004) * (i % 2 ? 1 : -1) });
+    }
+    // el foso es el anillo entre la muralla y su orilla: se recorre como un rectángulo
+    const mx = sw / 2 + 3.2, mz = sd / 2 + 3.2, per = 4 * (mx + mz);
+    let fr = 0;
+    animated.push((dt, t) => {
+      if (++fr % 2 === 0) { flick(t); im.instanceMatrix.needsUpdate = true; }
+      for (const o2 of boats) {
+        o2.s = (o2.s + o2.sp * dt * 60 / per * 40 + 4) % 4;
+        const k = o2.s % 1, side = Math.floor(o2.s);
+        const p = side === 0 ? [-mx + 2 * mx * k, mz] : side === 1 ? [mx, mz - 2 * mz * k] : side === 2 ? [mx - 2 * mx * k, -mz] : [-mx, -mz + 2 * mz * k];
+        const yaw = [Math.PI / 2, Math.PI, -Math.PI / 2, 0][side] + (o2.sp < 0 ? Math.PI : 0);
+        o2.g.position.set(p[0], -6.45 + Math.sin(t * 1.5 + o2.s * 9) * 0.05, p[1]);
+        o2.g.rotation.y = yaw;
+      }
+    });
+  },
+
   roads(ctx) {
     const { group, n, m, W, D, roadX, roadZ } = ctx;
     for (let k = 0; k <= n; k++) group.add(at(new THREE.Mesh(boxGeo(ROAD, 0.1, D + ROAD), cobbleMat([ROAD / 3, (D + ROAD) / 3])), roadX(k), 0.05, 0));
@@ -497,11 +558,19 @@ export default {
       if (x > W / 2 || z > D / 2) continue;
       lamps.push(torch(group, x, z, flames));
     }
-    animated.push((dt, t) => flames.forEach((f, i) => {
+    // todas las llamas en una sola malla instanciada que parpadea
+    const im = new THREE.InstancedMesh(coneGeo(0.15, 0.5, 6), neon(M.fire, 3), Math.max(1, flames.length));
+    im.count = flames.length;
+    const o = new THREE.Object3D();
+    let fr = 0;
+    const flick = (t) => flames.forEach(([x, y, z], i) => {
       const k = 1 + Math.sin(t * 13 + i * 1.7) * 0.15 + Math.sin(t * 23 + i) * 0.1;
-      f.scale.set(1, k, 1);
-      f.rotation.y = t * 2 + i;
-    }));
+      o.position.set(x, y, z); o.rotation.set(0, t * 2 + i, 0); o.scale.set(1, k, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+    });
+    flick(0);
+    im.computeBoundingSphere();
+    group.add(im);
+    animated.push((dt, t) => { if (++fr % 2 === 0) { flick(t); im.instanceMatrix.needsUpdate = true; } });
     return lamps;
   },
 

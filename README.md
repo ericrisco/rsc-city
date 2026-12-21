@@ -3,8 +3,9 @@
 Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude Code** y **Codex** (ChatGPT) en tu ordenador. Elige el estilo: puerto espacial, ciudad, villa medieval o colonia en Marte. Y baja a la calle a jugar.
 
 - **Un edificio por proyecto.** La carpeta en la que trabaja el agente decide el edificio.
-  - **Altura = cantidad de código.** Cuenta todas las líneas de código de la carpeta, también las que git ignora. Solo salta dependencias, compilados y temporales (`node_modules`, `.venv`, `dist`, `build`, `target`, `tmp`…). Cada planta duplica: 1k líneas son 1 planta, 16k son 5 y 256k son 9.
+  - **Altura = cantidad de código.** Cuenta todas las líneas de código de la carpeta, también las que git ignora. Solo salta dependencias, compilados y temporales (`node_modules`, `.venv`, `dist`, `build`, `target`, `tmp`…). Una planta por cada 10k líneas: 25k líneas son 2 plantas, 250k son 25 y un millón son 100. Cada 10 plantas lleva una franja del color del proyecto, para contarlas de un vistazo.
   - **Una mesa por agente.** El ancho de la oficina sale del número de agentes del proyecto. Cuando un agente está en casa, su mesa le espera vacía.
+- **Una ciudad grande y viva.** Alrededor de las torres de los proyectos crecen barrios: centro con rascacielos, plazas con fuente o monumento, mercados, un estadio con partido y público, parques y casas. Por la calle hay gente paseando, haciendo footing, sacando al perro, sentada en bancos y terrazas o charlando en corrillos; vendedores, bicis, un autobús con sus paradas, un tren elevado, repartidores, semáforos y pájaros (drones en el espacio y en Marte). De noche se encienden las ventanas (`?hour=22`). `?life=low` o `?life=high` cambia cuánta gente hay.
 - **Entra en el edificio.** Haz clic en él: la tapa se abre como la de una caja y ves la oficina con sus mesas, el café, el sofá y las plantas.
 - **Cada agente es una persona** con el logo de Claude o de OpenAI:
   - 🔵 **Trabajando:** teclea en su mesa, y encima pone qué hace («Editando auth.ts»).
@@ -41,7 +42,7 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
   - `F` para subirte al vehículo más cercano; luego `Espacio` es el freno de mano para derrapar.
   - Atropellar peatones da puntos con combo (hasta ×8); chocar con otro coche da +50.
   - Tienes velocímetro, minimapa y récord. `Intro` en la puerta de una torre te mete en la oficina, `M` quita el sonido y `Esc` te devuelve a la vista de la ciudad.
-  - **Sal de la ciudad:** las calles siguen por puentes (o pasarelas de neón en el espacio) hasta un mundo procedural sin fin con el estilo de la ciudad: campo, pueblos, granjas y molinos; aldeas, castillos y ríos; colonias y minas en Marte; islas flotantes en el espacio.
+  - **La ciudad tiene borde:** no se sale. Cada estilo lo cierra a su manera: malecón con barandilla, muelles, faro y ferry; muralla con torres de vigía y barcas en el foso; campo de fuerza con lanzaderas en los muelles; valla con balizas y una cresta de rocas en Marte. Coches y peatones se quedan dentro.
   - **Armas en el vehículo:** la torreta apunta al puntero del ratón. Ametralladora con `J` o el clic; cañón con `K` o el clic derecho. Las explosiones lanzan coches, patrullas y peatones por los aires.
   - **Se apunta con el ratón:** un punto de mira sigue al puntero y todo dispara hacia él. `Q` cambia entre katana, pistola y nada; el clic corta o dispara hacia el puntero (con la pistola caminas sin dejar de apuntar). Arrastrar con el clic derecho gira la cámara. La gente huye al ver un arma.
   - **Estrellas de búsqueda:** cada fechoría suma. Con estrellas llegan patrullas; a pie, los agentes bajan y te persiguen pistola en mano. La policía no detiene: dispara a matar desde la primera estrella (desde 2, también desde las patrullas). Si les das esquinazo, las estrellas bajan.
@@ -53,6 +54,12 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
 ## Modo látigo
 
 Dentro de una empresa, el botón **Látigo** (o `L`) cambia el cursor. Un clic en un agente parado o que ha terminado le da un latigazo y le escribe en su sesión «Continúa con lo que estabas haciendo hasta terminarlo» (se cambia guardando otro texto en `localStorage` con la clave `rsc-whip-text`). A uno que ya trabaja no se le manda nada, y a uno que pide ayuda te avisa de que espera tu respuesta.
+
+## Matar a un agente
+
+Dentro de una empresa, el botón **Pistola** (o `K`) cambia el cursor por un punto de mira. Un clic en un agente lo tumba y sale una ventana: «Has matado al agente «X»», el último prompt que le escribiste y la pregunta «Si confirmamos su muerte lo eliminaremos. ¿Estás seguro?». «No, que resucite» (o `Esc`) lo levanta y vuelve a su mesa. «Sí, eliminarlo» (o `Enter`) para lo que esté haciendo y mueve su sesión a `~/.rsc-city/papelera`; no se borra nada del disco.
+
+En el modo juego, cada agente baja a la acera de su torre, con su nombre encima. Se le puede matar con la pistola, la katana, la ametralladora, el cañón, una explosión o atropellándolo. El juego se pausa y sale la misma ventana. Los subagentes se quedan dentro.
 
 ## Arrancar
 
@@ -105,7 +112,13 @@ src/play.js          modo juego: andar, conducir, puntos, minimapa, sonido
 src/play/police.js   estrellas de búsqueda, patrullas y agentes
 src/play/weapons.js  torreta del vehículo: ametralladora, cañón y explosiones
 src/play/katana.js   katana, estela del tajo y corte en dos
-src/world.js         mundo procedural de fuera de la ciudad (src/world/: ruido, carreteras, biomas)
+src/play/agents.js   los agentes en la acera de su torre (modo juego) y su muerte
+src/kill.js          modo pistola de la oficina y la ventana de «¿seguro?»
+src/whip.js          modo látigo de la oficina
+src/districts.js     barrios de alrededor: centro, plazas, mercados, estadio, parques, casas
+src/life.js          vida de la calle: peatones, perros, bancos, corrillos, bicis, autobús, tren, pájaros
+src/merge.js         junta piezas fijas por material (pocas draw calls aunque haya torres de 100 plantas)
+src/world.js         mundo procedural (ya no se usa en el modo juego; se prueba en world.html)
 src/customizer.js    personalizador de tu muñeco
 src/building.js      edificio, oficina y tapa que se abre
 src/person.js        personas animadas (esqueleto + mezclador de animaciones) y sus posturas

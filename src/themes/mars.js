@@ -10,6 +10,7 @@ import { panelTex, padTex, roadTex, crossTex, landingTex, solarTex, glowTex, dus
 import { windowRing } from './space.js';
 
 const LOT = 22, ROAD = 6;
+const padMats = [];
 const texMat = (tex, rx, ry, extra = {}) => new THREE.MeshStandardMaterial({ map: repeated(tex, rx, ry), roughness: 0.85, metalness: 0.05, ...extra });
 const panelMat = (rx, ry, color = 0xffffff) => texMat(panelTex(), rx, ry, { color });
 
@@ -265,6 +266,51 @@ export default {
     }
   },
 
+  // borde: perímetro de la colonia. Una cresta de rocas fuera, una valla de postes con balizas
+  // rojas que parpadean y torres de antena en las esquinas. No se sale.
+  boundary(ctx) {
+    const { group, sw, sd, r, animated } = ctx;
+    const hx = sw / 2 - 0.5, hz = sd / 2 - 0.5;
+    const posts = [], beacons = [], rails = [];
+    for (let x = -hx; x <= hx + 0.01; x += 5) posts.push([x, 0.9, hz], [x, 0.9, -hz]);
+    for (let z = -hz + 5; z <= hz - 5; z += 5) posts.push([hx, 0.9, z], [-hx, 0.9, z]);
+    posts.forEach(([x, , z], i) => { if (i % 4 === 0) beacons.push([x, 1.95, z]); });
+    for (const y of [0.6, 1.3]) {
+      rails.push([0, y, hz, 0, sw - 1, 1, 1], [0, y, -hz, 0, sw - 1, 1, 1], [hx, y, 0, Math.PI / 2, sd - 1, 1, 1], [-hx, y, 0, Math.PI / 2, sd - 1, 1, 1]);
+    }
+    group.add(inst(boxGeo(0.18, 1.8, 0.18), mat(MARS.habDark, { metalness: 0.4, roughness: 0.5 }), posts));
+    group.add(inst(boxGeo(1, 0.08, 0.08), mat(MARS.habOrange), rails));
+    const bIm = inst(boxGeo(0.22, 0.22, 0.22), neon(MARS.red, 3), beacons);
+    group.add(bIm);
+    // cresta de rocas fuera de la valla
+    const rocks = [];
+    const ring = (n, f) => { for (let i = 0; i < n; i++) rocks.push(f(i / n)); };
+    const per = 2 * (sw + sd);
+    ring(Math.round(per / 2.2), (k) => {
+      const s = k * per;
+      const out = 3 + r() * 6, h = 1.2 + r() * 3.2;
+      let x, z;
+      if (s < sw) { x = -sw / 2 + s; z = sd / 2 + out; } else if (s < sw + sd) { x = sw / 2 + out; z = sd / 2 - (s - sw); } else if (s < 2 * sw + sd) { x = sw / 2 - (s - sw - sd); z = -sd / 2 - out; } else { x = -sw / 2 - out; z = -sd / 2 + (s - 2 * sw - sd); }
+      return [x, h * 0.3, z, r() * 6, 1.2 + r() * 1.6, h, 1.2 + r() * 1.6, r() * 0.5, r() * 0.5];
+    });
+    const rockIm = inst(new THREE.DodecahedronGeometry(1, 0), mat(MARS.rock, { flatShading: true }), rocks, { shadow: true });
+    const cols = rocks.map(() => pick([MARS.rock, MARS.rockDark, MARS.regolithDark, MARS.strata[0]], r));
+    cols.forEach((c, i) => rockIm.setColorAt(i, new THREE.Color(c)));
+    group.add(rockIm);
+    // torres de antena en las esquinas
+    const b = new Baker();
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = sx * (sw / 2 + 4), z = sz * (sd / 2 + 4);
+      b.box(2.4, 0.5, 2.4, MARS.habDark, x, 0.25, z);
+      for (const [a, c] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) b.cyl(0.08, 0.12, 14, 5, MARS.metal, x + a * (1 - 0.0), 7, z + c);
+      for (let y = 2; y < 14; y += 2.5) b.box(1.4, 0.08, 1.4, MARS.metal, x, y, z);
+      b.cyl(1.0, 0.2, 0.5, 10, MARS.hab, x, 14.3, z, 0.5);
+    }
+    group.add(b.mesh());
+    let on = true, acc = 0;
+    animated.push((dt) => { acc += dt; if (acc > 0.6) { acc = 0; on = !on; bIm.visible = on; } });
+  },
+
   roads(ctx) {
     const { group, n, m, W, D, roadX, roadZ } = ctx;
     const rt = roadTex();
@@ -297,10 +343,16 @@ export default {
   lot(ctx, x, z, residential) {
     const g = ctx.group;
     g.add(at(new THREE.Mesh(boxGeo(LOT + 0.02, 0.22, LOT + 0.02), mat(MARS.metalDark, { metalness: 0.4, roughness: 0.6 })), x, 0.11, z));
-    const pad = new THREE.Mesh(boxGeo(LOT - 0.6, 0.265, LOT - 0.6), [mat(MARS.compacted), mat(MARS.compacted), texMat(padTex(residential), 1, 1, { roughness: 1 }), mat(MARS.compacted), mat(MARS.compacted), mat(MARS.compacted)]);
+    const pad = new THREE.Mesh(boxGeo(LOT - 0.6, 0.265, LOT - 0.6), mat(MARS.compacted));
     pad.position.set(x, 0.1325, z);
     pad.receiveShadow = true;
     g.add(pad);
+    // la cara de arriba con su textura, aparte (así todos los solares se juntan en una malla)
+    (padMats[residential ? 1 : 0] ||= texMat(padTex(residential), 1, 1, { roughness: 1 }));
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(LOT - 0.6, LOT - 0.6).rotateX(-Math.PI / 2), padMats[residential ? 1 : 0]);
+    top.position.set(x, 0.2655, z);
+    top.receiveShadow = true;
+    g.add(top);
   },
 
   lamps(ctx) {

@@ -174,6 +174,66 @@ export default {
     });
   },
 
+  // borde de la ciudad: malecón con barandilla todo alrededor, puerto con pantalanes y barcos
+  // amarrados en el lado sur (+z), un faro y un ferry que va y viene. No se puede salir.
+  boundary(ctx) {
+    const { group, sw, sd, r, animated } = ctx;
+    const posts = [], rails = [];
+    const hx = sw / 2 - 0.35, hz = sd / 2 - 0.35;
+    for (let x = -hx; x <= hx + 0.01; x += 2.2) posts.push([x, 0.75, hz], [x, 0.75, -hz]);
+    for (let z = -hz + 2.2; z <= hz - 2.2; z += 2.2) posts.push([hx, 0.75, z], [-hx, 0.75, z]);
+    for (const y of [1.28, 0.85]) {
+      rails.push([0, y, hz, 0, sw - 0.7, 1, 1], [0, y, -hz, 0, sw - 0.7, 1, 1]);
+      rails.push([hx, y, 0, Math.PI / 2, sd - 0.7, 1, 1], [-hx, y, 0, Math.PI / 2, sd - 0.7, 1, 1]);
+    }
+    group.add(inst(boxGeo(0.1, 1.0, 0.1), mat(U.dark), posts));
+    group.add(inst(boxGeo(1, 0.07, 0.07), mat(U.metalLight, { metalness: 0.5, roughness: 0.4 }), rails));
+    // puerto: pantalanes de madera hacia el mar, con norays y barcos amarrados que se mecen
+    const b = new Baker();
+    const moored = [];
+    const nP = Math.max(3, Math.round(sw / 70));
+    for (let k = 0; k < nP; k++) {
+      const x = (k - (nP - 1) / 2) * (sw / nP);
+      const L = 22;
+      b.box(3.2, 0.25, L, U.wood, x, -0.4, sd / 2 + L / 2);
+      for (let z = 2; z <= L; z += 3.6) for (const s of [-1, 1]) b.cyl(0.18, 0.18, 3.2, 6, U.woodDark, x + s * 1.5, -1.9, sd / 2 + z);
+      for (let z = 4; z <= L; z += 5) for (const s of [-1, 1]) {
+        b.cyl(0.12, 0.15, 0.35, 6, U.dark, x + s * 1.4, -0.12, sd / 2 + z);
+        if (r() < 0.75) moored.push({ x: x + s * 3.6, z: sd / 2 + z, ph: r() * 6, s: sailboat(pick([0xe76f51, 0x2a9d8f, 0xe9c46a, 0x457b9d, 0xf4f1e8], r)) });
+      }
+    }
+    // faro en la esquina
+    const lx = sw / 2 + 6, lz = sd / 2 + 6;
+    b.cyl(2.6, 3.0, 1.2, 12, U.stone, lx, -2.2, lz);
+    for (let i = 0; i < 5; i++) b.cyl(1.3 - i * 0.1, 1.4 - i * 0.1, 2.4, 12, i % 2 ? 0xd1495b : 0xf7f4ee, lx, -0.4 + i * 2.4, lz);
+    b.cyl(1.0, 1.0, 1.2, 10, U.dark, lx, 11.8, lz);
+    b.add(coneGeo(1.2, 1.2, 10), 0xd1495b, lx, 13.0, lz);
+    group.add(b.mesh());
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 2.2, 26, 10, 1, true).rotateZ(Math.PI / 2).translate(13, 0, 0), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.set(lx, 11.8, lz);
+    group.add(beam);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), neon(0xfff2c0, 3));
+    lamp.position.set(lx, 11.8, lz);
+    group.add(lamp);
+    for (const o of moored) { o.s.scale.setScalar(0.9); group.add(o.s); }
+    // ferry: del puerto a mar abierto y vuelta
+    const ferry = new THREE.Group();
+    const fb = new Baker();
+    fb.box(4, 1.2, 11, 0xf7f4ee, 0, 0.6, 0); fb.box(4.1, 0.3, 11.1, 0x30638e, 0, 0.15, 0);
+    fb.box(3.4, 1.6, 5, 0xf7f4ee, 0, 2.0, -0.5); fb.box(3.45, 0.5, 5.05, 0x1a1f29, 0, 2.3, -0.5);
+    fb.cyl(0.4, 0.4, 1.4, 8, 0xd1495b, 0, 3.4, -2.2);
+    ferry.add(fb.mesh());
+    group.add(ferry);
+    const fx = -sw * 0.18;
+    animated.push((dt, t) => {
+      for (const o of moored) o.s.position.set(o.x, -2.85 + Math.sin(t * 1.4 + o.ph) * 0.1, o.z), o.s.rotation.z = Math.sin(t * 1.1 + o.ph) * 0.06;
+      beam.rotation.y = t * 0.8;
+      const k = (Math.sin(t * 0.06) + 1) / 2; // 0 = en el puerto, 1 = lejos
+      ferry.position.set(fx + Math.sin(t * 0.03) * 10, -2.85 + Math.sin(t * 1.2) * 0.08, sd / 2 + 32 + k * Math.max(sw, sd) * 0.45);
+      ferry.rotation.y = Math.cos(t * 0.06) > 0 ? 0 : Math.PI;
+    });
+  },
+
   roads(ctx) {
     const { group, n, m, W, D, roadX, roadZ, lotX, lotZ } = ctx;
     const am = asphaltMat();
@@ -233,39 +293,62 @@ export default {
   lamps(ctx) {
     const { group, n, m, W, D, roadX, roadZ, animated } = ctx;
     const lamps = [];
-    const bulb = neon(0xffe2a8, 1.4);
+    // farolas horneadas en una malla; bombillas y semáforos, instanciados (una malla por color)
+    const bk = new Baker();
+    const bulbs = [], tl = [[], [], []];
+    const _o = new THREE.Object3D();
+    const rot = (x, z, lx, ly, lz) => { const c = Math.cos(Math.PI / 4), s = Math.sin(Math.PI / 4); return [x + lx * c + lz * s, ly, z - lx * s + lz * c]; };
     for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) {
       const x = roadX(a) + ROAD / 2 + 0.55, z = roadZ(b) + ROAD / 2 + 0.55;
       if (x > W / 2 || z > D / 2) continue;
-      const lamp = new THREE.Group();
-      const bk = new Baker();
-      bk.cyl(0.08, 0.12, 4.2, 6, U.dark, 0, 2.1, 0);
-      bk.cyl(0.2, 0.24, 0.3, 6, U.dark, 0, 0.15, 0);
-      bk.box(0.08, 0.08, 1.4, U.dark, 0, 4.15, -0.65);
-      bk.box(0.5, 0.14, 0.7, U.dark, 0, 4.1, -1.35);
+      const P = (lx, ly, lz) => rot(x, z, lx, 0.26 + ly, lz);
+      bk.add(cylGeo(0.08, 0.12, 4.2, 6), U.dark, ...P(0, 2.1, 0));
+      bk.add(cylGeo(0.2, 0.24, 0.3, 6), U.dark, ...P(0, 0.15, 0));
+      bk.add(boxGeo(0.08, 0.08, 1.4), U.dark, ...P(0, 4.15, -0.65), 0, Math.PI / 4);
+      bk.add(boxGeo(0.5, 0.14, 0.7), U.dark, ...P(0, 4.1, -1.35), 0, Math.PI / 4);
+      bulbs.push(P(0, 4.02, -1.35));
       // semáforo en una de cada dos
       if ((a + b) % 2 === 0) {
-        bk.box(0.36, 1.0, 0.3, 0x2e333c, 0.32, 2.8, 0);
-      }
-      lamp.add(bk.mesh());
-      const l = new THREE.Mesh(boxGeo(0.38, 0.04, 0.5), bulb);
-      l.position.set(0, 4.02, -1.35);
-      lamp.add(l);
-      if ((a + b) % 2 === 0) {
-        const lights = [0xff4d4d, 0xffc23d, 0x4dff88].map((c, i) => {
-          const m = new THREE.Mesh(new THREE.CircleGeometry(0.1, 10), neon(c, 2.2));
-          m.position.set(0.32, 3.12 - i * 0.3, 0.16);
-          lamp.add(m);
-          return m;
-        });
+        bk.add(boxGeo(0.36, 1.0, 0.3), 0x2e333c, ...P(0.32, 2.8, 0), 0, Math.PI / 4);
         const ph = (a * 3 + b * 5) % 10;
-        animated.push((dt, t) => { const k = Math.floor((t + ph) % 10); lights.forEach((m, i) => { m.visible = (i === 2 && k < 5) || (i === 1 && k === 5) || (i === 0 && k > 5); }); });
+        for (let i = 0; i < 3; i++) tl[i].push({ p: P(0.32, 3.12 - i * 0.3, 0.16), ph });
       }
+      const lamp = new THREE.Group();
       lamp.position.set(x, 0.26, z);
-      lamp.rotation.y = Math.PI / 4;
-      group.add(lamp);
       lamps.push(lamp);
     }
+    if (bk.parts.length) group.add(bk.mesh());
+    const placeAll = (im, list, show) => {
+      let k = 0;
+      for (const it of list) {
+        const p = it.p || it;
+        if (show && !show(it)) continue;
+        _o.position.set(p[0], p[1], p[2]); _o.rotation.set(0, Math.PI / 4, 0); _o.updateMatrix();
+        im.setMatrixAt(k++, _o.matrix);
+      }
+      im.count = k;
+      im.instanceMatrix.needsUpdate = true;
+    };
+    const bulbIm = new THREE.InstancedMesh(boxGeo(0.38, 0.04, 0.5), neon(0xffe2a8, 1.4), Math.max(1, bulbs.length));
+    placeAll(bulbIm, bulbs);
+    bulbIm.computeBoundingSphere();
+    group.add(bulbIm);
+    const ims = [0xff4d4d, 0xffc23d, 0x4dff88].map((c, i) => {
+      const im = new THREE.InstancedMesh(new THREE.CircleGeometry(0.1, 10), neon(c, 2.2), Math.max(1, tl[i].length));
+      im.frustumCulled = false;
+      group.add(im);
+      return im;
+    });
+    let last = -1;
+    const sync = (t) => {
+      const sec = Math.floor(t);
+      if (sec === last) return;
+      last = sec;
+      // verde 5 s, ámbar 1 s, rojo 4 s (cada cruce con su fase)
+      ims.forEach((im, i) => placeAll(im, tl[i], ({ ph }) => { const k = Math.floor((t + ph) % 10); return (i === 2 && k < 5) || (i === 1 && k === 5) || (i === 0 && k > 5); }));
+    };
+    sync(0);
+    animated.push((dt, t) => sync(t));
     return lamps;
   },
 

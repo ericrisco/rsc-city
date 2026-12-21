@@ -494,14 +494,16 @@ export async function collect() {
     p.locIgnored = code.ignored;
     p.codeFiles = code.files;
     p.brain = brainSummary(p.path); // null si no es un proyecto RSC
-    // plantas = tamaño del código (escala logarítmica): 0,5k → 0 · 4k → 3 · 64k → 7 · 1M → 11
-    p.floors = p.loc ? Math.max(0, Math.min(11, Math.ceil(Math.log2(p.loc / 500)))) : 0;
+    // plantas = una por cada 10.000 líneas de código (encima va siempre la oficina)
+    p.floors = p.loc ? Math.floor(p.loc / 10_000) : 0;
+    // el solar sigue la escala logarítmica de antes (0,5k → 0 · 64k → 7 · 1M → 11), para que los gigantes no se coman la ciudad
+    p.logFloors = p.loc ? Math.max(0, Math.min(11, Math.ceil(Math.log2(p.loc / 500)))) : 0;
     p.score = (p.loc || 0) + p.sessions;
     p.agents.sort((a, b) => a.startedAt - b.startedAt);
     delete p.bytes;
     return p;
   }).sort((a, b) => b.score - a.score || b.sessions - a.sessions);
-  for (const p of list) p.tier = Math.max(1, Math.min(5, Math.ceil((p.floors + 1) / 2.4)));
+  for (const p of list) p.tier = Math.max(1, Math.min(5, Math.ceil((p.logFloors + 1) / 2.4)));
   lastProjects = new Set(list.map((p) => p.path));
   return { now, rules: RULES, projects: list.slice(0, 24) };
 }

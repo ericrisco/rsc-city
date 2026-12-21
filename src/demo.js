@@ -21,7 +21,7 @@ export function startDemo(onState) {
   const now0 = Date.now();
   const projects = PROJECTS.map(([name, tier, n], pi) => ({
     id: '/demo/' + name, name, path: '~/proyectos/' + name, tier, sessions: 4 + tier * 7, commits: tier * 12,
-    loc: Math.round(800 * Math.pow(4.2, tier)), floors: Math.max(0, Math.ceil(Math.log2(800 * Math.pow(4.2, tier) / 500))),
+    loc: Math.round(800 * Math.pow(4.2, tier)), floors: Math.floor(800 * Math.pow(4.2, tier) / 10_000), // una planta por cada 10k líneas
     brain: pi < 3 || name === 'blog' ? { notes: 160 } : null,
     lastActivity: now0,
     agents: Array.from({ length: n }, (_, i) => ({

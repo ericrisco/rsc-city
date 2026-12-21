@@ -109,11 +109,15 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
   // si hay punto de mira (el puntero del ratón), se dispara justo hacia él
   let aimPoint = null;
   const _tp = new THREE.Vector3();
+  // con punto de mira, la dirección es 3D (también hacia abajo) y aimDist dice dónde acaba el disparo
+  let aimDist = 0;
   function forward(out, from) {
     if (aimPoint && from) {
-      out.copy(aimPoint).sub(from); out.y = 0;
-      if (out.lengthSq() > 1) return out.normalize();
+      out.copy(aimPoint).sub(from);
+      aimDist = out.length();
+      if (aimDist > 0.5) return out.divideScalar(aimDist);
     }
+    aimDist = 0;
     turret.t.getWorldDirection(out); out.y = 0; return out.normalize();
   }
 
@@ -121,10 +125,15 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     const m = turret.mgTips[side]; side = 1 - side;
     muzzle(m.tip, _o);
     forward(_d, _o);
-    _d.x += (r() - 0.5) * MG_SPREAD * 2; _d.z += (r() - 0.5) * MG_SPREAD * 2; _d.y = (r() - 0.5) * 0.02;
+    const aimed = aimDist > 0;
+    // dispersión pequeña (y menor cuanto más cerca apuntas): las balas acaban en el puntero
+    const spread = aimed ? Math.min(MG_SPREAD, 0.35 / Math.max(aimDist, 1)) : MG_SPREAD;
+    _d.x += (r() - 0.5) * spread * 2; _d.z += (r() - 0.5) * spread * 2;
+    if (!aimed) _d.y = (r() - 0.5) * 0.02;
     _d.normalize();
-    const hit = hitRay(_o, _d, MG_RANGE);
-    const dist = hit ? hit.dist : MG_RANGE;
+    const range = aimed ? aimDist + 0.2 : MG_RANGE;
+    const hit = hitRay(_o, _d, range);
+    const dist = hit ? hit.dist : range;
     // trazadora
     const tr = new THREE.Mesh(tracerGeo, neon(0xffd27a, 3.2));
     tr.position.copy(_o).addScaledVector(_d, 1.3);
@@ -133,10 +142,8 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     vfx.push({ kind: 'tracer', m: tr, dir: _d.clone(), left: dist, life: 0.4 });
     m.fl.visible = true; m.fl.rotation.z = r() * 6; m.fl.scale.setScalar(0.7 + r() * 0.6);
     vfx.push({ kind: 'flash', m: m.fl, life: 0.04 });
-    if (hit) {
-      hit.apply(_d.clone());
-      spark(_o.clone().addScaledVector(_d, dist));
-    }
+    if (hit) hit.apply(_d.clone());
+    if (hit || aimed) spark(_o.clone().addScaledVector(_d, dist)); // impacto donde acaba: algo tocado o el suelo del puntero
     sfx.noise(0.06, 0.16, 1500 + r() * 600);
   }
 
@@ -146,7 +153,10 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     const s = new THREE.Mesh(shellGeo, neon(0xffb347, 3));
     s.position.copy(_o);
     scene.add(s);
-    vfx.push({ kind: 'shell', m: s, v: _d.clone().multiplyScalar(SHELL_SPEED).add(new THREE.Vector3(0, 2.5, 0)), life: 2.4 });
+    if (aimDist > 0) {
+      // recto hasta el puntero y estalla justo allí (o antes si choca con algo)
+      vfx.push({ kind: 'shell', m: s, v: _d.clone().multiplyScalar(SHELL_SPEED), life: 3, left: aimDist, target: aimPoint.clone() });
+    } else vfx.push({ kind: 'shell', m: s, v: _d.clone().multiplyScalar(SHELL_SPEED).add(new THREE.Vector3(0, 2.5, 0)), life: 2.4 });
     turret.cFlash.visible = true;
     vfx.push({ kind: 'flash', m: turret.cFlash, life: 0.08 });
     recoil = 1;
@@ -239,16 +249,30 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
         f.left -= step;
         if (f.left <= 0) f.life = 0;
       } else if (f.kind === 'shell') {
-        f.v.y -= 6 * dt;
-        const step = f.v.length() * dt;
-        _d.copy(f.v).normalize();
-        const hit = hitRay(f.m.position, _d, step + 0.6);
-        f.m.position.addScaledVector(f.v, dt);
-        if (r() < 0.6) smoke(f.m.position, 0.12, 1);
-        if (hit || f.m.position.y < 0.3 || solidAt(f.m.position) || f.life <= 0) {
-          const at = hit ? f.m.position.clone() : f.m.position.clone();
-          f.life = 0;
-          explode(at);
+        if (f.target) {
+          // proyectil apuntado: va recto y estalla al llegar al punto del puntero
+          const step = Math.min(f.left, f.v.length() * dt);
+          _d.copy(f.v).normalize();
+          const hit = hitRay(f.m.position, _d, step + 0.6);
+          if (hit && hit.dist <= step + 0.6) { f.m.position.addScaledVector(_d, Math.min(step, hit.dist)); f.life = 0; explode(f.m.position.clone()); }
+          else {
+            f.m.position.addScaledVector(_d, step);
+            f.left -= step;
+            if (r() < 0.6) smoke(f.m.position, 0.12, 1);
+            if (f.left <= 0.01) { f.life = 0; explode(f.target.clone()); }
+            else if (solidAt(f.m.position) || f.life <= 0) { f.life = 0; explode(f.m.position.clone()); }
+          }
+        } else {
+          f.v.y -= 6 * dt;
+          const step = f.v.length() * dt;
+          _d.copy(f.v).normalize();
+          const hit = hitRay(f.m.position, _d, step + 0.6);
+          f.m.position.addScaledVector(f.v, dt);
+          if (r() < 0.6) smoke(f.m.position, 0.12, 1);
+          if (hit || f.m.position.y < 0.3 || solidAt(f.m.position) || f.life <= 0) {
+            f.life = 0;
+            explode(f.m.position.clone());
+          }
         }
       } else if (f.kind === 'bit') {
         if (f.grav !== false) f.v.y -= 20 * dt;

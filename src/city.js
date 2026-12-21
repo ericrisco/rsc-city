@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { rng, pick } from './kit.js';
 import { T } from './theme.js';
+import { buildDistrict, planDistricts } from './districts.js';
+import { createLife } from './life.js';
+import { mergeStatic, mergeExceptAnimated, consolidate } from './merge.js';
 
 export const LOT = 22;
 export const ROAD = 6;
@@ -13,36 +16,70 @@ export function gridFor(count) {
   return Math.max(3, Math.ceil(Math.sqrt(count + 2)));
 }
 
-export function createCity(n) {
-  const m = n + 1; // la última fila es el barrio de casas
+// Extra: anillos de barrios alrededor de las torres de los proyectos (centro, bloques, afueras)
+export function ringsFor(n) {
+  return n >= 6 ? 2 : 3;
+}
+
+// n = columnas de solares de los proyectos (su rejilla, como antes). Alrededor van E anillos de
+// barrios: la ciudad entera tiene N × M solares y las calles, el tráfico y la gente la recorren toda.
+export function createCity(n, { maxFloors = 6 } = {}) {
+  const E = ringsFor(n);
+  const coreM = n + 1; // la última fila de los proyectos es el barrio de casas de los agentes
+  const N = n + 2 * E, M = coreM + 2 * E;
   const group = new THREE.Group();
   const r = rng(1234 + n);
   const animated = []; // funciones (dt, t) de cosas que se mueven
-  const W = n * P, D = m * P;
-  const lotX = (i) => (i - (n - 1) / 2) * P;
-  const lotZ = (j) => (j - (m - 1) / 2) * P;
-  const roadX = (k) => (k - n / 2) * P;
-  const roadZ = (k) => (k - m / 2) * P;
+  const W = N * P, D = M * P;
+  const lotX = (i) => (i - (N - 1) / 2) * P;
+  const lotZ = (j) => (j - (M - 1) / 2) * P;
+  const roadX = (k) => (k - N / 2) * P;
+  const roadZ = (k) => (k - M / 2) * P;
   const margin = 7;
   const sw = W + margin * 2, sd = D + margin * 2;
-  const ctx = { group, r, animated, n, m, W, D, sw, sd, margin, lotX, lotZ, roadX, roadZ, LOT, ROAD, P };
+  const obstacles = []; // cajas y círculos fijos de los barrios (colisiones del modo juego)
+  const life = { seats: [], spots: [], vendors: [], stops: [], lit: new Set(), litLocal: [], pitch: null };
+  const ctx = { group, r, animated, n: N, m: M, W, D, sw, sd, margin, lotX, lotZ, roadX, roadZ, LOT, ROAD, P, obstacles, maxFloors };
+  const houseRow = E + coreM - 1;
+  const inCore = (i, j) => i >= E && i < E + n && j >= E && j < E + coreM;
+  const ringOf = (i, j) => Math.max(E - i, i - (E + n - 1), E - j, j - (E + coreM - 1), 0);
 
   T.ground(ctx);
-  T.roads(ctx);
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) T.lot(ctx, lotX(i), lotZ(j), j === m - 1);
-  const lamps = T.lamps(ctx) || [];
+  // calles, solares y farolas son fijos: con la ciudad grande, juntarlos ahorra cientos de draw calls
+  const bake = (fn) => {
+    const before = new Set(group.children);
+    const out = fn();
+    const tmp = new THREE.Group();
+    for (const o of [...group.children]) if (!before.has(o)) { group.remove(o); tmp.add(o); }
+    mergeStatic(tmp);
+    group.add(tmp);
+    return out;
+  };
+  bake(() => {
+    T.roads(ctx);
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) T.lot(ctx, lotX(i), lotZ(j), inCore(i, j) && j === houseRow);
+  });
+  const lamps = bake(() => T.lamps(ctx) || []);
+  T.boundary?.(ctx); // borde de la ciudad: no se sale (muralla, malecón, campo de fuerza, cresta de rocas)
 
-  // --- barrio de casas (última fila) ---
+  // --- barrios alrededor ---
+  const outer = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) if (!inCore(i, j)) outer.push({ i, j, x: lotX(i), z: lotZ(j), ring: ringOf(i, j) });
+  planDistricts(outer, r);
+  outer.forEach((lot, k) => buildDistrict(ctx, lot, lot.ring, k, life));
+  consolidate(group); // calles + barrios + borde: pocas draw calls aunque la ciudad sea grande
+
+  // --- barrio de casas (última fila de los proyectos) ---
   const houses = [];
-  for (let i = 0; i < n; i++) {
-    const cx = lotX(i), cz = lotZ(m - 1);
+  for (let i = E; i < E + n; i++) {
+    const cx = lotX(i), cz = lotZ(houseRow);
     for (const [dx, dz] of [[-5, -4.5], [5, -4.5], [-5, 5], [5, 5]]) {
       const h = T.house(r);
       h.group.position.set(cx + dx, 0.26, cz + dz);
       const facing = dz < 0 ? -1 : 1;
       h.group.rotation.y = facing < 0 ? Math.PI : 0;
       h.door = new THREE.Vector3(cx + dx, 0.26, cz + dz + facing * 3.2);
-      h.walkZ = facing < 0 ? roadZ(m - 1) + SIDE : roadZ(m) - SIDE;
+      h.walkZ = facing < 0 ? roadZ(houseRow) + SIDE : roadZ(houseRow + 1) - SIDE;
       h.residents = h.residents || new Set();
       group.add(h.group);
       houses.push(h);
@@ -53,19 +90,19 @@ export function createCity(n) {
   const Y = T.vehicleY ?? 0.3;
   const cars = [];
   const nodes = (a, b) => new THREE.Vector3(roadX(a), Y, roadZ(b));
-  const nCars = Math.min(30, 5 + n * 4);
+  const nCars = Math.min(T.id === 'space' ? 36 : 60, 10 + N * 4); // las lanzaderas cuestan más draw calls
   for (let c = 0; c < nCars; c++) {
     const car = T.vehicle(r);
     group.add(car);
-    const a = Math.floor(r() * (n + 1)), b = Math.floor(r() * (m + 1));
+    const a = Math.floor(r() * (N + 1)), b = Math.floor(r() * (M + 1));
     cars.push({ mesh: car, from: [a, b], pts: null, speed: (T.vehicleSpeed ?? 9) * (0.75 + r() * 0.5), bob: r() * 10 });
   }
   function neighbors([a, b]) {
     const out = [];
     if (a > 0) out.push([a - 1, b]);
-    if (a < n) out.push([a + 1, b]);
+    if (a < N) out.push([a + 1, b]);
     if (b > 0) out.push([a, b - 1]);
-    if (b < m) out.push([a, b + 1]);
+    if (b < M) out.push([a, b + 1]);
     return out;
   }
   const LANE = 1.4;
@@ -133,8 +170,8 @@ export function createCity(n) {
   function releaseCar(car) {
     car.driven = false;
     const p = car.mesh.position;
-    const a = Math.max(0, Math.min(n, Math.round(p.x / P + n / 2)));
-    const b = Math.max(0, Math.min(m, Math.round(p.z / P + m / 2)));
+    const a = Math.max(0, Math.min(N, Math.round(p.x / P + N / 2)));
+    const b = Math.max(0, Math.min(M, Math.round(p.z / P + M / 2)));
     car.from = [a, b];
     car.prev = null;
     car.mesh.userData.placed = false;
@@ -144,8 +181,8 @@ export function createCity(n) {
 
   // --- solares para proyectos: del centro hacia fuera ---
   const lots = [];
-  for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) lots.push({ i, j, x: lotX(i), z: lotZ(j) });
-  const cz0 = lotZ(0) + ((m - 2) * P) / 2;
+  for (let i = E; i < E + n; i++) for (let j = E; j < houseRow; j++) lots.push({ i, j, x: lotX(i), z: lotZ(j) });
+  const cz0 = lotZ(E) + ((coreM - 2) * P) / 2;
   lots.sort((a, b) => Math.hypot(a.x, a.z - cz0) - Math.hypot(b.x, b.z - cz0));
 
   function walkRoute(fromDoor, lot, house) {
@@ -161,16 +198,23 @@ export function createCity(n) {
     ];
   }
 
-  let parkCount = 0;
-  return {
-    group, n, m, lots, houses, lamps, cars, updateCars, walkRoute, releaseCar, animated,
-    size: Math.max(sw, sd), sw, sd, W, D, roadX, roadZ, lotX, lotZ, SIDE,
+  // --- la vida de la calle: peatones, bancos, corrillos, perros, bicis, autobús, pájaros… ---
+  const city = {
+    group, n: N, m: M, coreN: n, E, lots, houses, lamps, cars, updateCars, walkRoute, releaseCar, animated, obstacles,
+    size: Math.max(sw, sd), sw, sd, W, D, roadX, roadZ, lotX, lotZ, SIDE, lit: life.lit,
+    // la zona de las torres de los proyectos (para encuadrar la cámara)
+    core: { minX: roadX(E), maxX: roadX(E + n), minZ: roadZ(E), maxZ: roadZ(E + coreM) },
     parkLot(lot) {
+      const n0 = animated.length;
       const g = T.facility(lot, r, parkCount++, animated);
       group.add(g);
+      mergeExceptAnimated(g, animated.slice(n0));
       return g;
     },
   };
+  let parkCount = 0;
+  city.life = createLife(city, ctx, life);
+  return city;
 }
 
 export function decorateLot(group, lot, W, r) {
