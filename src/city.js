@@ -107,7 +107,7 @@ export function createCity(n) {
       if (car.driven) continue; // lo conduces tú
       if (car.stunned > 0) { car.stunned -= dt; continue; }
       let step = car.speed * dt;
-      car.mesh.userData.tick?.(step);
+      car.mesh.userData.tick?.(step, dt);
       while (step > 0 && car.pts.length) {
         const target = car.pts[0];
         const pos = car.mesh.position;

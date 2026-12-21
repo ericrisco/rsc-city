@@ -3,7 +3,13 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createPerson } from './person.js';
+import { openCustomizer, loadPlayerLook } from './customizer.js';
 import { rng, pick, ease } from './kit.js';
+import { icon } from './icons.js';
+import { createPolice } from './play/police.js';
+import { makeKatana, slashTrail, cutPerson } from './play/katana.js';
+import { createWeapons } from './play/weapons.js';
+import { createWorld, cityExits, hideCitySurroundings } from './world.js';
 
 const SHIRTS = [0xe07a5f, 0x3d5a80, 0x81b29a, 0xf2cc8f, 0x9b5de5, 0xf15bb5, 0x00bbf9, 0xfee440, 0x8d99ae, 0xef476f];
 const WALK = 4.2, RUN = 8.5, JUMP = 7, G = 24;
@@ -27,6 +33,21 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let hud = null, mini = null, miniCtx = null;
   const fx = []; // partículas y textos que suben
   let audio = null;
+  let police = null;
+  let katana = null, armed = false, slashCd = 0; // katana en la mano
+  let nitro = 1; // depósito de turbo (0-1)
+  let shownStars = -1, bustedUntil = 0;
+  let weapons = null, mgHeld = false, cannonHeld = false;
+  let hp = 100, lastHurt = -10, dead = false;
+  const wrecks = []; // coches del tráfico que han volado por los aires
+  // el mundo de fuera de la ciudad (procedural, infinito)
+  let world = null, worldBounds = null, restoreSurroundings = null, sun = null, sunOff = null, sunHome = null;
+  const inCity = (x, z) => !worldBounds || (x > worldBounds.minX && x < worldBounds.maxX && z > worldBounds.minZ && z < worldBounds.maxZ);
+  // altura del suelo para ti (dentro de la ciudad, la acera) y para un vehículo
+  const groundY = (x, z) => (inCity(x, z) ? 0.26 : world.heightAt(x, z));
+  const carY = (x, z) => (inCity(x, z) ? (T.vehicleY ?? 0.3) : world.heightAt(x, z) + ((T.vehicleY ?? 0.3) - 0.1));
+  // fuera de la ciudad: ¿se puede pisar? (agua y vacío no)
+  const blocked = (x, z) => !inCity(x, z) && /^(water|void)$/.test(world.surfaceAt(x, z));
 
   // ---------- HUD ----------
   function buildHud() {
@@ -34,12 +55,17 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     hud.className = 'hud';
     hud.innerHTML = `
       <div class="hscore"><small>PUNTOS</small><b class="pts">0</b><span class="combo"></span><em class="best">Récord ${best.toLocaleString('es-ES')}</em></div>
+      <div class="hstars">${[0, 1, 2, 3, 4].map(() => `<i>${icon('star', { size: 22, stroke: 2.2 })}</i>`).join('')}<u class="hbust"><b></b></u></div>
+      <div class="hlife"><span class="hhp"><b></b></span><span class="hvhp"><b></b></span></div>
+      <div class="hguns"><span>${icon('zap', { size: 13 })} Ametralladora <kbd>J</kbd> / clic</span><span class="hcannon">${icon('rocket', { size: 13 })} Cañón <kbd>K</kbd> / clic derecho<i><u></u></i></span></div>
+      <div class="hbanner"></div>
       <div class="hhint"></div>
-      <div class="hspeed"><b>0</b><small>km/h</small><i><u></u></i></div>
+      <div class="hspeed"><b>0</b><small>km/h</small><i><u></u></i><em class="hnitro">${icon('zap', { size: 12 })}<i><u></u></i></em></div>
       <div class="hkeys">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse</span>
         <span><kbd>⇧</kbd> correr</span><span><kbd>Espacio</kbd> saltar · freno de mano</span>
-        <span><kbd>F</kbd> subir / bajar</span><span><kbd>Ratón</kbd> mirar</span><span><kbd>M</kbd> sonido</span><span><kbd>Esc</kbd> salir</span>
+        <span><kbd>F</kbd> subir / bajar</span><span><kbd>Q</kbd> katana · <kbd>E</kbd> o clic cortar</span>
+        <span><kbd>⇧</kbd> en coche: turbo · <kbd>H</kbd> claxon</span><span><kbd>J</kbd> ametralladora · <kbd>K</kbd> cañón</span><span><kbd>C</kbd> personalizar tu muñeco</span><span><kbd>Ratón</kbd> mirar</span><span><kbd>M</kbd> sonido</span><span><kbd>Esc</kbd> salir</span>
       </div>
       <canvas class="hmini" width="220" height="220"></canvas>
       <div class="hflash"></div>`;
@@ -94,10 +120,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     colliders = [];
     const W2 = city.sw / 2 - 0.6, D2 = city.sd / 2 - 0.6;
     const walls = 50;
-    colliders.push({ minX: -W2 - walls, maxX: -W2, minZ: -D2 - walls, maxZ: D2 + walls, edge: true });
-    colliders.push({ minX: W2, maxX: W2 + walls, minZ: -D2 - walls, maxZ: D2 + walls, edge: true });
-    colliders.push({ minX: -W2, maxX: W2, minZ: -D2 - walls, maxZ: -D2, edge: true });
-    colliders.push({ minX: -W2, maxX: W2, minZ: D2, maxZ: D2 + walls, edge: true });
+    if (!world) colliders.push({ minX: -W2 - walls, maxX: -W2, minZ: -D2 - walls, maxZ: D2 + walls, edge: true });
+    if (!world) colliders.push({ minX: W2, maxX: W2 + walls, minZ: -D2 - walls, maxZ: D2 + walls, edge: true });
+    if (!world) colliders.push({ minX: -W2, maxX: W2, minZ: -D2 - walls, maxZ: -D2, edge: true });
+    if (!world) colliders.push({ minX: -W2, maxX: W2, minZ: D2, maxZ: D2 + walls, edge: true });
     for (const [, e] of getBuildings()) {
       const h = e.b.W / 2 + 0.35;
       colliders.push({ minX: e.lot.x - h, maxX: e.lot.x + h, minZ: e.lot.z - h, maxZ: e.lot.z + h, building: e });
@@ -116,6 +142,13 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // empuja un círculo fuera de los obstáculos; devuelve la normal del choque (o null)
   function collide(pos, rad) {
     let hitN = null;
+    if (world && !inCity(pos.x, pos.z)) {
+      for (const o of world.obstacles(pos.x, pos.z, rad + 6)) {
+        const dx = pos.x - o.x, dz = pos.z - o.z;
+        const d = Math.hypot(dx, dz), min = o.r + rad;
+        if (d < min && d > 1e-4) { pos.x = o.x + (dx / d) * min; pos.z = o.z + (dz / d) * min; hitN = new THREE.Vector3(dx / d, 0, dz / d); }
+      }
+    }
     for (const c of colliders) {
       if (c.circle) {
         const dx = pos.x - c.x, dz = pos.z - c.z;
@@ -155,6 +188,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     ped.ix = ix; ped.iz = iz;
     ped.person.root.position.copy(nodePos(ix, iz));
     ped.person.root.rotation.set(0, 0, 0);
+    ped.flee = 0;
     ped.person.root.scale.setScalar(1.25);
     ped.person.root.visible = true;
     ped.state = 'walk';
@@ -233,15 +267,25 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     document.body.classList.add('playing');
     buildHud();
     initAudio();
+    try {
+      const ex = cityExits(city);
+      worldBounds = ex.bounds;
+      world = createWorld({ scene, theme: T.id, bounds: ex.bounds, exits: ex.exits, seed: 1234 });
+      scene.add(world.group);
+      restoreSurroundings = hideCitySurroundings(city.group, ex.bounds);
+      scene.traverse((o) => { if (!sun && o.isDirectionalLight && o.castShadow) sun = o; });
+      if (sun) { sunHome = { p: sun.position.clone(), t: sun.target.position.clone() }; sunOff = sun.position.clone().sub(sun.target.position); }
+    } catch (err) { console.warn('Mundo exterior no disponible', err); world = null; worldBounds = null; }
     buildColliders();
     sidewalks();
     makePeds();
     // apareces en la acera más cercana al centro
     let bx = 0, bz = 0, bd = Infinity;
     for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.hypot(LX[i], LZ[j] - 6); if (d < bd) { bd = d; bx = i; bz = j; } }
-    const person = createPerson('jugador', 'claude', { shirt: 0x111827, logo: true, cap: 0xff8a3d });
+    const person = createPerson('jugador', 'claude', { look: loadPlayerLook(), logo: false });
     scene.add(person.root);
     player = { person, pos: nodePos(bx, bz), vel: new THREE.Vector3(), yaw: 0, onGround: true };
+    world?.warm(player.pos.x, player.pos.z);
     person.root.position.copy(player.pos);
     camYaw = Math.PI; // la cámara empieza detrás, mirando hacia el centro
     camPitch = 0.38;
@@ -250,8 +294,20 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     cam.updateProjectionMatrix();
     renderPass.camera = cam;
     if (backdrop) cam.add(backdrop.group);
-    score = 0; combo = 1; hits = 0;
-    hint('Camina hasta un vehículo y pulsa <kbd>F</kbd>. Atropellar peatones da puntos.');
+    score = 0; combo = 1; hits = 0; nitro = 1; shownStars = -1;
+    police = createPolice({
+      scene, T, r, getCity: () => city, collide,
+      getTarget: () => ({ pos: player.pos, inCar: !!car, carPos: car?.mesh.position, vel: drive?.vel || player.vel, speed: drive ? drive.vel.length() : 0 }),
+      onBusted: busted, sfx: { blip, noise }, burst, floatText, addScore,
+      explode: (...a) => weapons?.explode(...a), smoke: (...a) => weapons?.smoke(...a), shoot: copShoots,
+      carY: (x, z) => (world ? carY(x, z) : (T.vehicleY ?? 0.3)), footY: (x, z) => (world ? groundY(x, z) : 0.26),
+      blocked: (x, z) => (world ? blocked(x, z) : false),
+    });
+    weapons = createWeapons({ scene, r, sfx: { blip, noise }, onShake: (v) => { shake = Math.max(shake, v); }, hitRay, solidAt, blast });
+    hp = 100; dead = false; lastHurt = -10;
+    katana = makeKatana();
+    armed = false;
+    hint('Camina hasta un vehículo y pulsa <kbd>F</kbd>. <kbd>Q</kbd> saca la katana. Cuidado: las fechorías suben las estrellas.');
     setTimeout(() => hint(''), 6000);
   }
 
@@ -259,7 +315,20 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (!active) return;
     if (car) leaveCar();
     active = false;
-    for (const p of peds) scene.remove(p.person.root);
+    police?.dispose();
+    police = null;
+    restoreSurroundings?.(); restoreSurroundings = null;
+    if (world) { scene.remove(world.group); world.dispose(); world = null; worldBounds = null; }
+    if (sun && sunHome) { sun.position.copy(sunHome.p); sun.target.position.copy(sunHome.t); sun.target.updateMatrixWorld(); }
+    sun = null; sunHome = null;
+    weapons?.dispose();
+    weapons = null;
+    mgHeld = cannonHeld = false;
+    for (const w of wrecks) { w.c.stunned = 0; w.c.wrecked = false; w.c.mesh.rotation.set(0, w.c.mesh.rotation.y, 0); city.releaseCar(w.c); }
+    wrecks.length = 0;
+    katana?.parent?.remove(katana);
+    katana = null; armed = false;
+    for (const p of peds) { if (p.parts) for (const pt of p.parts) pt.o.parent?.remove(pt.o); scene.remove(p.person.root); }
     peds = [];
     for (const f of fx) { if (f.mesh) scene.remove(f.mesh); if (f.label) { scene.remove(f.label); f.label.element.remove(); } }
     fx.length = 0;
@@ -296,7 +365,19 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     car = c;
     c.driven = true;
     drive = { heading: c.mesh.rotation.y, vel: new THREE.Vector3(), steer: 0, rpm: 0 };
-    player.person.root.visible = false;
+    c.hp ??= 100;
+    const seat = c.mesh.userData.seat;
+    if (seat) {
+      // a caballo: te sientas tú (se ve) en lugar del jinete
+      c.mesh.userData.driver.visible = false;
+      const pr = player.person.root;
+      pr.scale.setScalar(0.85);
+      pr.position.set(0, -(player.person.seatDrop ?? 0.48) * 0.85, 0); pr.rotation.set(0, 0, 0);
+      seat.add(pr);
+      player.person.setPose('ride');
+      player.person.root.visible = true;
+    } else player.person.root.visible = false;
+    weapons?.mount(c.mesh);
     camYaw = drive.heading + Math.PI;
     blip(220, 440, 0.15, 'triangle', 0.2);
     audio?.eg.gain.setTargetAtTime(0.12, audio.ctx.currentTime, 0.2);
@@ -306,15 +387,258 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     const c = car;
     const side = new THREE.Vector3(Math.cos(drive.heading), 0, -Math.sin(drive.heading));
     player.pos.copy(c.mesh.position).addScaledVector(side, 2.2);
-    player.pos.y = 0.26;
+    player.pos.y = groundY(player.pos.x, player.pos.z);
     collide(player.pos, PLAYER_R);
+    if (blocked(player.pos.x, player.pos.z)) player.pos.copy(c.mesh.position).setY(groundY(c.mesh.position.x, c.mesh.position.z));
+    if (c.mesh.userData.seat) {
+      c.mesh.userData.driver.visible = true;
+      const pr = player.person.root;
+      pr.parent?.remove(pr);
+      scene.add(pr);
+      pr.scale.setScalar(1);
+      pr.rotation.set(0, drive.heading, 0);
+      player.person.setPose('stand');
+    }
+    weapons?.unmount();
     player.person.root.visible = true;
     player.vel.set(0, 0, 0);
-    city.releaseCar(c);
+    if (!c.wrecked) city.releaseCar(c);
     car = null;
     drive = null;
     audio?.eg.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.15);
     blip(440, 220, 0.15, 'triangle', 0.2);
+  }
+
+  // ---------- tu muñeco: personalizarlo en mitad de la partida ----------
+  let custom = null;
+  function customize() {
+    keys.clear(); mgHeld = cannonHeld = false;
+    custom = openCustomizer({
+      onSave: (look) => {
+        if (!player || car) return;
+        const old = player.person.root;
+        const person = createPerson('jugador', 'claude', { look, logo: false });
+        person.root.position.copy(old.position);
+        person.root.rotation.copy(old.rotation);
+        scene.remove(old);
+        scene.add(person.root);
+        const wasArmed = armed;
+        if (armed) { katana.parent?.remove(katana); armed = false; }
+        player.person = person;
+        if (wasArmed) setArmed(true);
+      },
+      onClose: () => { custom = null; keys.clear(); },
+    });
+  }
+
+  // ---------- katana ----------
+  function setArmed(on) {
+    if (!player || car) return;
+    armed = on;
+    const hand = player.person.handR;
+    if (on) {
+      if (hand) { katana.position.set(0, 0, 0); katana.rotation.set(0, 0, 0); katana.scale.setScalar(1); hand.add(katana); }
+      else { katana.position.set(0.34, 0.95, 0.12); katana.rotation.set(-0.5, 0, -0.15); player.person.root.add(katana); }
+      blip(1800, 2600, 0.12, 'sine', 0.12); noise(0.18, 0.12, 5000);
+    } else katana.parent?.remove(katana);
+  }
+  function attack() {
+    if (!armed || car || slashCd > 0) return;
+    slashCd = 0.38;
+    player.person.attack?.();
+    const yaw = player.person.root.rotation.y;
+    const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    slashTrail(scene, player.pos, yaw, fx);
+    noise(0.16, 0.22, 3800);
+    let n = 0;
+    for (const ped of peds) {
+      if (ped.state !== 'walk') continue;
+      const pp = ped.person.root.position;
+      const dx = pp.x - player.pos.x, dz = pp.z - player.pos.z, d = Math.hypot(dx, dz);
+      if (d < 2.9 && d > 0.01 && (dx * dir.x + dz * dir.z) / d > 0.35) {
+        ped.state = 'cut'; ped.timer = 0;
+        ped.parts = cutPerson(scene, ped.person, dir, r);
+        sparks(pp);
+        addScore(150, pp, '¡CORTE!');
+        police?.addHeat(45);
+        n++;
+      }
+    }
+    n += police?.slash(player.pos, dir, 2.9, 0.35, (p, dd) => { sparks(p.root.position); return cutPerson(scene, p, dd, r); }) || 0;
+    if (n) { blip(220, 80, 0.3, 'sawtooth', 0.2); shake = Math.max(shake, 0.25 + n * 0.1); flash('rgba(200, 240, 255, .18)'); }
+  }
+  // chispas blancas y azules (no sangre)
+  function sparks(pos) {
+    for (let i = 0; i < 16; i++) {
+      const m = new THREE.Mesh(confettiGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(pick([0xffffff, 0xbfeaff, 0x7dd3fc], r)).multiplyScalar(2), transparent: true, toneMapped: false }));
+      m.scale.setScalar(0.5);
+      m.position.copy(pos).add(new THREE.Vector3(0, 1.2, 0));
+      scene.add(m);
+      fx.push({ mesh: m, v: new THREE.Vector3((r() - 0.5) * 10, 3 + r() * 6, (r() - 0.5) * 10), life: 0.5 + r() * 0.3, max: 0.8, spin: (r() - 0.5) * 30 });
+    }
+  }
+  function busted() {
+    if (car) leaveCar();
+    const lost = Math.round(score * 0.2);
+    score -= lost;
+    combo = 1;
+    $('.pts').textContent = score.toLocaleString('es-ES');
+    banner(`<b>DETENIDO</b><small>−${lost.toLocaleString('es-ES')} puntos</small>`);
+    flash('rgba(60, 110, 255, .35)');
+    blip(400, 100, 0.8, 'square', 0.2);
+    player.vel.set(0, 0, 0);
+  }
+  function banner(html) {
+    bustedUntil = time + 2.6;
+    $('.hbanner').innerHTML = html;
+    $('.hbanner').classList.add('on');
+  }
+  function horn() {
+    blip(392, 392, 0.35, 'square', 0.14); blip(494, 494, 0.35, 'square', 0.1);
+    const p = car ? car.mesh.position : player.pos;
+    for (const ped of peds) if (ped.state === 'walk' && ped.person.root.position.distanceTo(p) < 12) ped.flee = 2;
+  }
+
+  // ---------- combate: disparos, explosiones, vida ----------
+  const _v = new THREE.Vector3();
+  const _c = new THREE.Vector3();
+  // distancia de un rayo a una esfera (o null)
+  function raySphere(o, d, c, rad, range) {
+    _v.copy(c).sub(o);
+    const t = _v.dot(d);
+    if (t < 0 || t > range) return null;
+    const d2 = _v.lengthSq() - t * t;
+    return d2 <= rad * rad ? t - Math.sqrt(rad * rad - d2) : null;
+  }
+  // rayo contra edificios (cajas altas)
+  function rayWalls(o, d, range) {
+    let best = range;
+    for (const c of colliders) {
+      if (c.circle || c.edge) continue;
+      if (c.building && o.y > c.building.b.height) continue;
+      let t0 = 0, t1 = best;
+      for (const [oa, da, lo, hi] of [[o.x, d.x, c.minX, c.maxX], [o.z, d.z, c.minZ, c.maxZ]]) {
+        if (Math.abs(da) < 1e-6) { if (oa < lo || oa > hi) { t0 = Infinity; break; } continue; }
+        let a = (lo - oa) / da, b = (hi - oa) / da;
+        if (a > b) [a, b] = [b, a];
+        t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+        if (t0 > t1) break;
+      }
+      if (t0 <= t1 && t0 < best) best = t0;
+    }
+    return best;
+  }
+  function launchPed(ped, vel, pts, label) {
+    if (ped.state !== 'walk') return;
+    ped.state = 'fly'; ped.timer = 0; ped.flee = 0;
+    ped.vel.copy(vel);
+    ped.spin.set((r() - 0.5) * 14, (r() - 0.5) * 10, (r() - 0.5) * 14);
+    ped.person.setPose('stand');
+    burst(ped.person.root.position, 14);
+    addScore(pts, ped.person.root.position, label);
+    police?.addHeat(30);
+  }
+  function wreckCar(c, vel) {
+    if (c.wrecked || c === car) return;
+    c.wrecked = true; c.stunned = 1e9;
+    wrecks.push({ c, v: new THREE.Vector3(vel.x, 11 + r() * 5, vel.z), s: new THREE.Vector3((r() - 0.5) * 7, 0, (r() - 0.5) * 7), t: 0, landed: false });
+    addScore(200, c.mesh.position, '¡BOOM!');
+    police?.addHeat(40);
+  }
+  // lo primero que encuentra un disparo: peatones, agentes, patrullas, coches o una pared
+  function hitRay(o, d, range) {
+    let best = rayWalls(o, d, range), hit = null;
+    const consider = (t, apply) => { if (t != null && t < best) { best = t; hit = apply; } };
+    for (const ped of peds) if (ped.state === 'walk') consider(raySphere(o, d, _c.copy(ped.person.root.position).setY(1), 0.75, best), (dir) => launchPed(ped, dir.clone().multiplyScalar(9).setY(6), 120, 'DIANA'));
+    if (police) {
+      for (const c of police.cops) if (c.state === 'run') consider(raySphere(o, d, _c.copy(c.person.root.position).setY(1), 0.75, best), (dir) => police.hitCop(c, dir.clone().multiplyScalar(9).setY(6)));
+      for (const u of police.units) if (!u.wreck) consider(raySphere(o, d, _c.copy(u.mesh.position).setY(0.9), 1.7, best), (dir) => police.damageUnit(u, 7, dir));
+    }
+    for (const c of city.cars) if (c !== car && !c.wrecked) consider(raySphere(o, d, _c.copy(c.mesh.position).setY(0.9), 1.7, best), (dir) => {
+      c.hp = (c.hp ?? 60) - 7; c.stunned = Math.max(c.stunned || 0, 0.4);
+      if (c.hp <= 0) weapons.explode(c.mesh.position.clone(), 5, 0.7);
+    });
+    if (!hit) return best < range ? { dist: best, apply: () => {} } : null;
+    return { dist: best, apply: hit };
+  }
+  function solidAt(p) {
+    if (world && !inCity(p.x, p.z) && p.y < world.heightAt(p.x, p.z) + 0.2) return true;
+    for (const c of colliders) {
+      if (c.circle || c.edge) continue;
+      if (p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ && (!c.building || p.y < c.building.b.height)) return true;
+    }
+    return false;
+  }
+  // la onda expansiva: todo lo que pilla sale volando
+  function blast(p, R, power) {
+    const push = (pos, k) => new THREE.Vector3(pos.x - p.x, 0, pos.z - p.z).normalize().multiplyScalar(14 * k).setY(10 + 8 * k);
+    for (const ped of peds) { const d = ped.person.root.position.distanceTo(p); if (d < R) launchPed(ped, push(ped.person.root.position, 1 - d / R), 150, 'EXPLOSIÓN'); }
+    if (police) {
+      for (const c of police.cops) { const d = c.person.root.position.distanceTo(p); if (d < R) police.hitCop(c, push(c.person.root.position, 1 - d / R)); }
+      for (const u of police.units) { const d = u.mesh.position.distanceTo(p); if (d < R + 1) police.damageUnit(u, 180 * power * (1 - d / (R + 1)) + 40, push(u.mesh.position, 1).normalize()); }
+    }
+    for (const c of city.cars) { if (c === car) continue; const d = c.mesh.position.distanceTo(p); if (d < R + 1) wreckCar(c, push(c.mesh.position, 1 - d / (R + 1)).multiplyScalar(0.4)); }
+    // a ti también te alcanza
+    const me = car ? car.mesh.position : player.pos;
+    const d = me.distanceTo(p);
+    if (d < R) { if (car) hurtCar(60 * (1 - d / R) * power); else hurt(70 * (1 - d / R) * power); }
+  }
+  // un agente te dispara: trazadora roja; a veces falla
+  const enemyTracer = new THREE.BoxGeometry(0.05, 0.05, 2);
+  function copShoots(from, st) {
+    if (dead) return;
+    const to = (car ? car.mesh.position : player.pos).clone().setY(1.1);
+    const dir = to.clone().sub(from); const L = dir.length(); dir.normalize();
+    const hitMe = r() < 0.28 + st * 0.05;
+    if (!hitMe) { dir.x += (r() - 0.5) * 0.15; dir.z += (r() - 0.5) * 0.15; dir.normalize(); }
+    const m = new THREE.Mesh(enemyTracer, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5a5a).multiplyScalar(3), toneMapped: false }));
+    m.position.copy(from).addScaledVector(dir, Math.min(L, 2));
+    m.lookAt(m.position.clone().add(dir));
+    scene.add(m);
+    fx.push({ shot: m, dir, left: L, life: 0.5, max: 0.5 });
+    noise(0.07, 0.12, 2400);
+    if (hitMe) { if (car) hurtCar(5); else hurt(6 + st); }
+  }
+  function hurt(n) {
+    if (dead) return;
+    hp = Math.max(0, hp - n);
+    lastHurt = time;
+    flash('rgba(255, 40, 40, .28)');
+    shake = Math.max(shake, 0.2);
+    if (hp <= 0) die();
+  }
+  function hurtCar(n) {
+    if (!car) return;
+    car.hp = Math.max(0, (car.hp ?? 100) - n);
+    lastHurt = time;
+    if (car.hp <= 0) {
+      // el vehículo revienta: sales despedido y queda hecho chatarra
+      const c = car;
+      const at = c.mesh.position.clone();
+      leaveCar();
+      wreckCar(c, new THREE.Vector3(0, 0, 0));
+      weapons?.explode(at, 5, 0.6);
+      hurt(35);
+    }
+  }
+  function die() {
+    dead = true;
+    if (car) leaveCar();
+    const lost = Math.round(score * 0.2);
+    score -= lost;
+    combo = 1;
+    $('.pts').textContent = score.toLocaleString('es-ES');
+    banner(`<b class="ko">K.O.</b><small>−${lost.toLocaleString('es-ES')} puntos</small>`);
+    police?.clear();
+    blip(300, 60, 1.2, 'sawtooth', 0.25);
+    setTimeout(() => {
+      if (!active) return;
+      let bx = 0, bz = 0, bd = Infinity;
+      for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.hypot(LX[i], LZ[j] - 6); if (d < bd) { bd = d; bx = i; bz = j; } }
+      player.pos.copy(nodePos(bx, bz));
+      player.person.root.rotation.set(0, 0, 0);
+      hp = 100; dead = false;
+    }, 2200);
   }
 
   // ---------- teclado y ratón ----------
@@ -322,7 +646,13 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (!active) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     keys.add(e.code);
-    if (e.code === 'KeyF') { if (car) leaveCar(); else { const c = nearestCar(); if (c) enterCar(c); } }
+    if (e.code === 'KeyF') { if (car) leaveCar(); else { const c = nearestCar(); if (c) { if (armed) setArmed(false); enterCar(c); } } }
+    if (e.code === 'KeyQ' && !car) setArmed(!armed);
+    if (e.code === 'KeyC' && !car && !custom) customize();
+    if (e.code === 'KeyE') attack();
+    if (e.code === 'KeyH' && !e.repeat) horn();
+    if (e.code === 'KeyJ') mgHeld = true;
+    if (e.code === 'KeyK') cannonHeld = true;
     if (e.code === 'KeyM' && audio) {
       const muted = audio.master.gain.value > 0;
       audio.master.gain.value = muted ? 0 : 0.5;
@@ -332,11 +662,28 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (e.code === 'Space' && !car && player.onGround) { player.vel.y = JUMP; player.onGround = false; blip(300, 600, 0.12, 'sine', 0.12); }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   });
-  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+    if (e.code === 'KeyJ') mgHeld = false;
+    if (e.code === 'KeyK') cannonHeld = false;
+  });
   addEventListener('blur', () => keys.clear());
   let drag = null;
-  labels.addEventListener('pointerdown', (e) => { if (active) drag = [e.clientX, e.clientY]; });
-  addEventListener('pointerup', () => { drag = null; });
+  let down = null;
+  let mouseMG = false, mouseCannon = false;
+  labels.addEventListener('pointerdown', (e) => {
+    if (!active) return;
+    if (e.button === 2) { mouseCannon = true; return; }
+    drag = [e.clientX, e.clientY]; down = [e.clientX, e.clientY];
+    if (car) mouseMG = true; // en un vehículo, mantener el clic dispara (y arrastrar apunta)
+  });
+  labels.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });
+  addEventListener('pointerup', (e) => {
+    // clic sin arrastrar = tajo (si llevas la katana)
+    if (active && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5 && armed) attack();
+    drag = null; down = null;
+    if (e.button === 2) mouseCannon = false; else mouseMG = false;
+  });
   addEventListener('pointermove', (e) => {
     if (!active || !drag) return;
     camYaw -= (e.clientX - drag[0]) * 0.006;
@@ -353,6 +700,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   function update(dt, t) {
     if (!active) return;
     time += dt;
+    slashCd = Math.max(0, slashCd - dt);
     const fwdIn = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     const sideIn = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let focus;
@@ -364,8 +712,11 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       let vLong = d.vel.dot(fwd);
       const vLat = d.vel.clone().addScaledVector(fwd, -vLong);
       const hand = k('Space');
-      const MAX = (T.vehicleSpeed ?? 9) * 4.2, REV = 12;
-      if (fwdIn > 0) vLong += (vLong < 0 ? 40 : 22 * (1 - Math.max(0, vLong) / MAX)) * dt;
+      const boost = k('ShiftLeft', 'ShiftRight') && fwdIn > 0 && nitro > 0.02;
+      nitro = boost ? Math.max(0, nitro - dt * 0.28) : Math.min(1, nitro + dt * 0.1);
+      const MAX = (T.vehicleSpeed ?? 9) * 4.2 * (boost ? 1.45 : 1), REV = 12;
+      if (fwdIn > 0) vLong += (vLong < 0 ? 40 : (boost ? 46 : 22) * (1 - Math.max(0, vLong) / MAX)) * dt;
+      if (boost && r() < dt * 30) shake = Math.max(shake, 0.06);
       else if (fwdIn < 0) vLong -= (vLong > 0 ? 40 : 14 * (1 + vLong / REV)) * dt;
       else vLong *= Math.exp(-0.9 * dt);
       if (hand) vLong *= Math.exp(-1.6 * dt);
@@ -377,7 +728,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const nf = new THREE.Vector3(Math.sin(d.heading), 0, Math.cos(d.heading));
       d.vel.copy(nf).multiplyScalar(vLong).add(vLat);
       const p = car.mesh.position;
+      const px = p.x, pz = p.z;
       p.addScaledVector(d.vel, dt);
+      if (blocked(p.x, p.z)) { p.x = px; p.z = pz; d.vel.multiplyScalar(-0.3); shake = Math.max(shake, 0.3); noise(0.2, 0.3, 600); }
       const n = collide(p, 1.5);
       if (n) {
         const into = d.vel.dot(n);
@@ -385,15 +738,22 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
           d.vel.addScaledVector(n, -into * 1.5);
           d.vel.multiplyScalar(0.7);
           if (-into > 6) { shake = Math.min(1, -into / 25); noise(0.25, Math.min(0.5, -into / 40), 500); }
+          if (-into > 10) hurtCar((-into - 10) * 1.6);
         }
       }
       const speed = d.vel.length();
-      car.mesh.userData.tick?.(speed * dt);
-      p.y = (T.vehicleY ?? 0.3) + (T.hover ? Math.sin(t * 3) * 0.1 : 0);
+      car.mesh.userData.tick?.(speed * dt, dt);
+      if (car.mesh.userData.seat) player.person.update(dt, t); // a caballo se te ve: anímalo
+      p.y = carY(p.x, p.z) + (T.hover ? Math.sin(t * 3) * 0.1 : 0);
       car.mesh.rotation.set(0, d.heading, 0);
+      if (world && !inCity(p.x, p.z) && !T.hover) {
+        // inclina el vehículo con la cuesta
+        const fx = Math.sin(d.heading) * 1.6, fz = Math.cos(d.heading) * 1.6;
+        car.mesh.rotation.x = -Math.atan2(world.heightAt(p.x + fx, p.z + fz) - world.heightAt(p.x - fx, p.z - fz), 3.2);
+      }
       if (T.hover) car.mesh.rotation.z = -d.steer * speedK * 0.35;
       else car.mesh.rotation.z = -d.steer * speedK * 0.06;
-      car.mesh.rotation.x = -(fwdIn * 0.02);
+      if (inCity(p.x, p.z) || T.hover) car.mesh.rotation.x = -(fwdIn * 0.02);
       // atropellos
       for (const ped of peds) {
         if (ped.state !== 'walk') continue;
@@ -407,12 +767,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
           hits++;
           burst(pp);
           addScore(100 + Math.round(speed * 4), pp, speed > 25 ? '¡A TODO GAS!' : '');
+          police?.addHeat(35);
           blip(700 + r() * 300, 120, 0.35, 'square', 0.22);
           noise(0.12, 0.25, 2200);
           shake = Math.max(shake, 0.35);
           flash('rgba(255, 210, 80, .22)');
         }
       }
+      police?.runOver(p, d.vel, speed);
       // golpes a otros vehículos
       for (const c of city.cars) {
         if (c === car) continue;
@@ -445,7 +807,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const kmh = Math.round(speed * 3.6);
       $('.hspeed').classList.add('on');
       $('.hspeed b').textContent = kmh;
-      $('.hspeed u').style.width = Math.min(100, (speed / MAX) * 100) + '%';
+      $('.hspeed > i u').style.width = Math.min(100, (speed / MAX) * 100) + '%';
+      $('.hnitro u').style.width = nitro * 100 + '%';
+      $('.hnitro').classList.toggle('on', boost);
       // la cámara se pone detrás del coche si no la estás moviendo
       if (time - lastDrag > 1.2) {
         let dy = (d.heading + Math.PI) - camYaw;
@@ -453,7 +817,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         camYaw += dy * Math.min(1, dt * 3);
       }
       focus = p.clone().add(new THREE.Vector3(0, 1.4, 0));
-      cam.fov += ((58 + Math.min(22, speed * 0.6)) - cam.fov) * Math.min(1, dt * 3);
+      cam.fov += ((58 + Math.min(boost ? 34 : 22, speed * (boost ? 0.8 : 0.6))) - cam.fov) * Math.min(1, dt * 3);
       cam.updateProjectionMatrix();
       hint(speed < 1 ? '<kbd>F</kbd> bajar del vehículo · <kbd>Espacio</kbd> freno de mano para derrapar' : '');
     } else {
@@ -468,8 +832,11 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       player.vel.x += (want.x - player.vel.x) * Math.min(1, dt * 12);
       player.vel.z += (want.z - player.vel.z) * Math.min(1, dt * 12);
       player.vel.y -= G * dt;
+      const ox = player.pos.x, oz = player.pos.z;
       player.pos.addScaledVector(player.vel, dt);
-      if (player.pos.y <= 0.26) { player.pos.y = 0.26; player.vel.y = 0; player.onGround = true; }
+      if (blocked(player.pos.x, player.pos.z)) { player.pos.x = ox; player.pos.z = oz; }
+      const gy = groundY(player.pos.x, player.pos.z);
+      if (player.pos.y <= gy || (player.onGround && player.pos.y - gy < 0.6)) { player.pos.y = gy; player.vel.y = Math.max(0, player.vel.y); player.onGround = player.vel.y === 0; }
       collide(player.pos, PLAYER_R);
       const pr = player.person.root;
       pr.position.copy(player.pos);
@@ -480,8 +847,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         pr.rotation.y += dy * Math.min(1, dt * 12);
       }
-      player.person.setPose(moving && player.onGround ? 'walk' : 'stand');
-      player.person.phase += moving && run ? dt * 0.6 : 0; // corre más rápido
+      player.person.setPose(moving && player.onGround ? (run ? 'run' : 'walk') : 'stand');
       player.person.update(dt, t);
       focus = player.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
       cam.fov += (58 - cam.fov) * Math.min(1, dt * 3);
@@ -501,7 +867,25 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     // peatones
     for (const ped of peds) {
       const pr = ped.person.root;
-      if (ped.state === 'walk') {
+      if (ped.state === 'walk' && !ped.flee && armed && !car && pr.position.distanceTo(player.pos) < 5.5) ped.flee = 2.5;
+      if (ped.state === 'walk' && ped.flee > 0) {
+        // huye corriendo de ti (katana o claxon)
+        ped.flee -= dt;
+        const from = car ? car.mesh.position : player.pos;
+        const d = pr.position.clone().sub(from); d.y = 0;
+        if (d.lengthSq() < 1e-4) d.set(1, 0, 0);
+        d.normalize();
+        pr.position.addScaledVector(d, 6.5 * dt);
+        collide(pr.position, 0.4);
+        pr.rotation.y = Math.atan2(d.x, d.z);
+        ped.person.setPose('run');
+        ped.person.update(dt, t);
+        if (ped.flee <= 0) { ped.flee = 0; ped.person.setPose('walk'); // vuelve a su acera más cercana
+          let bi = 0, bj = 0, bd = Infinity;
+          for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const dd = Math.hypot(LX[i] - pr.position.x, LZ[j] - pr.position.z); if (dd < bd) { bd = dd; bi = i; bj = j; } }
+          ped.ix = bi; ped.iz = bj; ped.target = nodePos(bi, bj);
+        }
+      } else if (ped.state === 'walk') {
         const d = ped.target.clone().sub(pr.position);
         d.y = 0;
         const len = d.length();
@@ -532,6 +916,22 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
           ped.spin.multiplyScalar(0.5);
         }
         if (ped.timer > 2.2) { ped.state = 'poof'; ped.timer = 0; burst(pr.position, 10); }
+      } else if (ped.state === 'cut') {
+        // dos mitades que salen volando y rebotan
+        ped.timer += dt;
+        for (const pt of ped.parts) {
+          pt.v.y -= G * dt;
+          pt.o.position.addScaledVector(pt.v, dt);
+          pt.o.rotation.x += pt.s.x * dt; pt.o.rotation.z += pt.s.z * dt;
+          if (pt.o.position.y < 0.3) { pt.o.position.y = 0.3; pt.v.y = Math.abs(pt.v.y) * 0.3; pt.v.x *= 0.5; pt.v.z *= 0.5; pt.s.multiplyScalar(0.4); }
+        }
+        if (ped.timer > 2.2) {
+          burst(ped.parts[0].o.position, 10);
+          for (const pt of ped.parts) if (pt.o !== pr) pt.o.parent?.remove(pt.o);
+          ped.parts = null;
+          ped.person.restore?.();
+          pr.visible = false; ped.state = 'wait'; ped.timer = 0;
+        }
       } else if (ped.state === 'poof') {
         ped.timer += dt;
         pr.scale.setScalar(Math.max(0.01, 1.25 * (1 - ped.timer / 0.3)));
@@ -553,16 +953,83 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         if (f.mesh.position.y < 0.3) { f.mesh.position.y = 0.3; f.v.multiplyScalar(0.3); }
         f.mesh.material.opacity = Math.min(1, f.life * 2);
       }
+      if (f.shot) {
+        const step = Math.min(f.left, 160 * dt);
+        f.shot.position.addScaledVector(f.dir, step); f.left -= step;
+        if (f.left <= 0) f.life = 0;
+      }
+      if (f.trail) {
+        f.trail.material.opacity = 0.85 * Math.max(0, f.life / f.max);
+        f.trail.scale.setScalar(1 + (1 - f.life / f.max) * 0.35);
+      }
       if (f.label) {
         f.label.position.y += dt * 2.2;
         f.label.element.style.opacity = Math.min(1, f.life * 2.5);
       }
       if (f.life <= 0) {
         if (f.mesh) { scene.remove(f.mesh); f.mesh.material.dispose(); }
+        if (f.trail) { scene.remove(f.trail); f.trail.material.dispose(); }
+        if (f.shot) { scene.remove(f.shot); f.shot.material.dispose(); }
         if (f.label) { scene.remove(f.label); f.label.element.remove(); }
         fx.splice(i, 1);
       }
     }
+
+    // el mundo exterior se genera alrededor de ti, y el sol (sombras) te sigue
+    if (world) {
+      const me = car ? car.mesh.position : player.pos;
+      world.update(me.x, me.z, dt);
+      if (sun && sunOff) {
+        if (inCity(me.x, me.z)) { sun.position.copy(sunHome.p); sun.target.position.copy(sunHome.t); }
+        else { sun.target.position.set(me.x, 0, me.z); sun.position.copy(sun.target.position).add(sunOff); }
+        sun.target.updateMatrixWorld();
+      }
+    }
+
+    // armas del vehículo, explosiones y chatarra
+    if (weapons) weapons.update(dt, { mg: !!car && (mgHeld || mouseMG), cannon: !!car && (cannonHeld || mouseCannon), aimYaw: camYaw + Math.PI });
+    for (let i = wrecks.length - 1; i >= 0; i--) {
+      const w = wrecks[i], m = w.c.mesh;
+      w.t += dt;
+      if (!w.landed) {
+        w.v.y -= G * dt;
+        m.position.addScaledVector(w.v, dt);
+        m.rotation.x += w.s.x * dt; m.rotation.z += w.s.z * dt;
+        const wy = world ? carY(m.position.x, m.position.z) : (T.vehicleY ?? 0.3);
+        if (m.position.y <= wy && w.v.y < 0) {
+          m.position.y = wy; w.landed = true;
+          m.rotation.x = 0; m.rotation.z = r() < 0.4 ? Math.PI : 0; // a veces queda boca abajo
+          noise(0.3, 0.35, 300);
+        }
+      } else if (r() < dt * 6) weapons?.smoke(m.position.clone().setY(1.2), 0.45, 1);
+      if (w.t > 12) { m.rotation.set(0, m.rotation.y, 0); w.c.wrecked = false; w.c.hp = 60; w.c.stunned = 0; city.releaseCar(w.c); wrecks.splice(i, 1); }
+    }
+    // la vida se recupera sola si nadie te busca
+    if (!dead && time - lastHurt > 5 && (!police || police.stars === 0)) hp = Math.min(100, hp + dt * 6);
+    if (hud) {
+      $('.hhp b').style.width = hp + '%';
+      $('.hhp').classList.toggle('low', hp < 30);
+      $('.hvhp').classList.toggle('on', !!car);
+      if (car) $('.hvhp b').style.width = (car.hp ?? 100) + '%';
+      $('.hguns').classList.toggle('on', !!car);
+      if (weapons) $('.hcannon u').style.width = weapons.cannonReady * 100 + '%';
+    }
+
+    // policía y estrellas
+    if (police) {
+      const st = police.update(dt, audio);
+      const n = police.stars;
+      if (n !== shownStars) {
+        shownStars = n;
+        hud.querySelectorAll('.hstars > i').forEach((el, i) => el.classList.toggle('on', i < n));
+        $('.hstars').classList.toggle('any', n > 0);
+        if (n > 0) { $('.hstars').classList.remove('pump'); void $('.hstars').offsetWidth; $('.hstars').classList.add('pump'); }
+      }
+      $('.hstars').classList.toggle('search', st.searching);
+      $('.hbust b').style.width = Math.min(100, st.bust * 100) + '%';
+      $('.hbust').classList.toggle('on', st.bust > 0.02);
+    }
+    if (bustedUntil && time > bustedUntil) { bustedUntil = 0; $('.hbanner').classList.remove('on'); }
 
     // combo que se acaba
     const now = performance.now() / 1000;
@@ -580,6 +1047,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const top = c.building.b.height;
       if (probe.y < top && probe.x > c.minX && probe.x < c.maxX && probe.z > c.minZ && probe.z < c.maxZ) probe.y = top + 1;
     }
+    if (world && !inCity(probe.x, probe.z)) probe.y = Math.max(probe.y, world.heightAt(probe.x, probe.z) + 2);
     cam.position.lerp(probe, Math.min(1, dt * 10));
     if (shake > 0) {
       cam.position.add(new THREE.Vector3((r() - 0.5) * shake, (r() - 0.5) * shake, (r() - 0.5) * shake));
@@ -594,14 +1062,24 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // ---------- minimapa ----------
   function drawMinimap() {
     const g = miniCtx, S = 220;
-    const span = Math.max(city.sw, city.sd) + 10;
+    const meP = car ? car.mesh.position : player.pos;
+    const outside = world && !inCity(meP.x, meP.z);
+    const span = outside ? 360 : Math.max(city.sw, city.sd) + 10;
     const sc = S / span;
-    const tx = (x) => S / 2 + x * sc, tz = (z) => S / 2 + z * sc;
+    const cx = outside ? meP.x : 0, cz = outside ? meP.z : 0;
+    const tx = (x) => S / 2 + (x - cx) * sc, tz = (z) => S / 2 + (z - cz) * sc;
     g.clearRect(0, 0, S, S);
     g.save();
     g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); g.clip();
     g.fillStyle = 'rgba(8, 12, 26, .85)';
     g.fillRect(0, 0, S, S);
+    if (world) {
+      g.strokeStyle = 'rgba(200, 215, 240, .35)';
+      for (const sg of world.roadsNear(cx, cz, span * 0.75)) {
+        g.lineWidth = Math.max(2, (sg.w || 6) * sc);
+        g.beginPath(); g.moveTo(tx(sg.ax), tz(sg.az)); g.lineTo(tx(sg.bx), tz(sg.bz)); g.stroke();
+      }
+    }
     g.fillStyle = 'rgba(120, 140, 180, .25)';
     g.fillRect(tx(-city.sw / 2), tz(-city.sd / 2), city.sw * sc, city.sd * sc);
     g.fillStyle = 'rgba(200, 215, 240, .35)';
@@ -616,6 +1094,12 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     for (const c of city.cars) if (c !== car) g.fillRect(tx(c.mesh.position.x) - 1.5, tz(c.mesh.position.z) - 1.5, 3, 3);
     g.fillStyle = '#ffd166';
     for (const p of peds) if (p.state === 'walk') { g.beginPath(); g.arc(tx(p.person.root.position.x), tz(p.person.root.position.z), 1.8, 0, Math.PI * 2); g.fill(); }
+    if (police) {
+      const blink = Math.sin(time * 12) > 0;
+      g.fillStyle = blink ? '#ff3b4a' : '#3b7bff';
+      for (const u of police.units) { g.beginPath(); g.arc(tx(u.mesh.position.x), tz(u.mesh.position.z), 3.6, 0, Math.PI * 2); g.fill(); }
+      for (const c of police.cops) { g.beginPath(); g.arc(tx(c.person.root.position.x), tz(c.person.root.position.z), 2.2, 0, Math.PI * 2); g.fill(); }
+    }
     // tú
     const me = car ? car.mesh.position : player.pos;
     const hd = car ? drive.heading : player.person.root.rotation.y;
@@ -637,6 +1121,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     // para pruebas: subirse al vehículo más cercano a un punto
     debugDrive() { if (!active || car) return false; const c = city.cars[0]; player.pos.copy(c.mesh.position); enterCar(c); return true; },
     get score() { return score; },
+    // para pruebas
+    debug: { get car() { return car; }, get drive() { return drive; }, get world() { return world; }, get hp() { return hp; }, get police() { return police; }, get player() { return player; }, get peds() { return peds; }, setArmed, attack },
     resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); },
   };
 }

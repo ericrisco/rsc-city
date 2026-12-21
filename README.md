@@ -32,7 +32,7 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
 - **🎨 Cuatro estilos** (arriba a la derecha, se guarda en el navegador o con `?style=`):
   - 🪐 `space`, **Puerto espacial**: plataforma flotante, lanzaderas y anillo orbital.
   - 🏙️ `urban`, **Ciudad**: isla con playa, pasos de cebra, semáforos, coches, taxis, autobuses, cancha y aparcamiento.
-  - 🏰 `medieval`, **Medieval**: villa amurallada con foso, torres del homenaje, carros de caballos, mercado, molinos y antorchas.
+  - 🏰 `medieval`, **Medieval**: villa amurallada con foso, torres del homenaje, jinetes a caballo, mercado, molinos y antorchas.
   - 🔴 `mars`, **Marte**: colonia entre cráteres, remolinos de polvo, rovers, invernaderos y un cohete que despega.
   Para crear un estilo, mira `src/themes/README.md`.
 - **👁 Filtra la ciudad.** En «Proyectos», cada ficha tiene un interruptor. También hay «Todos», «Solo activos» y «Ninguno», y la ✕ de cada fila del panel. La ciudad se rehace solo con los proyectos que quieres ver.
@@ -41,6 +41,13 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
   - `F` para subirte al vehículo más cercano; luego `Espacio` es el freno de mano para derrapar.
   - Atropellar peatones da puntos con combo (hasta ×8); chocar con otro coche da +50.
   - Tienes velocímetro, minimapa y récord. `Intro` en la puerta de una torre te mete en la oficina, `M` quita el sonido y `Esc` te devuelve a la vista de la ciudad.
+  - **Sal de la ciudad:** las calles siguen por puentes (o pasarelas de neón en el espacio) hasta un mundo procedural sin fin con el estilo de la ciudad: campo, pueblos, granjas y molinos; aldeas, castillos y ríos; colonias y minas en Marte; islas flotantes en el espacio.
+  - **Armas en el vehículo:** una torreta apunta hacia donde mira la cámara. Ametralladora con `J` o el clic; cañón con `K` o el clic derecho. Las explosiones lanzan coches, patrullas y peatones por los aires.
+  - **Katana a pie:** `Q` la saca, `E` o el clic corta (estilo dibujo, chispas, sin sangre). La gente huye al verla.
+  - **Estrellas de búsqueda:** cada fechoría suma. Con estrellas llegan patrullas; a pie, los agentes bajan y te persiguen; desde 3 estrellas disparan. Si te cogen, te detienen; si les das esquinazo, las estrellas bajan.
+  - **Vida** tuya y del vehículo; si revienta, sales despedido. `⇧` en un vehículo es el turbo y `H` el claxon.
+  - **En el medieval vas a caballo** y te ves montado.
+  - **Tu muñeco:** `C` abre el personalizador (cuerpo, cara, pelo, ropa y accesorios), con vista previa en 3D. Se guarda en el navegador.
 
 ## Arrancar
 
@@ -90,6 +97,11 @@ src/city.js          trazado común: solares, calles, barrio, tráfico, rutas a 
 src/theme.js         elige el estilo activo
 src/themes/*.js      estilos: space, urban, medieval, mars (contrato en themes/README.md)
 src/play.js          modo juego: andar, conducir, puntos, minimapa, sonido
+src/play/police.js   estrellas de búsqueda, patrullas y agentes
+src/play/weapons.js  torreta del vehículo: ametralladora, cañón y explosiones
+src/play/katana.js   katana, estela del tajo y corte en dos
+src/world.js         mundo procedural de fuera de la ciudad (src/world/: ruido, carreteras, biomas)
+src/customizer.js    personalizador de tu muñeco
 src/building.js      edificio, oficina y tapa que se abre
 src/person.js        personas low poly y sus posturas
 src/basement.js      sótano con el cerebro en grafo holográfico
@@ -98,6 +110,7 @@ src/ui.js            paneles y avisos
 src/modals.js        ventanas: hablar con un agente, proyectos, ficha de nota
 src/icons.js         iconos SVG (lucide), sin emojis en la interfaz
 src/demo.js          ciudad de ejemplo
+world.html           prueba del mundo exterior (?theme=urban|medieval|mars|space)
 lineup.html          galería para desarrollo: personas y vehículos de cada estilo
                      (/lineup.html?focus=space|urban|medieval|mars)
 ```
