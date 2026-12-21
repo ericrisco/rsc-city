@@ -12,7 +12,7 @@ import { MARS } from '../themes/mars/palette.js';
 const P = {
   reg: rgb(MARS.regolith), light: rgb(MARS.regolithLight), pale: rgb(MARS.regolithPale), dark: rgb(MARS.regolithDark),
   crater: rgb(MARS.craterDark), rock: rgb(MARS.rock), rockDark: rgb(MARS.rockDark), strata: MARS.strata.map(rgb),
-  track: rgb(MARS.compacted), trackHw: rgb(0x8e4a30), line: rgb(0xe8c9a6),
+  track: rgb(0x92503a), trackHw: rgb(0x7f4130), line: rgb(0xe8c9a6),
 };
 
 export function marsBiome(seed, bounds) {

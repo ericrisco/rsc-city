@@ -6,7 +6,7 @@ import { fbm, smooth, lerp, rand, hash2 } from './noise.js';
 import { template, rgb, mix, tintOf } from './geo.js';
 import { boxGeo, icoGeo, coneGeo, Baker } from '../themes/urban/parts.js';
 import { rectDist } from './roads.js';
-import { roofGeo, macroFeatures, townLayout, scatter, inZones, rail, post, skirt } from './common.js';
+import { birdFlocks, roofGeo, macroFeatures, townLayout, scatter, inZones, rail, post, skirt } from './common.js';
 
 const M = {
   grass: rgb(0x8fb35a), grassDry: rgb(0xa9b862), grassDark: rgb(0x759a49), meadow: rgb(0x7fa452), forest: rgb(0x5f8a3e),
@@ -291,6 +291,7 @@ export function medievalBiome(seed, bounds) {
     widths: { highway: 4.2, road: 2.8, ring: 4, exit: 3 },
     fade: { color: 0xf2d2a4, near: 250, far: 440 },
     natural, ground, populate, road,
+    ambient: ({ group, mats }) => birdFlocks({ group, mats, color: 0x2a2522, seed: seed + 2 }),
     // foso alrededor de la muralla
     nearCity(h, d) { const c = smooth(0.5, 4, d) * (1 - smooth(10, 16, d)); return lerp(h, -4.5, c); },
   };

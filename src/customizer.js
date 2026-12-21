@@ -1,7 +1,9 @@
-// Personalizador del muñeco del jugador: vista 3D en vivo (se gira arrastrando) y controles por pestañas.
-// El look se guarda en localStorage («rsc-player-look»).
+// Personalizador del muñeco del jugador: elige personaje (galería con miniaturas renderizadas),
+// color de la ropa, gafas y maleta, y lo ves en 3D en vivo (se gira arrastrando) con botones
+// para probar posturas. El look se guarda en localStorage («rsc-player-look»).
 import * as THREE from 'three';
-import { createPerson, LOOK_OPTIONS, DEFAULT_PLAYER_LOOK, randomLook } from './person.js';
+import { createPerson, LOOK_OPTIONS, DEFAULT_PLAYER_LOOK, randomLook, normLook, loadPeople, peopleReady, KIND_LABELS } from './person.js';
+import { MODELS } from './people/families.js';
 import { icon } from './icons.js';
 
 const KEY = 'rsc-player-look';
@@ -9,29 +11,27 @@ const KEY = 'rsc-player-look';
 export function loadPlayerLook() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const l = JSON.parse(raw); if (l && typeof l === 'object') return { ...DEFAULT_PLAYER_LOOK, ...l }; }
+    if (raw) { const l = JSON.parse(raw); if (l && typeof l === 'object') return normLook(l, 'jugador'); }
   } catch { /* look guardado roto: el de serie */ }
   return { ...DEFAULT_PLAYER_LOOK };
 }
 
-const TABS = [
-  { id: 'body', label: 'Cuerpo', ico: 'user', keys: ['skin', 'body', 'height'] },
-  { id: 'face', label: 'Cara', ico: 'eye', keys: ['eyes', 'brows', 'mouth', 'freckles', 'facial'] },
-  { id: 'hair', label: 'Pelo', ico: 'scissors', keys: ['hair', 'hairColor'] },
-  { id: 'clothes', label: 'Ropa', ico: 'shirt', keys: ['top', 'topColor', 'top2Color', 'bottom', 'bottomColor', 'shoes', 'shoesColor'] },
-  { id: 'acc', label: 'Accesorios', ico: 'glasses', keys: ['hat', 'hatColor', 'glasses', 'headphones', 'earrings', 'backpack', 'accColor'] },
+const POSES = [
+  ['stand', 'Quieto', 'user'], ['walk', 'Andar', 'compass'], ['run', 'Correr', 'zap'],
+  ['attack', 'Ataque', 'sword'], ['shoot', 'Disparo', 'siren'], ['hand', 'Saludo', 'hand'], ['dance', 'Bailar', 'star'],
 ];
-const POSES = [['stand', 'Quieto'], ['walk', 'Andar'], ['run', 'Correr'], ['attack', 'Ataque']];
+const KINDS = [['all', 'Todos'], ...Object.entries(KIND_LABELS)];
 const ic = (name, o) => { try { return icon(name, o); } catch { return ''; } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+const thumbs = new Map(); // miniaturas de cada personaje (dataURL), se hacen una vez
 let openOne = null;
 
 export function openCustomizer({ onSave, onClose } = {}) {
   if (openOne) openOne.close();
   let look = loadPlayerLook();
-  let tab = 'body';
   let pose = 'stand';
+  let kind = 'all';
 
   const back = document.createElement('div');
   back.className = 'mback cz-back';
@@ -51,10 +51,13 @@ export function openCustomizer({ onSave, onClose } = {}) {
       <div class="cz-body">
         <div class="cz-stage">
           <canvas></canvas>
-          <div class="cz-poses seg">${POSES.map(([id, l]) => `<button data-pose="${id}" class="${id === pose ? 'on' : ''}">${l}</button>`).join('')}</div>
+          <div class="cz-name"><b></b><span></span></div>
+          <div class="cz-loading">Cargando personajes…</div>
+          <div class="cz-poses">${POSES.map(([id, l, i]) => `<button data-pose="${id}" class="${id === pose ? 'on' : ''}" title="${l}">${ic(i, { size: 15 })}<span>${l}</span></button>`).join('')}</div>
         </div>
         <div class="cz-side">
-          <nav class="cz-tabs">${TABS.map((t) => `<button data-tab="${t.id}">${ic(t.ico, { size: 15 })}<span>${t.label}</span></button>`).join('')}</nav>
+          <div class="cz-kinds">${KINDS.map(([id, l]) => `<button data-kind="${id}" class="${id === kind ? 'on' : ''}">${l}</button>`).join('')}</div>
+          <div class="cz-grid"></div>
           <div class="cz-opts"></div>
         </div>
       </div>
@@ -62,19 +65,19 @@ export function openCustomizer({ onSave, onClose } = {}) {
   document.body.appendChild(back);
   requestAnimationFrame(() => back.classList.add('in'));
   const modal = back.querySelector('.cz');
+  const gridEl = back.querySelector('.cz-grid');
   const optsEl = back.querySelector('.cz-opts');
   const canvas = back.querySelector('canvas');
   const stage = back.querySelector('.cz-stage');
+  const nameEl = back.querySelector('.cz-name');
 
   // ---------- vista 3D ----------
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
-  cam.position.set(0, 1.75, 6);
-  cam.lookAt(0, 1.0, 0);
+  const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
   scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x302a40, 1.4));
   const key = new THREE.DirectionalLight(0xfff2dc, 2.6);
   key.position.set(3, 6, 5);
@@ -82,38 +85,76 @@ export function openCustomizer({ onSave, onClose } = {}) {
   key.shadow.mapSize.set(1024, 1024);
   Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1 });
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x38e1ff, 1.4);
+  const rim = new THREE.DirectionalLight(0x38e1ff, 1.6);
   rim.position.set(-4, 3, -4);
   scene.add(rim);
-  const discGeo = new THREE.CylinderGeometry(0.75, 0.8, 0.08, 48);
+  const discGeo = new THREE.CylinderGeometry(0.85, 0.9, 0.08, 48);
   const discMat = new THREE.MeshStandardMaterial({ color: 0x1b2540, roughness: 0.6, metalness: 0.2 });
   const disc = new THREE.Mesh(discGeo, discMat);
   disc.position.y = -0.04;
   disc.receiveShadow = true;
   scene.add(disc);
-  const ringGeo = new THREE.TorusGeometry(0.78, 0.01, 6, 80);
+  const ringGeo = new THREE.TorusGeometry(0.88, 0.012, 6, 80);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x38e1ff });
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.rotation.x = Math.PI / 2;
   scene.add(ring);
   const turn = new THREE.Group();
   scene.add(turn);
-  let swordGeo = null, swordMat = null;
 
-  let person = null;
+  let person = null, height = 1.6;
+  function frameCamera() {
+    const h = Math.max(1.2, height);
+    cam.position.set(0, h * 0.62, h * 3.4);
+    cam.lookAt(0, h * 0.5, 0);
+  }
   function rebuild() {
+    if (!peopleReady()) return;
     if (person) turn.remove(person.root);
     person = createPerson('jugador', 'claude', { look, logo: false, small: true });
     person.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    if (pose === 'attack') {
-      swordGeo ||= new THREE.BoxGeometry(0.02, 0.7, 0.05).translate(0, 0.4, 0);
-      swordMat ||= new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.9, roughness: 0.2 });
-      person.handR.add(new THREE.Mesh(swordGeo, swordMat));
-    }
-    person.setPose(pose === 'attack' ? 'stand' : pose);
+    const box = new THREE.Box3().setFromObject(person.root);
+    height = box.max.y - box.min.y || 1.6;
+    frameCamera();
+    if (pose === 'attack') person.hold('sword');
+    if (pose === 'shoot') person.hold('gun');
+    person.setPose(pose === 'walk' ? 'walk' : pose === 'run' ? 'run' : 'stand', pose === 'hand' ? 'hand' : 'idle');
     turn.add(person.root);
+    const m = MODELS[look.model];
+    nameEl.querySelector('b').textContent = m?.label || '';
+    nameEl.querySelector('span').textContent = KINDS.find(([k]) => k === m?.kind)?.[1] || '';
   }
-  rebuild();
+
+  // miniaturas: cada personaje de frente, renderizado una vez con esta misma escena
+  function makeThumbs() {
+    const ids = Object.keys(MODELS).filter((id) => !thumbs.has(id));
+    if (!ids.length) return;
+    const size = 160;
+    const rt = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    rt.setSize(size, size, false);
+    rt.toneMapping = THREE.ACESFilmicToneMapping;
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight(0xdfe8ff, 0x302a40, 1.5));
+    const l = new THREE.DirectionalLight(0xfff2dc, 2.4);
+    l.position.set(2, 4, 5);
+    sc.add(l);
+    const c = new THREE.PerspectiveCamera(22, 1, 0.1, 50);
+    for (const id of ids) {
+      const p = createPerson('miniatura-' + id, 'claude', { look: { model: id }, logo: false, small: true });
+      p.root.rotation.y = 0.35;
+      sc.add(p.root);
+      p.update(0.016, 0);
+      const b = new THREE.Box3().setFromObject(p.root);
+      const h = b.max.y - b.min.y;
+      c.position.set(0, h * 0.78, h * 2.6);
+      c.lookAt(0, h * 0.62, 0);
+      rt.render(sc, c);
+      thumbs.set(id, rt.domElement.toDataURL('image/png'));
+      sc.remove(p.root);
+    }
+    rt.dispose();
+    rt.forceContextLoss();
+  }
 
   // girar arrastrando (con inercia)
   let yaw = 0.35, vel = 0, drag = null;
@@ -136,61 +177,68 @@ export function openCustomizer({ onSave, onClose } = {}) {
   ro.observe(stage);
   resize();
 
-  const clock = new THREE.Clock();
-  let nextHit = 0.6;
+  const timer = new THREE.Timer();
+  let nextHit = 0.4;
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+    timer.update();
+    const dt = Math.min(0.05, timer.getDelta()), t = timer.getElapsed();
     if (!drag) { yaw += vel * dt; vel *= Math.pow(0.04, dt); }
     turn.rotation.y = yaw;
-    if (pose === 'attack' && t > nextHit) { person.attack(); nextHit = t + 0.9; }
-    person.update(dt, t);
+    if (person) {
+      person.update(dt, t); // quieto en el sitio: andar y correr van a su ritmo natural
+      if (pose === 'attack' && t > nextHit) { person.attack(); nextHit = t + 1.0; }
+      if (pose === 'shoot' && t > nextHit) { person.shoot(); nextHit = t + 0.45; }
+      if (pose === 'dance' && t > nextHit) { nextHit = t + person.playOnce('dance', { speed: 1.15 }) + 0.05; }
+    }
     renderer.render(scene, cam);
   });
 
   // ---------- controles ----------
-  const swatches = (k, o) => {
-    const cur = String(look[k]).toLowerCase();
-    const custom = !o.colors.includes(cur);
-    return `<div class="cz-sw">${o.colors.map((c) => `<button data-k="${k}" data-v="${c}" class="${c === cur ? 'on' : ''}" style="--c:${c}" title="${c}"></button>`).join('')}
-      <label class="cz-pick ${custom ? 'on' : ''}" title="Otro color" style="--c:${custom ? esc(cur) : 'transparent'}">${ic('palette', { size: 13 })}<input type="color" data-k="${k}" value="${esc(cur.startsWith('#') ? cur : '#888888')}"></label></div>`;
-  };
-  const chips = (k, o) => `<div class="cz-chips">${o.choices.map((c) => `<button data-k="${k}" data-v="${c.id}" data-num="${typeof c.id === 'number' ? 1 : ''}" class="${c.id === look[k] ? 'on' : ''}">${esc(c.label)}</button>`).join('')}</div>`;
-  const toggle = (k) => `<div class="cz-chips"><button data-k="${k}" data-v="0" class="${!look[k] ? 'on' : ''}">No</button><button data-k="${k}" data-v="1" class="${look[k] ? 'on' : ''}">Sí</button></div>`;
-  function renderOpts() {
-    back.querySelectorAll('.cz-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-    const t = TABS.find((x) => x.id === tab);
-    optsEl.innerHTML = t.keys.map((k) => {
-      const o = LOOK_OPTIONS[k];
-      if (!o || (o.when && !o.when(look))) return '';
-      const ctl = o.colors ? swatches(k, o) : o.toggle ? toggle(k) : chips(k, o);
-      return `<section><h4>${esc(o.label)}</h4>${ctl}</section>`;
-    }).join('');
+  function renderGrid() {
+    const ids = Object.keys(MODELS).filter((id) => kind === 'all' || MODELS[id].kind === kind);
+    gridEl.innerHTML = ids.map((id) => `<button class="cz-card ${id === look.model ? 'on' : ''}" data-model="${id}" title="${esc(MODELS[id].label)}">
+      ${thumbs.has(id) ? `<img src="${thumbs.get(id)}" alt="">` : `<span class="cz-ph">${ic('user', { size: 26 })}</span>`}
+      <span>${esc(MODELS[id].label)}</span></button>`).join('') || '<p class="cz-empty">Nada en esta categoría.</p>';
+    back.querySelectorAll('.cz-kinds button').forEach((b) => b.classList.toggle('on', b.dataset.kind === kind));
   }
-  renderOpts();
-  const set = (k, v) => { look = { ...look, [k]: v }; rebuild(); renderOpts(); };
+  function renderOpts() {
+    const canTint = true;
+    const o = LOOK_OPTIONS;
+    const cur = (look.tint || '').toLowerCase();
+    optsEl.innerHTML = `
+      ${canTint ? `<section><h4>${ic('shirt', { size: 13 })}${esc(o.tint.label)}</h4><div class="cz-sw">
+        <button data-k="tint" data-v="" class="none ${!look.tint ? 'on' : ''}" title="${esc(o.tint.none)}"></button>
+        ${o.tint.colors.map((c) => `<button data-k="tint" data-v="${c}" class="${c === cur ? 'on' : ''}" style="--c:${c}" title="${c}"></button>`).join('')}
+        <label class="cz-pick ${look.tint && !o.tint.colors.includes(cur) ? 'on' : ''}" title="Otro color" style="--c:${look.tint && !o.tint.colors.includes(cur) ? esc(cur) : 'transparent'}">${ic('palette', { size: 13 })}<input type="color" data-k="tint" value="${esc(cur || '#888888')}"></label>
+      </div></section>` : ''}
+      <section><h4>${ic('glasses', { size: 13 })}${esc(o.glasses.label)}</h4><div class="cz-chips">${o.glasses.choices.map((c) => `<button data-k="glasses" data-v="${c.id}" class="${c.id === look.glasses ? 'on' : ''}">${esc(c.label)}</button>`).join('')}</div></section>
+      <section><h4>${ic('box', { size: 13 })}${esc(o.bag.label)}</h4><div class="cz-chips"><button data-k="bag" data-v="0" class="${!look.bag ? 'on' : ''}">Sin maleta</button><button data-k="bag" data-v="1" class="${look.bag ? 'on' : ''}">Con maleta</button></div></section>`;
+  }
+  const set = (k, v) => { look = { ...look, [k]: v }; rebuild(); renderOpts(); renderGrid(); };
 
-  back.querySelector('.cz-tabs').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-tab]');
-    if (b) { tab = b.dataset.tab; renderOpts(); }
+  back.querySelector('.cz-kinds').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-kind]');
+    if (b) { kind = b.dataset.kind; renderGrid(); }
+  });
+  gridEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-model]');
+    if (b) set('model', b.dataset.model);
   });
   optsEl.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-k]');
     if (!b) return;
-    const k = b.dataset.k, o = LOOK_OPTIONS[k];
-    if (o.toggle) set(k, b.dataset.v === '1');
-    else if (b.dataset.num) set(k, Number(b.dataset.v));
+    const k = b.dataset.k;
+    if (k === 'bag') set(k, b.dataset.v === '1');
+    else if (k === 'tint') set(k, b.dataset.v || null);
     else set(k, b.dataset.v);
   });
   optsEl.addEventListener('input', (e) => {
     const i = e.target.closest('input[type=color]');
     if (!i) return;
-    look = { ...look, [i.dataset.k]: i.value };
+    look = { ...look, tint: i.value };
     rebuild();
-    const lab = i.closest('.cz-pick');
-    lab.classList.add('on');
-    lab.style.setProperty('--c', i.value);
-    lab.parentElement.querySelectorAll('button.on').forEach((x) => x.classList.remove('on'));
   });
+  optsEl.addEventListener('change', () => renderOpts());
   back.querySelector('.cz-poses').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-pose]');
     if (!b) return;
@@ -199,7 +247,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     nextHit = 0;
     rebuild();
   });
-  back.querySelector('.cz-rand').addEventListener('click', () => { look = randomLook(); rebuild(); renderOpts(); });
+  back.querySelector('.cz-rand').addEventListener('click', () => { look = randomLook(); rebuild(); renderOpts(); renderGrid(); });
   back.querySelector('.cz-save').addEventListener('click', () => {
     try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* sin almacenamiento: solo esta sesión */ }
     onSave?.({ ...look });
@@ -220,6 +268,18 @@ export function openCustomizer({ onSave, onClose } = {}) {
   modal.focus({ preventScroll: true });
 
   let closed = false;
+  loadPeople().then(() => {
+    if (closed) return;
+    back.querySelector('.cz-loading').remove();
+    rebuild();
+    renderGrid();
+    renderOpts();
+    // las miniaturas, sin bloquear la apertura
+    setTimeout(() => { if (!closed) { makeThumbs(); renderGrid(); } }, 30);
+  });
+  renderGrid();
+  renderOpts();
+
   function close() {
     if (closed) return;
     closed = true;
@@ -228,9 +288,8 @@ export function openCustomizer({ onSave, onClose } = {}) {
     window.removeEventListener('keyup', onKey, true);
     ro.disconnect();
     renderer.setAnimationLoop(null);
-    // las geometrías y materiales de la persona son compartidos: solo se suelta lo propio de esta vista
+    // las geometrías y materiales de las personas son compartidos: solo se suelta lo propio de esta vista
     discGeo.dispose(); discMat.dispose(); ringGeo.dispose(); ringMat.dispose();
-    swordGeo?.dispose(); swordMat?.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     back.classList.remove('in');

@@ -44,10 +44,10 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
   - **Sal de la ciudad:** las calles siguen por puentes (o pasarelas de neón en el espacio) hasta un mundo procedural sin fin con el estilo de la ciudad: campo, pueblos, granjas y molinos; aldeas, castillos y ríos; colonias y minas en Marte; islas flotantes en el espacio.
   - **Armas en el vehículo:** una torreta apunta hacia donde mira la cámara. Ametralladora con `J` o el clic; cañón con `K` o el clic derecho. Las explosiones lanzan coches, patrullas y peatones por los aires.
   - **Katana a pie:** `Q` la saca, `E` o el clic corta (estilo dibujo, chispas, sin sangre). La gente huye al verla.
-  - **Estrellas de búsqueda:** cada fechoría suma. Con estrellas llegan patrullas; a pie, los agentes bajan y te persiguen; desde 3 estrellas disparan. Si te cogen, te detienen; si les das esquinazo, las estrellas bajan.
+  - **Estrellas de búsqueda:** cada fechoría suma. Con estrellas llegan patrullas; a pie, los agentes bajan y te persiguen pistola en mano. La policía no detiene: dispara a matar desde la primera estrella (desde 2, también desde las patrullas). Si les das esquinazo, las estrellas bajan.
   - **Vida** tuya y del vehículo; si revienta, sales despedido. `⇧` en un vehículo es el turbo y `H` el claxon.
   - **En el medieval vas a caballo** y te ves montado.
-  - **Tu muñeco:** `C` abre el personalizador (cuerpo, cara, pelo, ropa y accesorios), con vista previa en 3D. Se guarda en el navegador.
+  - **Tu muñeco:** `C` abre el personalizador (20 personajes, color de la ropa, gafas y maleta), con vista previa animada en 3D. Se guarda en el navegador.
 
 ## Arrancar
 
@@ -103,7 +103,8 @@ src/play/katana.js   katana, estela del tajo y corte en dos
 src/world.js         mundo procedural de fuera de la ciudad (src/world/: ruido, carreteras, biomas)
 src/customizer.js    personalizador de tu muñeco
 src/building.js      edificio, oficina y tapa que se abre
-src/person.js        personas low poly y sus posturas
+src/person.js        personas animadas (esqueleto + mezclador de animaciones) y sus posturas
+src/people/          familias de modelos y cargador
 src/basement.js      sótano con el cerebro en grafo holográfico
 src/main.js          escena, cámara, estados → animaciones
 src/ui.js            paneles y avisos
@@ -116,3 +117,8 @@ lineup.html          galería para desarrollo: personas y vehículos de cada est
 ```
 
 Hecho con [three.js](https://threejs.org) y Vite.
+
+## Créditos
+
+- Personas: *Ultimate Modular Men* y *Ultimate Modular Women* de [Quaternius](https://quaternius.com), CC0 (`public/models/humans/LICENSE-quaternius.txt`).
+- Gafas y maleta: *Mini Characters* de [Kenney](https://kenney.nl), CC0 (`public/models/props/`).

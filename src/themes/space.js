@@ -2,6 +2,7 @@
 // cápsulas habitacionales, cúpulas, plataformas de aterrizaje y anillo orbital.
 // Es el estilo de referencia: los demás implementan las mismas funciones (ver themes/README.md).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS, SPACE, mat, box, cyl, at, pick, neon, neonBox, neonFrame, deckMat } from '../kit.js';
 import { createBackdrop } from '../space.js';
 
@@ -14,7 +15,7 @@ export default {
   // --- escena ---
   css: 'radial-gradient(120% 90% at 60% 30%, #141a3a, #03040b)',
   lights: { hemi: [0xb8c8ff, 0x2a1d4a, 1.1], rim: [0x5ad1ff, 0.9], sun: [0xfff0dc, 2.6], exposure: 1.0 },
-  bloom: [0.75, 0.55, 0.92],
+  bloom: [0.6, 0.5, 0.95], // neón vivo sin quemar los faros ni el suelo
   fog: null,
   backdrop: createBackdrop,
   // vehículos: altura sobre el suelo y si flotan (se mecen y se inclinan en las curvas)
@@ -415,7 +416,37 @@ function createShuttle(accent, r) {
   under.rotation.x = Math.PI / 2;
   under.position.y = -0.4;
   body.add(under);
+  mergeByMaterial(body);
   return g;
+}
+
+// junta las piezas fijas que comparten material en una sola malla: la lanzadera pasa de 25 a ~11
+// draw calls (con 20-30 en el tráfico se nota, y el doble con las sombras)
+function mergeByMaterial(group) {
+  group.updateMatrix();
+  const byMat = new Map();
+  for (const o of [...group.children]) {
+    if (!o.isMesh || o.children.length) continue;
+    o.updateMatrix();
+    if (!byMat.has(o.material)) byMat.set(o.material, []);
+    byMat.get(o.material).push(o);
+  }
+  for (const [material, list] of byMat) {
+    if (list.length < 2) continue;
+    const geos = list.map((o) => {
+      const gg = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix);
+      for (const k of Object.keys(gg.attributes)) if (k !== 'position' && k !== 'normal') gg.deleteAttribute(k);
+      return gg;
+    });
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((gg) => gg.dispose());
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, material);
+    m.castShadow = list.some((o) => o.castShadow);
+    m.userData.ownGeo = true;
+    for (const o of list) group.remove(o);
+    group.add(m);
+  }
 }
 
 // --- carguero que cruza el cielo ---

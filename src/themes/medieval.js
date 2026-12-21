@@ -388,7 +388,16 @@ export default {
     const merlons = [];
     for (let x = -sw / 2 + 0.6; x <= sw / 2 - 0.6; x += 1.6) merlons.push([x, 0.35, sd / 2 + 0.05], [x, 0.35, -sd / 2 - 0.05]);
     for (let z = -sd / 2 + 0.6; z <= sd / 2 - 0.6; z += 1.6) merlons.push([sw / 2 + 0.05, 0.35, z], [-sw / 2 - 0.05, 0.35, z]);
-    group.add(inst(boxGeo(0.8, 0.7, 0.8), mat(M.stone[2]), merlons));
+    // las que tapan una calle que sale al mundo van aparte: en el modo juego se esconden (exitGate)
+    const xs = [], zs = [];
+    for (let k = 0; k <= ctx.n; k++) xs.push(ctx.roadX(k));
+    for (let k = 0; k <= ctx.m; k++) zs.push(ctx.roadZ(k));
+    const onExit = ([x, , z]) => (Math.abs(Math.abs(z) - sd / 2) < 1 && xs.some((c) => Math.abs(c - x) < 3.9)) || (Math.abs(Math.abs(x) - sw / 2) < 1 && zs.some((c) => Math.abs(c - z) < 3.9));
+    const merlonMat = mat(M.stone[2]);
+    group.add(inst(boxGeo(0.8, 0.7, 0.8), merlonMat, merlons.filter((p) => !onExit(p))));
+    const gateMerlons = inst(boxGeo(0.8, 0.7, 0.8), merlonMat, merlons.filter(onExit));
+    gateMerlons.userData.exitGate = true;
+    group.add(gateMerlons);
     // torres redondas en las esquinas con banderas
     const flags = [];
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {

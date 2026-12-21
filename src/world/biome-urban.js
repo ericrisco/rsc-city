@@ -6,7 +6,7 @@ import { fbm, smooth, lerp, rand, hash2 } from './noise.js';
 import { template, rgb, mix, tintOf } from './geo.js';
 import { boxGeo, cylGeo, icoGeo, coneGeo, Baker } from '../themes/urban/parts.js';
 import { rectDist } from './roads.js';
-import { roofGeo, macroFeatures, townLayout, scatter, inZones, rail, post, skirt } from './common.js';
+import { birdFlocks, roofGeo, macroFeatures, townLayout, scatter, inZones, rail, post, skirt } from './common.js';
 
 const C = {
   grass: rgb(0x9fcb78), grassDry: rgb(0xb7cf7c), grassDeep: rgb(0x86b862), forest: rgb(0x6d9e52),
@@ -76,10 +76,32 @@ export function urbanBiome(seed, bounds) {
     b.box(w + 0.3, 2, d + 0.3, 0xa39b8e, 0, -0.9, 0); // zócalo (tapa la pendiente)
     b.box(w, h, d, WALLS[v], 0, h / 2, 0);
     b.add(roofGeo(), ROOFS[v], 0, h, 0, 0, Math.PI / 2, 0, d + 0.8, 2.2, w + 0.6);
-    b.box(1, 1.9, 0.1, 0x2f5d62, 0.8, 0.95, d / 2 + 0.02);
-    for (const sx of [-1.7, 2.2]) if (sx < 0) b.box(1.1, 0.9, 0.08, 0x3d5566, sx, 1.7, d / 2 + 0.03);
-    for (const sx of [-1.6, 1.6]) b.box(0.08, 0.9, 1, 0x3d5566, w / 2 + 0.03, 1.7, sx * 0.8);
+    const DOOR = [0x2f5d62, 0x8c2f39, 0x355070, 0x6b4f3a, 0x2a6f4e, 0x4a4e69][v];
+    const TRIM = 0xfbf8f1, GLASS = 0x3d5566;
+    // puerta con marco, escalón y tejadillo
+    b.box(1.3, 2.15, 0.08, TRIM, 0.8, 1.05, d / 2 + 0.01);
+    b.box(1, 1.9, 0.1, DOOR, 0.8, 0.95, d / 2 + 0.03);
+    b.box(0.08, 0.08, 0.06, 0xd9b44a, 1.12, 0.95, d / 2 + 0.1);
+    b.box(1.6, 0.18, 0.7, 0xb9b1a4, 0.8, 0.09, d / 2 + 0.35);
+    b.box(1.7, 0.12, 0.9, ROOFS[v], 0.8, 2.25, d / 2 + 0.42, -0.18);
+    // ventanas con marco blanco y alféizar (delante, a los lados y detrás)
+    const win = (x, y, z, ry) => {
+      const c = Math.cos(ry), sn = Math.sin(ry);
+      const at = (dx, dz) => [x + dx * c + dz * sn, z - dx * sn + dz * c];
+      const [fx, fz] = at(0, 0.01), [gx, gz] = at(0, 0.04), [sx2, sz2] = at(0, 0.1);
+      b.box(1.3, 1.1, 0.06, TRIM, fx, y, fz, 0, ry);
+      b.box(1.05, 0.85, 0.06, GLASS, gx, y, gz, 0, ry);
+      b.box(0.06, 0.85, 0.07, TRIM, gx, y, gz, 0, ry);
+      b.box(1.45, 0.08, 0.22, TRIM, sx2, y - 0.58, sz2, 0, ry);
+    };
+    win(-1.5, 1.75, d / 2, 0);
+    win(2.25, 1.75, d / 2, 0);
+    win(-1.2, 1.75, -d / 2, Math.PI);
+    win(1.4, 1.75, -d / 2, Math.PI);
+    for (const sz of [-1, 1]) { win(w / 2, 1.75, sz * 1.1, Math.PI / 2); win(-w / 2, 1.75, sz * 1.1, -Math.PI / 2); }
+    // chimenea con remate
     b.box(0.6, 1.4, 0.6, 0x8c7f73, -1.6, h + 1.4, -0.6);
+    b.box(0.75, 0.15, 0.75, 0x6f655c, -1.6, h + 2.15, -0.6);
   });
   const tBlock = (v) => template('u-block-' + v, (b) => {
     const fl = 3 + v, w = 10, d = 8, h = fl * 3;
@@ -300,6 +322,7 @@ export function urbanBiome(seed, bounds) {
     widths: { highway: 5.6, road: 3.6, ring: 5, exit: 3 },
     fade: { color: 0xbcd9ee, near: 260, far: 445 },
     natural, ground, populate, road,
+    ambient: ({ group, mats }) => birdFlocks({ group, mats, color: 0x3a3d44, seed: seed + 1 }),
     // canal de mar alrededor de la isla: la ciudad sigue siendo una isla, unida por puentes
     nearCity(h, d) { const c = smooth(0.5, 6, d) * (1 - smooth(19, 28, d)); return lerp(h, -6.5, c); },
   };

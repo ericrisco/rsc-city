@@ -11,8 +11,6 @@ const UNITS = [0, 1, 2, 3, 5, 7]; // patrullas a la vez según estrellas
 const SIGHT = 48; // a esta distancia una patrulla te «ve»
 const LOSE_AFTER = 9; // segundos sin que te vean para empezar a bajar estrellas
 const DROP_EVERY = 6; // y luego una estrella cada tanto
-const BUST_FOOT = 1.6; // segundos con un agente encima para detenerte a pie
-const BUST_CAR = 2.4; // segundos parado y rodeado para detenerte en coche
 const G = 24;
 
 export function createPolice({ scene, T, r, getCity, collide, getTarget, onBusted, sfx, burst, floatText, addScore, explode, shoot, smoke, carY, footY, blocked }) {
@@ -107,6 +105,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
   function makeCop(at, heading) {
     const person = createPerson('agente-' + Math.floor(r() * 1e6), 'claude', { shirt: 0x1e3a8a, logo: false, cap: 0x0f172a });
     person.setPose('walk');
+    person.hold?.('gun');
     person.root.scale.setScalar(1.25);
     person.root.position.copy(at);
     person.root.position.y = fy(at.x, at.z);
@@ -160,8 +159,8 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
       u.glow.color.setHex(blink ? 0xff2a3a : 0x2a6bff);
       const tp = target.inCar ? target.carPos : target.pos;
       const dist = Math.hypot(tp.x - p.x, tp.z - p.z);
-      // a partir de 4 estrellas, el copiloto dispara desde la patrulla
-      if (stars >= 4 && dist < 30 && !u.leaving) {
+      // desde 2 estrellas, el copiloto dispara desde la patrulla
+      if (stars >= 2 && dist < 32 && !u.leaving) {
         u.fireCd -= dt;
         if (u.fireCd <= 0) { u.fireCd = 0.8 + r() * 0.5; shoot?.(p.clone().add(new THREE.Vector3(0, 1.4, 0)), stars); }
       }
@@ -272,10 +271,11 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
       }
       if (dist < SIGHT) seen = true;
       nearest = Math.min(nearest, dist);
-      // a partir de 3 estrellas, los agentes disparan
-      if (stars >= 3 && dist < 24 && dist > 3) {
+      // la policía no detiene: dispara a matar desde la primera estrella
+      if (stars >= 1 && dist < 26) {
         c.fireCd -= dt;
-        if (c.fireCd <= 0) { c.fireCd = 1.0 + r() * 0.7; shoot?.(pr.position.clone().add(new THREE.Vector3(0, 1.4, 0)), stars); }
+        c.person.lookTarget = target.pos;
+        if (c.fireCd <= 0) { c.fireCd = Math.max(0.45, 1.1 - stars * 0.1) + r() * 0.5; c.person.shoot?.(); shoot?.(pr.position.clone().add(new THREE.Vector3(0, 1.4, 0)), stars); }
       }
       if (dist > 0.9) {
         d.normalize();
@@ -293,10 +293,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
     }
 
     // detención
-    const need = target.inCar ? BUST_CAR : BUST_FOOT;
-    if (stars > 0 && close > 0) bust += dt * (close >= 10 ? 1 : Math.min(2, close) * 0.6);
-    else bust = Math.max(0, bust - dt * 1.5);
-    if (bust >= need) { bust = 0; onBusted(); clear(); }
+    // no hay detención: la policía solo te para matándote (disparos en play.js)
 
     // dar esquinazo
     if (stars > 0) {
@@ -329,7 +326,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
         siren.o.frequency.setTargetAtTime(stars >= 3 ? 760 + 260 * Math.sign(Math.sin(t * 7)) : 720 + 240 * Math.sin(t * 2.6), siren.ctx.currentTime, 0.02);
       }
     }
-    return { searching: stars > 0 && !seen && unseen > 1.5, bust: bust / need };
+    return { searching: stars > 0 && !seen && unseen > 1.5, bust: 0 };
   }
 
   function removeCop(c) {
@@ -414,7 +411,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
     c.state = 'fly'; c.timer = 0;
     c.vel.copy(vel);
     c.spin.set((r() - 0.5) * 14, 0, (r() - 0.5) * 14);
-    c.person.setPose('stand');
+    if (c.person.die) c.person.die(); else c.person.setPose('stand');
     burst(c.person.root.position, 14);
     addScore(pts, c.person.root.position, 'AGENTE');
     addHeat(90);

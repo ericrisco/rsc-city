@@ -477,33 +477,44 @@ body.playing .labels .btag { opacity: .85; }
 
 /* ---- personalizador ---- */
 .cz-back { z-index: 40; }
-.modal.cz { width: min(1040px, calc(100vw - 48px)); height: min(700px, calc(100vh - 48px)); outline: none; }
+.modal.cz { width: min(1120px, calc(100vw - 48px)); height: min(720px, calc(100vh - 48px)); outline: none; }
 .modal.cz .mname { gap: 10px; color: var(--ink); }
 .modal.cz .mname .ico { color: var(--cyan); }
 .modal.cz .btn { display: inline-flex; align-items: center; gap: 6px; }
 .modal.cz .cz-save { background: linear-gradient(135deg, rgba(56, 225, 255, .28), rgba(59, 63, 216, .32)); border-color: rgba(56, 225, 255, .5); }
-.cz-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 400px; }
-.cz-stage { position: relative; min-height: 0; border-right: 1px solid var(--line); background: radial-gradient(70% 60% at 50% 45%, rgba(56, 225, 255, .14), transparent 70%), linear-gradient(180deg, rgba(20, 28, 58, .6), rgba(6, 9, 20, .2)); cursor: grab; overflow: hidden; }
+.cz-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 430px; }
+.cz-stage { position: relative; min-height: 0; border-right: 1px solid var(--line); background: radial-gradient(60% 55% at 50% 48%, rgba(56, 225, 255, .16), transparent 70%), linear-gradient(180deg, rgba(20, 28, 58, .6), rgba(6, 9, 20, .2)); cursor: grab; overflow: hidden; }
 .cz-stage:active { cursor: grabbing; }
 .cz-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.cz-poses { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: rgba(8, 11, 24, .7); backdrop-filter: blur(8px); }
-.cz-side { display: flex; flex-direction: column; min-height: 0; }
-.cz-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
-.cz-tabs button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 4px 8px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--muted); font: 600 11px inherit; font-family: inherit; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
-.cz-tabs button:hover { color: var(--ink); background: rgba(127, 127, 127, .1); }
-.cz-tabs button.on { color: var(--cyan); background: rgba(56, 225, 255, .1); border-color: rgba(56, 225, 255, .35); }
-.cz-opts { flex: 1; overflow: auto; padding: 6px 18px 20px; }
+.cz-name { position: absolute; left: 22px; top: 18px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.cz-name b { font: 700 26px/1.1 inherit; font-family: inherit; color: var(--ink); letter-spacing: -.01em; }
+.cz-name span { font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--cyan); }
+.cz-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 600 13px inherit; font-family: inherit; }
+.cz-poses { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 14px; border: 1px solid var(--line); background: rgba(8, 11, 24, .72); backdrop-filter: blur(8px); }
+.cz-poses button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 58px; padding: 7px 6px 6px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted); font: 600 10.5px inherit; font-family: inherit; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.cz-poses button:hover { color: var(--ink); background: rgba(127, 127, 127, .12); }
+.cz-poses button.on { color: var(--cyan); background: rgba(56, 225, 255, .12); border-color: rgba(56, 225, 255, .4); }
+.cz-side { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.cz-kinds { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px 10px; background: linear-gradient(180deg, rgba(14, 19, 38, .98), rgba(14, 19, 38, .9)); border-bottom: 1px solid var(--line); }
+.cz-kinds button, .cz-chips button { border: 1px solid var(--line); background: rgba(127, 127, 127, .08); color: #c9d3ee; font: 600 12px inherit; font-family: inherit; padding: 6px 12px; border-radius: 999px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.cz-kinds button:hover, .cz-chips button:hover { border-color: rgba(56, 225, 255, .45); color: var(--ink); }
+.cz-kinds button.on, .cz-chips button.on { background: rgba(56, 225, 255, .16); border-color: rgba(56, 225, 255, .6); color: var(--cyan); }
+.cz-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px 16px 4px; }
+.cz-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 7px; border: 1px solid var(--line); border-radius: 14px; background: radial-gradient(80% 70% at 50% 35%, rgba(56, 225, 255, .1), rgba(127, 127, 127, .04)); color: #c9d3ee; font: 600 11.5px inherit; font-family: inherit; cursor: pointer; transition: transform .12s, border-color .15s, box-shadow .15s; }
+.cz-card:hover { transform: translateY(-2px); border-color: rgba(56, 225, 255, .45); }
+.cz-card.on { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan) inset, 0 0 18px -4px rgba(56, 225, 255, .6); }
+.cz-card img, .cz-card .cz-ph { width: 100%; aspect-ratio: 1; object-fit: contain; display: grid; place-items: center; color: var(--muted); }
+.cz-empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.cz-opts { padding: 4px 16px 20px; }
 .cz-opts section { padding: 12px 0 4px; }
-.cz-opts h4 { margin: 0 0 9px; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cz-opts h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 9px; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .cz-sw { display: flex; flex-wrap: wrap; gap: 8px; }
-.cz-sw button, .cz-pick { position: relative; width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .14); background: var(--c); cursor: pointer; padding: 0; transition: transform .12s, box-shadow .12s; }
+.cz-sw button, .cz-pick { position: relative; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .14); background: var(--c); cursor: pointer; padding: 0; transition: transform .12s, box-shadow .12s; }
+.cz-sw button.none { background: conic-gradient(#d97757 0 25%, #10a37f 0 50%, #2563eb 0 75%, #facc15 0); }
 .cz-sw button:hover, .cz-pick:hover { transform: scale(1.1); }
 .cz-sw button.on, .cz-pick.on { border-color: #fff; box-shadow: 0 0 0 2px var(--cyan), 0 0 14px rgba(56, 225, 255, .55); }
 .cz-pick { display: inline-grid; place-items: center; color: var(--muted); border-style: dashed; }
 .cz-pick.on { border-style: solid; color: #fff; }
 .cz-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
 .cz-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.cz-chips button { border: 1px solid var(--line); background: rgba(127, 127, 127, .08); color: #c9d3ee; font: 600 12px inherit; font-family: inherit; padding: 7px 12px; border-radius: 999px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
-.cz-chips button:hover { border-color: rgba(56, 225, 255, .45); color: var(--ink); }
-.cz-chips button.on { background: rgba(56, 225, 255, .16); border-color: rgba(56, 225, 255, .6); color: var(--cyan); }
-@media (max-width: 860px) { .cz-body { grid-template-columns: 1fr; grid-template-rows: 45% 1fr; } .cz-stage { border-right: 0; border-bottom: 1px solid var(--line); } }
+@media (max-width: 860px) { .cz-body { grid-template-columns: 1fr; grid-template-rows: 45% 1fr; } .cz-stage { border-right: 0; border-bottom: 1px solid var(--line); } .cz-poses span { display: none; } .cz-poses button { min-width: 36px; } }

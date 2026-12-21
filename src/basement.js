@@ -40,6 +40,25 @@ export function createBasement(W) {
   mkSoil(soil, inner, -half - soil / 2, 0, '-x');
   mkSoil(soil, inner, half + soil / 2, 0, '+x');
 
+  // fondo propio: al bajar al sótano el cielo del estilo (azul, nubes, sol) desaparece tras una
+  // cúpula oscura con degradado (abajo casi negro, arriba violeta), para que la sala no flote en el día
+  {
+    const g = new THREE.SphereGeometry(140, 32, 16);
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+    const lo = new THREE.Color(0x07080f), hi = new THREE.Color(0x231a4a), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const k = THREE.MathUtils.smoothstep(pos.getY(i) / 140, -0.6, 0.9);
+      c.copy(lo).lerp(hi, k);
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const dome = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
+    dome.renderOrder = -5;
+    dome.frustumCulled = false;
+    dome.raycast = () => {};
+    group.add(dome);
+  }
+
   // la sala
   const room = new THREE.Group();
   room.position.y = -H;

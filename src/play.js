@@ -188,6 +188,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     ped.ix = ix; ped.iz = iz;
     ped.person.root.position.copy(nodePos(ix, iz));
     ped.person.root.rotation.set(0, 0, 0);
+    ped.person.restore?.();
     ped.flee = 0;
     ped.person.root.scale.setScalar(1.25);
     ped.person.root.visible = true;
@@ -533,7 +534,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     ped.state = 'fly'; ped.timer = 0; ped.flee = 0;
     ped.vel.copy(vel);
     ped.spin.set((r() - 0.5) * 14, (r() - 0.5) * 10, (r() - 0.5) * 14);
-    ped.person.setPose('stand');
+    if (ped.person.die) ped.person.die(); else ped.person.setPose('stand');
     burst(ped.person.root.position, 14);
     addScore(pts, ped.person.root.position, label);
     police?.addHeat(30);
@@ -603,6 +604,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (dead) return;
     hp = Math.max(0, hp - n);
     lastHurt = time;
+    if (hp > 0) player.person.hit?.();
     flash('rgba(255, 40, 40, .28)');
     shake = Math.max(shake, 0.2);
     if (hp <= 0) die();
@@ -628,7 +630,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     score -= lost;
     combo = 1;
     $('.pts').textContent = score.toLocaleString('es-ES');
-    banner(`<b class="ko">K.O.</b><small>−${lost.toLocaleString('es-ES')} puntos</small>`);
+    const byCops = police && police.stars > 0;
+    banner(`<b class="ko">${byCops ? 'ABATIDO' : 'K.O.'}</b><small>${byCops ? 'La policía no detiene: dispara · ' : ''}−${lost.toLocaleString('es-ES')} puntos</small>`);
+    player.person.die?.();
     police?.clear();
     blip(300, 60, 1.2, 'sawtooth', 0.25);
     setTimeout(() => {
@@ -637,6 +641,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.hypot(LX[i], LZ[j] - 6); if (d < bd) { bd = d; bx = i; bz = j; } }
       player.pos.copy(nodePos(bx, bz));
       player.person.root.rotation.set(0, 0, 0);
+      player.person.restore?.();
+      player.person.setPose('stand');
       hp = 100; dead = false;
     }, 2200);
   }
@@ -763,7 +769,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
           ped.timer = 0;
           ped.vel.copy(d.vel).multiplyScalar(0.9).add(new THREE.Vector3((r() - 0.5) * 4, 8 + speed * 0.35, (r() - 0.5) * 4));
           ped.spin.set((r() - 0.5) * 14, (r() - 0.5) * 10, (r() - 0.5) * 14);
-          ped.person.setPose('stand');
+          if (ped.person.die) ped.person.die(); else ped.person.setPose('stand');
           hits++;
           burst(pp);
           addScore(100 + Math.round(speed * 4), pp, speed > 25 ? '¡A TODO GAS!' : '');
@@ -828,7 +834,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const fw = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
       const rt = new THREE.Vector3(-fw.z, 0, fw.x);
       const want = fw.multiplyScalar(fwdIn).addScaledVector(rt, sideIn);
-      if (want.lengthSq() > 0) want.normalize().multiplyScalar(sp);
+      if (dead) want.set(0, 0, 0);
+      else if (want.lengthSq() > 0) want.normalize().multiplyScalar(sp);
       player.vel.x += (want.x - player.vel.x) * Math.min(1, dt * 12);
       player.vel.z += (want.z - player.vel.z) * Math.min(1, dt * 12);
       player.vel.y -= G * dt;
@@ -847,8 +854,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         pr.rotation.y += dy * Math.min(1, dt * 12);
       }
-      player.person.setPose(moving && player.onGround ? (run ? 'run' : 'walk') : 'stand');
+      if (!dead) player.person.setPose(moving && player.onGround ? (run ? 'run' : 'walk') : 'stand');
       player.person.update(dt, t);
+      // abatido: si el muñeco no trae animación de muerte, cae de espaldas
+      if (dead && !player.person.die) pr.rotation.x += (-Math.PI / 2 - pr.rotation.x) * Math.min(1, dt * 7);
       focus = player.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
       cam.fov += (58 - cam.fov) * Math.min(1, dt * 3);
       cam.updateProjectionMatrix();

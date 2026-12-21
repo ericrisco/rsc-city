@@ -71,6 +71,28 @@ function smoothArr(h, rad, iters, closed, fixEnds) {
   return a;
 }
 
+// recorta la pendiente entre muestras a `g` (subida/bajada por metro) sin mover los extremos
+function limitGrade(h, xs, zs, g, closed) {
+  const n = h.length;
+  const lim = (i, j) => Math.hypot(xs[i] - xs[j], zs[i] - zs[j]) * g;
+  for (let it = 0; it < 4; it++) {
+    for (let i = 1; i < n; i++) {
+      if (!closed && i === n - 1) break;
+      const d = lim(i, i - 1);
+      if (h[i] > h[i - 1] + d) h[i] = h[i - 1] + d; else if (h[i] < h[i - 1] - d) h[i] = h[i - 1] - d;
+    }
+    for (let i = n - 2; i >= 0; i--) {
+      if (!closed && i === 0) break;
+      const d = lim(i, i + 1);
+      if (h[i] > h[i + 1] + d) h[i] = h[i + 1] + d; else if (h[i] < h[i + 1] - d) h[i] = h[i + 1] - d;
+    }
+    if (closed) {
+      const d = lim(0, n - 1);
+      if (h[0] > h[n - 1] + d) h[0] = h[n - 1] + d; else if (h[0] < h[n - 1] - d) h[0] = h[n - 1] - d;
+    }
+  }
+}
+
 export class Network {
   // o: { bounds, exits, seed, terrain(x,z), water, space, widths: { highway, road, ring, exit } }
   constructor(o) {
@@ -102,8 +124,17 @@ export class Network {
       // algunos nodos faltan: huecos en el vacío
       if (hash2(i, j, s + 14) < 0.12) ok = false;
     } else {
-      h = this.terrain(x, z);
-      if (this.water != null && h < this.water + 0.8) ok = false;
+      // cota del cruce: media del terreno alrededor (un nodo al pie de un acantilado no deja una
+      // carretera colgada de la pared), y fuera si cae en un sitio muy abrupto
+      const h0 = this.terrain(x, z);
+      let sum = h0, lo = h0, hi = h0;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2, t = this.terrain(x + Math.cos(a) * 14, z + Math.sin(a) * 14);
+        sum += t; if (t < lo) lo = t; if (t > hi) hi = t;
+      }
+      h = sum / 9;
+      if (hi - lo > 9) ok = false;
+      if (this.water != null && Math.min(h, h0) < this.water + 0.8) ok = false;
     }
     n = { i, j, x, z, h, ok, key: k, r: hash2(i, j, s + 15), d, isl: this.space ? 20 + hash2(i, j, s + 16) * 20 : 0 };
     this.nodes.set(k, n);
@@ -185,9 +216,15 @@ export class Network {
     if (this.space) {
       const hA = opt.hA ?? 0, hB = opt.hB ?? 0;
       hs = new Float32Array(n);
+      // sobre la cubierta de una isla la calzada va plana (a su cota) y la rampa empieza al salir
+      const acc = new Float32Array(n);
+      for (let i = 1; i < n; i++) acc[i] = acc[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
+      const L = acc[n - 1] || 1;
+      const sA = opt.a ? opt.a.isl * 1.12 + 2 : 0, sB = opt.b ? opt.b.isl * 1.12 + 2 : 0;
+      const span = Math.max(1, L - sA - sB);
       for (let i = 0; i < n; i++) {
-        let t = i / (n - 1);
         if (opt.closed) { hs[i] = this.cityY; continue; }
+        let t = Math.min(1, Math.max(0, (acc[i] - sA) / span));
         t = t * t * (3 - 2 * t);
         hs[i] = hA + (hB - hA) * t;
       }
@@ -198,6 +235,10 @@ export class Network {
       if (opt.hA != null) hs[0] = opt.hA;
       if (opt.hB != null) hs[n - 1] = opt.hB;
       hs = smoothArr(hs, 4, 3, road.closed, true);
+      // pendiente máxima: la calzada no trepa paredes (el terreno se explana a su cota: trinchera o
+      // terraplén) y un suavizado corto redondea los cambios de rasante
+      limitGrade(hs, xs, zs, this.maxGrade ?? 0.11, road.closed);
+      hs = smoothArr(hs, 2, 2, road.closed, true);
       if (this.water != null) {
         const top = this.water + 1.7;
         const wet = new Uint8Array(n);

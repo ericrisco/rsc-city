@@ -11,6 +11,27 @@ import { windowRing } from './space.js';
 
 const LOT = 22, ROAD = 6;
 
+// el borde de la ciudad partido en tramos: los macizos y los que cortan una calle que sale al
+// mundo (los «gates»). Cada tramo: [x, z, largo, vaAlolargoDeX]. gap = media anchura del hueco.
+export function edgeRuns({ sw, sd, n, m, roadX, roadZ }, gap = 3.8) {
+  const solid = [], gates = [];
+  const side = (len, cuts, put) => {
+    let a = -len / 2;
+    for (const c of [...cuts].sort((p, q) => p - q)) {
+      if (c - gap > a + 0.05) put(solid, a, c - gap);
+      put(gates, Math.max(a, c - gap), c + gap);
+      a = c + gap;
+    }
+    if (len / 2 > a + 0.05) put(solid, a, len / 2);
+  };
+  const xs = [], zs = [];
+  for (let k = 0; k <= n; k++) xs.push(roadX(k));
+  for (let k = 0; k <= m; k++) zs.push(roadZ(k));
+  for (const sz of [-1, 1]) side(sw, xs, (L, a, b) => L.push([(a + b) / 2, sz * sd / 2, b - a, true]));
+  for (const sx of [-1, 1]) side(sd, zs, (L, a, b) => L.push([sx * sw / 2, (a + b) / 2, b - a, false]));
+  return { solid, gates };
+}
+
 // prisma triangular: con giro (-π/2, 0, π/2) en el horneador, el eje va en x y el vértice arriba.
 // Escala (medio fondo / 0,866, largo, alto / 1,5); la base queda a −alto/3 del centro.
 let _prism = null;
@@ -62,7 +83,7 @@ export default {
   icon: 'city',
   css: 'linear-gradient(180deg, #7dbbe8 0%, #b9dcf3 45%, #e8f3fa 100%)',
   lights: { hemi: [0xe6f3ff, 0x7c8c5a, 1.35], rim: [0xffffff, 0.35], sun: [0xfff1d8, 3.1], exposure: 1.0 },
-  bloom: [0.28, 0.4, 0.96],
+  bloom: [0.28, 0.4, 1.1], // umbral alto: la pintura blanca al sol no se quema; las farolas sí brillan
   fog: null,
   backdrop: createSky,
   vehicleY: 0.08,
@@ -80,9 +101,15 @@ export default {
     top.receiveShadow = true;
     group.add(top);
     group.add(at(new THREE.Mesh(boxGeo(sw - 0.6, 1.6, sd - 0.6), mat(U.earthDeep)), 0, -2.0, 0));
-    // bordillo de piedra alrededor de la isla
-    for (const [w, d, x, z] of [[sw, 0.5, 0, sd / 2], [sw, 0.5, 0, -sd / 2], [0.5, sd, sw / 2, 0], [0.5, sd, -sw / 2, 0]]) {
-      group.add(at(new THREE.Mesh(boxGeo(w + 0.3, 0.35, d + 0.3), mat(U.stone)), x, 0.0, z));
+    // bordillo de piedra alrededor de la isla, con los tramos de las salidas aparte: en el modo
+    // juego se esconden (exitGate) y las calles salen al mundo sin escalón
+    const kerb = edgeRuns(ctx, 3.8);
+    const stone = mat(U.stone);
+    for (const [k, list] of [['solid', kerb.solid], ['gate', kerb.gates]]) {
+      if (!list.length) continue;
+      const mesh = inst(boxGeo(1, 0.35, 1), stone, list.map(([x, z, len, alongX]) => [x, 0, z, 0, alongX ? len + 0.3 : 0.8, 1, alongX ? 0.8 : len + 0.3]));
+      if (k === 'gate') mesh.userData.exitGate = true;
+      group.add(mesh);
     }
     // playa y mar
     const beach = new THREE.Mesh(boxGeo(sw + 10, 1, sd + 10), mat(U.sand));

@@ -109,13 +109,14 @@ const v3 = new THREE.Vector3(), look = new THREE.Vector3();
 const dbg = document.getElementById('dbg');
 const mini = document.getElementById('mini').getContext('2d');
 let fpsT = 0, fpsN = 0, fps = 0, lastDbg = 0;
-const clock = new THREE.Clock();
+const clock = new THREE.Timer();
 let first = true;
 function frame() {
+  clock.update();
   const dt = Math.min(0.05, clock.getDelta());
   if (!window.__pause) drive(dt);
   const gy = world.heightAt(st.x, st.z);
-  st.y = gy + VY + (T.hover ? Math.sin(clock.elapsedTime * 3) * 0.1 : 0);
+  st.y = gy + VY + (T.hover ? Math.sin(clock.getElapsed() * 3) * 0.1 : 0);
   // cabeceo según la pendiente
   const f = 1.6;
   const yf = world.heightAt(st.x + Math.sin(st.heading) * f, st.z + Math.cos(st.heading) * f), yb = world.heightAt(st.x - Math.sin(st.heading) * f, st.z - Math.cos(st.heading) * f);

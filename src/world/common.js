@@ -140,3 +140,64 @@ export function skirt(buf, a, b, depth, col, ref) {
 }
 
 export { rgb, hash2 };
+
+// vida en el cielo: bandadas que planean en círculos alrededor del jugador (alas que aletean).
+// Dos InstancedMesh (ala izquierda / derecha) y unas pocas matrices por fotograma.
+export function birdFlocks({ group, mats, color = 0x2b2a2e, flocks = 3, per = 7, seed = 1 }) {
+  const wing = new THREE.BoxGeometry(0.9, 0.05, 0.32).translate(0.45, 0, 0);
+  const body = new THREE.BoxGeometry(0.16, 0.12, 0.5);
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const N = flocks * per;
+  const L = new THREE.InstancedMesh(wing, mat, N), R = new THREE.InstancedMesh(wing, mat, N), Bd = new THREE.InstancedMesh(body, mat, N);
+  for (const m of [L, R, Bd]) { m.frustumCulled = false; m.raycast = () => {}; group.add(m); }
+  const r = rand(seedOf(seed, 3, 5, 91));
+  const fl = [];
+  for (let f = 0; f < flocks; f++) {
+    const birds = [];
+    for (let k = 0; k < per; k++) {
+      // en «V»: el primero delante, los demás en dos alas
+      const side = k === 0 ? 0 : k % 2 ? 1 : -1, row = Math.ceil(k / 2);
+      birds.push({ dx: side * row * 1.6 + (r() - 0.5) * 0.4, dz: -row * 1.5 + (r() - 0.5) * 0.4, dy: (r() - 0.5) * 0.8, ph: r() * 6 });
+    }
+    fl.push({ a: r() * Math.PI * 2, rad: 60 + r() * 110, h: 26 + r() * 30, sp: (0.05 + r() * 0.05) * (r() < 0.5 ? -1 : 1), birds, cx: 0, cz: 0 });
+  }
+  const o = new THREE.Object3D(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler();
+  let first = true;
+  return {
+    update(dt, t, x, z) {
+      let i = 0;
+      for (const F of fl) {
+        // el centro del círculo sigue al jugador sin prisa (no se pegan a la cámara)
+        if (first) { F.cx = x; F.cz = z; }
+        F.cx += (x - F.cx) * Math.min(1, dt * 0.15); F.cz += (z - F.cz) * Math.min(1, dt * 0.15);
+        F.a += F.sp * dt;
+        const px = F.cx + Math.cos(F.a) * F.rad, pz = F.cz + Math.sin(F.a) * F.rad;
+        const yaw = Math.atan2(-Math.sin(F.a) * Math.sign(F.sp), Math.cos(F.a) * Math.sign(F.sp));
+        const cs = Math.cos(yaw), sn = Math.sin(yaw);
+        for (const b of F.birds) {
+          const bx = px + b.dx * cs + b.dz * sn, bz = pz - b.dx * sn + b.dz * cs, by = F.h + b.dy + Math.sin(t * 0.7 + b.ph) * 0.6;
+          const flap = Math.sin(t * 7 + b.ph) * 0.55;
+          o.position.set(bx, by, bz);
+          o.rotation.set(0, yaw, -Math.sign(F.sp) * 0.18);
+          o.scale.setScalar(1);
+          o.updateMatrix();
+          Bd.setMatrixAt(i, o.matrix);
+          q.copy(o.quaternion);
+          e.set(0, 0, flap);
+          o.quaternion.multiply(q2.setFromEuler(e));
+          o.updateMatrix();
+          R.setMatrixAt(i, o.matrix);
+          o.quaternion.copy(q);
+          e.set(0, Math.PI, -flap);
+          o.quaternion.multiply(q2.setFromEuler(e));
+          o.updateMatrix();
+          L.setMatrixAt(i, o.matrix);
+          i++;
+        }
+      }
+      first = false;
+      L.instanceMatrix.needsUpdate = R.instanceMatrix.needsUpdate = Bd.instanceMatrix.needsUpdate = true;
+    },
+    dispose() { wing.dispose(); body.dispose(); mat.dispose(); for (const m of [L, R, Bd]) { m.dispose?.(); group.remove(m); } },
+  };
+}

@@ -10,7 +10,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { createCity, gridFor, decorateLot } from './city.js';
 import { createBuilding, FRONT, tickScreens } from './building.js';
 import { createBasement, BASEMENT_H } from './basement.js';
-import { createPerson } from './person.js';
+import { createPerson, loadPeople } from './person.js';
 import { updateTweens, tween, ease, rng, hash, COLORS, STATUS_LABEL } from './kit.js';
 import { createUI, agentName } from './ui.js';
 import { startDemo } from './demo.js';
@@ -919,7 +919,7 @@ play = createPlay({
   onEnterBuilding: (id) => enterBuilding(id),
 });
 resize();
-connect();
+loadPeople().then(connect, (e) => console.error('No se han podido cargar los personajes', e)); // los muñecos 3D, antes que nadie
 frame();
 
 function fmtLoc(n) {

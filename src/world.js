@@ -20,6 +20,7 @@ export const LIFT = 0.1; // la calzada va 10 cm sobre el terreno, como las calle
 const BLEND = 70; // metros para pasar de la cota de la ciudad al terreno natural
 const FLAT_IN = 5, FLAT_OUT = 15; // explanación a los lados de la calzada
 const VOID_Y = -60;
+const KIND_Y = { ring: 0.014, highway: 0.01, road: 0.005, exit: 0 };
 
 // salidas de la ciudad a partir de lo que devuelve createCity(): un punto por cada calle del borde
 export function cityExits(city) {
@@ -44,6 +45,8 @@ export function hideCitySurroundings(cityGroup, bounds, margin = 4.5) {
   cityGroup.updateMatrixWorld(true);
   for (const o of cityGroup.children) {
     if (!o.visible) continue;
+    // tramos del borde que cruzan una salida (bordillo, almenas…): fuera, que se pueda salir
+    if (o.userData.exitGate) { o.visible = false; hidden.push(o); continue; }
     box.setFromObject(o);
     if (box.isEmpty()) continue;
     const out = box.min.x < bounds.minX - margin || box.max.x > bounds.maxX + margin || box.min.z < bounds.minZ - margin || box.max.z > bounds.maxZ + margin;
@@ -62,7 +65,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
   const fade = { color: { value: new THREE.Color(B.fade.color) }, near: { value: B.fade.near }, far: { value: B.fade.far } };
   const terrainMat = fadeMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }), fade);
   const propMat = fadeMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.04, ...(B.propMat || {}) }), fade);
-  const glowMat = fadeMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), B.glowFade ? fade : { color: { value: new THREE.Color(B.fade.color) }, near: { value: B.fade.near + 120 }, far: { value: B.fade.far + 200 } });
+  const glowMat = fadeMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), B.glowFade ? fade : { color: { value: new THREE.Color(B.fade.color) }, near: { value: B.fade.near + 80 }, far: { value: Math.min(B.fade.far + 200, R_LOAD - 8) } }); // el neón llega más lejos, pero se apaga antes del borde de carga (sin «pop-in»)
   const mats = [terrainMat, propMat, glowMat];
 
   // ---------- terreno ----------
@@ -182,15 +185,19 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     const inChunk = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
     for (const road of roads) emitRoad(road, inChunk, B.space ? props : terrain, props, glow);
     // cruces: discos en los nodos y donde las salidas tocan el anillo
+    // un solo disco por cruce (el de la vía más ancha): varios discos coplanarios parpadean
+    const discs = new Map();
     for (const road of roads) {
       for (const end of [0, road.n - 1]) {
         if (road.closed) continue;
         const x = road.xs[end], z = road.zs[end];
         if (!inChunk(x, z)) continue;
         if (end === 0 && road.kind === 'exit') continue;
-        disc(B.space ? props : terrain, x, road.hs[end] + LIFT + 0.006, z, road.halfW + 1.4, B.road.junction || B.road.color(road.kind));
+        const k = Math.round(x) + ',' + Math.round(z), rad = road.halfW + 1.4, prev = discs.get(k);
+        if (!prev || rad > prev.rad) discs.set(k, { x, z, y: road.hs[end], rad, col: B.road.junction || B.road.color(road.kind) });
       }
     }
+    for (const d of discs.values()) disc(B.space ? props : terrain, d.x, d.y + LIFT + 0.018, d.z, d.rad, d.col);
     yield 'roads';
 
     // --- lo que hay encima: el estilo decide ---
@@ -243,6 +250,9 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
       const dx = xs[b] - xs[a], dz = zs[b] - zs[a], l = Math.hypot(dx, dz) || 1;
       return [dx / l, dz / l];
     };
+    // las vías principales van un pelo por encima: en los cruces una cinta tapa a la otra limpia,
+    // sin parpadeo (z-fighting) entre calzadas coplanarias de distinto color
+    const lift = LIFT + (KIND_Y[road.kind] ?? 0);
     let along = 0;
     for (let i = 0; i < segs; i++) {
       const j = (i + 1) % n;
@@ -251,7 +261,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
       along += segLen;
       if (!inChunk(mx, mz)) continue;
       const [tx0, tz0] = tan(i), [tx1, tz1] = tan(j);
-      const y0 = hs[i] + LIFT, y1 = hs[j] + LIFT;
+      const y0 = hs[i] + lift, y1 = hs[j] + lift;
       // izquierda = (−tz, tx)
       const L0 = [xs[i] - tz0 * w, y0, zs[i] + tx0 * w], R0 = [xs[i] + tz0 * w, y0, zs[i] - tx0 * w];
       const L1 = [xs[j] - tz1 * w, y1, zs[j] + tx1 * w], R1 = [xs[j] + tz1 * w, y1, zs[j] - tx1 * w];
