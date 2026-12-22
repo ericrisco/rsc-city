@@ -9,7 +9,7 @@ import { T, THEMES, setTheme } from './theme.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createCity, gridFor, decorateLot } from './city.js';
 import { createBuilding, FRONT, tickScreens } from './building.js';
-import { createBasement, BASEMENT_H } from './basement.js';
+import { createBasement, basementSize } from './basement.js';
 import { createPerson, loadPeople } from './person.js';
 import { updateTweens, tween, ease, rng, hash, COLORS, STATUS_LABEL } from './kit.js';
 import { createUI, agentName } from './ui.js';
@@ -140,6 +140,9 @@ let lastState = null;
 let lastRaw = null;
 // lo que el usuario acaba de hacer, antes de que lo confirmen los ficheros de sesión
 const summoned = new Map(); // agente → hasta cuándo vuelve a la oficina
+// a casa solo los mandas tú: se recuerda aquí y vuelven solos cuando se ponen a trabajar o los llamas
+const sentHome = new Set(JSON.parse(localStorage.getItem('rsc-sent-home') || '[]'));
+const saveSentHome = () => localStorage.setItem('rsc-sent-home', JSON.stringify([...sentHome]));
 const talking = new Set(); // agentes con un mensaje tuyo en marcha
 const whipped = new Map(); // agente → hasta cuándo se le ve currando tras un latigazo
 const killing = new Set(); // agentes abatidos esperando que confirmes su eliminación
@@ -166,6 +169,7 @@ const ui = createUI({
   onProjects: () => showProjects(),
   onAgent: (id) => openAgent(id),
   onSummon: (id) => summon(id, true),
+  onSendHome: (id) => sendHome(id),
   onNewAgent: () => { const p = currentProject(); if (p) newAgent(p); },
   onHide: (id) => { const p = lastState?.projects.find((x) => x.id === id); setProjectHidden(id, true); if (p) ui.toast(`${p.name} fuera de la ciudad · «Filtrar» para recuperarlo`, 'done'); },
   onStyle: (id) => { fader.classList.add('on'); setTimeout(() => setTheme(id), 380); },
@@ -224,6 +228,12 @@ function applyOverrides(state) {
         if (talking.has(a.id)) return { ...a, status: 'working', activity: 'Hablando contigo', idleMs: 0 };
         if ((whipped.get(a.id) || 0) > now && a.status !== 'working') return { ...a, status: 'working', activity: 'Se pone las pilas tras el latigazo', idleMs: 0 };
         if ((summoned.get(a.id) || 0) > now && a.status === 'home') return { ...a, status: 'idle', activity: 'Le has llamado: vuelve a su mesa' };
+        if (sentHome.has(a.id)) {
+          // se ha puesto a trabajar (le has escrito): vuelve. En la demo trabajan solos al azar: ahí solo vuelve si le llamas
+          if (!DEMO && (a.status === 'working' || a.status === 'help')) { sentHome.delete(a.id); saveSentHome(); return a; }
+          return { ...a, status: 'home', activity: 'En casa: le mandaste tú' };
+        }
+        if (a.status === 'home') return { ...a, status: 'idle' }; // nadie se va a casa por su cuenta
         return a;
       }),
     })),
@@ -249,6 +259,7 @@ function openAgent(id) {
     demo: DEMO,
     toast: (t, k) => ui.toast(t, k),
     onSummon: (aid) => summon(aid, false),
+    onSendHome: (aid) => sendHome(aid),
     onBusy: (aid, on) => { if (!aid) return; if (on) talking.add(aid); else talking.delete(aid); refreshView(); },
     onDeleted: (aid, trash) => {
       deleted.add(aid);
@@ -338,7 +349,7 @@ async function confirmDelete(agent) {
 function streetAgents() {
   const out = [];
   for (const p of lastState?.projects || []) for (const a of p.agents || []) {
-    if (String(a.id).includes('/') || deleted.has(a.id)) continue;
+    if (String(a.id).includes('/') || deleted.has(a.id) || a.status === 'home') continue; // los que están en casa no bajan
     out.push({ id: a.id, provider: a.provider || 'claude', name: agentName(a.id), projectId: p.id, prompt: a.prompt, title: a.title, status: a.status });
   }
   return out;
@@ -361,9 +372,18 @@ function newAgent(project) {
   openAgentModal(null, project, { demo: DEMO, toast: (t, k) => ui.toast(t, k) });
 }
 
+function sendHome(id) {
+  const f = findAgent(id);
+  if (!f || !['idle', 'done'].includes(f.agent.status)) return;
+  sentHome.add(f.agent.id); saveSentHome();
+  ui.toast(`${agentName(f.agent.id)} se va a casa`, 'done');
+  refreshView();
+}
+
 function summon(id, andOpen) {
   const f = findAgent(id);
   if (!f) return;
+  if (sentHome.delete(f.agent.id)) saveSentHome();
   summoned.set(f.agent.id, Date.now() + 10 * 60_000);
   if (f.agent.status === 'home') ui.toast(`${agentName(f.agent.id)} vuelve a ${f.project.name}`, 'done', 'call');
   if (openId !== f.project.id) enterBuilding(f.project.id);
@@ -470,6 +490,15 @@ function ensureBuilding(project, takenLots) {
     entry = null;
     buildings.delete(project.id);
   }
+  // el cerebro ha crecido (o menguado) mucho: se rehace solo la sala, a su nueva medida
+  if (entry?.basement && project.brain && !(underground && openId === project.id) && Math.abs(basementSize(entry.b.W, project.brain.notes || 0) - entry.basement.inner) > 4) {
+    scene.remove(entry.basement.group); entry.basement.dispose(); retire(entry.basement.group);
+    entry.basement = createBasement(entry.b.W, project.brain.notes || 0);
+    entry.basement.group.position.set(entry.lot.x, 0.26, entry.lot.z);
+    entry.basement.group.visible = false;
+    scene.add(entry.basement.group);
+    entry.graphData = null;
+  }
   if (entry) return entry;
   let lot = takenLots.get(project.id);
   if (!lot) {
@@ -491,7 +520,7 @@ function ensureBuilding(project, takenLots) {
   b.group.add(tag);
   let basement = null;
   if (project.brain) {
-    basement = createBasement(b.W);
+    basement = createBasement(b.W, project.brain.notes || 0);
     basement.group.position.set(lot.x, 0.26, lot.z);
     basement.group.visible = false;
     scene.add(basement.group);
@@ -637,8 +666,18 @@ function leaveOffice(rec, b, then) {
   }), 500);
 }
 
+// su casa: una de las más cercanas a su torre (con la ciudad grande, una al azar quedaba a minutos andando)
+const homeOf = new Map();
 function houseFor(id) {
-  return city.houses[hash(id) % city.houses.length];
+  const had = homeOf.get(id);
+  if (had && city.houses.includes(had)) return had;
+  const rec = people.get(id);
+  const lot = rec && buildings.get(rec.projectId)?.lot;
+  let list = city.houses;
+  if (lot) list = [...city.houses].sort((a, b) => Math.hypot(a.door.x - lot.x, a.door.z - lot.z) - Math.hypot(b.door.x - lot.x, b.door.z - lot.z)).slice(0, 8);
+  const h = list[hash(id) % list.length];
+  homeOf.set(id, h);
+  return h;
 }
 
 function walkHome(rec, entry) {
@@ -650,8 +689,10 @@ function walkHome(rec, entry) {
   p.root.position.copy(door);
   p.root.scale.setScalar(STREET_SCALE);
   rec.where = 'street';
+  rec.goingHome = true;
   streetLabel(rec, 'se va a casa');
   p.walkTo(city.walkRoute(door, entry.lot, house), () => {
+    rec.goingHome = false;
     p.root.parent?.remove(p.root);
     p.root.scale.setScalar(rec.small ? 1.0 : 1.25);
     rec.label.visible = false;
@@ -660,13 +701,21 @@ function walkHome(rec, entry) {
   });
 }
 
-function walkToWork(rec, entry) {
+// midway = iba a casa y se ha puesto a trabajar: da la vuelta desde donde está
+function walkToWork(rec, entry, midway = false) {
   const p = rec.person;
   const house = houseFor(rec.id);
   house.residents.delete(rec.id);
+  rec.goingHome = false;
   const door = entry.b.door.clone().add(entry.b.group.position);
   door.y = 0.26;
-  const route = city.walkRoute(door, entry.lot, house).reverse();
+  let route = city.walkRoute(door, entry.lot, house).reverse();
+  if (midway) {
+    const here = p.root.position;
+    let k = 0, bd = Infinity;
+    route.forEach((pt, i) => { const d = pt.distanceTo(here); if (d < bd) { bd = d; k = i; } });
+    route = [here.clone(), ...route.slice(k + 1)];
+  }
   city.group.add(p.root);
   p.root.position.copy(route[0]);
   p.root.scale.setScalar(STREET_SCALE);
@@ -786,6 +835,8 @@ function reconcile(state, firstLoad) {
         rec.where = 'leaving';
       } else if (a.status !== 'home' && rec.where === 'home') {
         walkToWork(rec, entry);
+      } else if (a.status !== 'home' && rec.where === 'street' && rec.goingHome) {
+        walkToWork(rec, entry, true); // iba a casa y vuelve a trabajar: media vuelta
       }
       if (rec.where === 'office' && rec.desk && !killing.has(rec.id)) {
         rec.person.setPose('sit', action);
@@ -915,8 +966,8 @@ function enterBasement() {
     for (const e of buildings.values()) e.b.group.visible = false;
     entry.basement.group.visible = true;
     entry.basement.setCut(FRONT[azIndex], 1);
-    controls.target.set(entry.lot.x, 0.26 - BASEMENT_H * 0.55, entry.lot.z);
-    camera.zoom = Math.min(controls.maxZoom, viewSize / (entry.b.W * 1.35));
+    controls.target.set(entry.lot.x, 0.26 - entry.basement.H * 0.55, entry.lot.z);
+    camera.zoom = Math.min(controls.maxZoom, viewSize / (entry.basement.inner * 1.35));
     const pxToWorld = viewSize / camera.zoom / innerHeight;
     controls.target.addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), (innerWidth > 900 ? 190 : 0) * pxToWorld);
     camera.updateProjectionMatrix();
@@ -1174,4 +1225,4 @@ function fmtLoc(n) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-window.__rscCity = { get city() { return city; }, renderInfo: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, life: city?.life?.count }), whip: () => whip, whipAgent, killAgent, state: () => lastState, enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };
+window.__rscCity = { sendHome, enterBasement, get renderer() { return renderer; }, get scene() { return scene; }, get city() { return city; }, renderInfo: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, life: city?.life?.count }), whip: () => whip, whipAgent, killAgent, state: () => lastState, enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };

@@ -4,7 +4,7 @@ import {
   Brain, Gamepad2, MessageSquare, Megaphone, Eraser, Trash2, X, Volume2, VolumeX, Mic, SendHorizontal, Square,
   Wrench, TriangleAlert, Check, Folder, ExternalLink, ArrowLeft, ArrowUp, ArrowDown, GitBranch, Rocket, Building2,
   Castle, Orbit, SlidersHorizontal, Hand, Monitor, CornerDownRight, Code, LoaderCircle, Eye, EyeOff, CircleCheck,
-  CircleAlert, SquareCheck, Star, Sword, Siren, Shirt, Zap, Shuffle, Save, Compass, User, Palette, Glasses, Scissors,
+  CircleAlert, SquareCheck, Star, Sword, Siren, Shirt, Zap, Shuffle, Save, Compass, User, Palette, Glasses, Scissors, House,
 } from 'lucide';
 
 const SET = {
@@ -14,7 +14,7 @@ const SET = {
   rocket: Rocket, city: Building2, castle: Castle, orbit: Orbit, filter: SlidersHorizontal, hand: Hand,
   screen: Monitor, sub: CornerDownRight, code: Code, spin: LoaderCircle, eye: Eye, eyeOff: EyeOff, ok: CircleCheck,
   alert: CircleAlert, task: SquareCheck, box: Square, star: Star, sword: Sword, siren: Siren, shirt: Shirt,
-  zap: Zap, shuffle: Shuffle, save: Save, compass: Compass, user: User, palette: Palette, glasses: Glasses, scissors: Scissors,
+  zap: Zap, shuffle: Shuffle, save: Save, compass: Compass, user: User, palette: Palette, glasses: Glasses, scissors: Scissors, home: House,
 };
 
 const attrs = (o) => Object.entries(o).map(([k, v]) => `${k}="${v}"`).join(' ');

@@ -688,7 +688,7 @@ export function decorateLot(group, lot, W, r) {
     const t = (r() - 0.5) * (LOT - 4);
     const x = side < 2 ? t : (side === 2 ? -o : o);
     const z = side >= 2 ? t : (side === 0 ? -o : o);
-    if (side === 1 && Math.abs(x) < 2.4) continue;
+    if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
     let item;
     if (r() < 0.55) item = planter(r);
     else {

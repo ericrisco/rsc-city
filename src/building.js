@@ -137,6 +137,38 @@ export function buildingSize(agentCount) {
   return Math.min(20, inner + 0.44);
 }
 
+// cartel a pie de calle con el nombre del proyecto, junto a la puerta: se lee desde la acera
+// (modo juego) y desde arriba (vista de la ciudad). Por las dos caras.
+function streetSign(name, W, accent) {
+  const g = new THREE.Group();
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 240;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#11151f'; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = '#' + new THREE.Color(accent).getHexString(); c.fillRect(0, 0, 22, cv.height);
+  let size = 118;
+  const font = (px) => `700 ${px}px Inter, system-ui, -apple-system, sans-serif`;
+  c.font = font(size);
+  while (c.measureText(name).width > 930 && size > 44) { size -= 6; c.font = font(size); }
+  c.fillStyle = '#ffffff'; c.textBaseline = 'middle';
+  c.fillText(name, 60, cv.height / 2 + 4);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  // la cara va un poco por delante del tablero y con prioridad de profundidad (si no, de lejos gana el tablero)
+  const face = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const BW = 3.4, BH = BW * cv.height / cv.width, Y = 2.15;
+  g.add(at(box(BW + 0.14, BH + 0.14, 0.12, 0x2b313d, { metalness: 0.4, roughness: 0.5 }), 0, Y, 0));
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), face);
+  front.position.set(0, Y, 0.1);
+  const back = front.clone(); back.position.z = -0.1; back.rotation.y = Math.PI;
+  g.add(front, back);
+  for (const sx of [-1, 1]) g.add(at(cyl(0.06, 0.06, Y - BH / 2, 8, 0x3a4252), sx * (BW / 2 - 0.25), (Y - BH / 2) / 2, 0));
+  g.add(at(neonBox(BW + 0.14, 0.04, 0.14, accent, 1.6), 0, Y - BH / 2 - 0.09, 0));
+  g.position.set(Math.max(2.0 + BW / 2, W / 2 - BW / 2 - 0.1), 0, W / 2 + 0.75); // a la derecha de la entrada y su marquesina
+  g.userData.sign = true;
+  return g;
+}
+
 export function createBuilding(project, agentCount) {
   const r = rng(hash(project.id));
   const W = buildingSize(agentCount);
@@ -396,6 +428,8 @@ export function createBuilding(project, agentCount) {
       w.scale.y = cut ? 1 - a * 0.68 : 1;
     }
   }
+
+  group.add(streetSign(project.name, W, accent));
 
   const building = {
     project, group, W, height, desks, interior, elevatorPoint, coffeePoint, officeY,

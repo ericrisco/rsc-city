@@ -640,7 +640,7 @@ export default {
         const t = (r() - 0.5) * (LOT - 4);
         const x = side < 2 ? t : (side === 2 ? -o : o);
         const z = side >= 2 ? t : (side === 0 ? -o : o);
-        if (side === 1 && Math.abs(x) < 2.4) continue;
+        if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
         const k = r(), s = Math.min(1, pathLen / 3);
         if (k < 0.4) bakeTree(b, r, x, 0, z, 0.9 * s + 0.2);
         else if (k < 0.6) bakeBarrel(b, x, 0, z, s);
@@ -648,9 +648,9 @@ export default {
         else bakeHay(b, x, 0, z, s);
       }
       // poste para atar caballos junto a la entrada
-      b.box(0.12, 1.0, 0.12, M.timber, 2.2, 0.5, W / 2 + 1.2);
-      b.box(0.12, 1.0, 0.12, M.timber, 3.8, 0.5, W / 2 + 1.2);
-      b.box(1.8, 0.1, 0.1, M.timber, 3.0, 0.95, W / 2 + 1.2);
+      b.box(0.12, 1.0, 0.12, M.timber, -2.2, 0.5, W / 2 + 1.2);
+      b.box(0.12, 1.0, 0.12, M.timber, -3.8, 0.5, W / 2 + 1.2);
+      b.box(1.8, 0.1, 0.1, M.timber, -3.0, 0.95, W / 2 + 1.2);
     }
     if (b.parts.length) g.add(b.mesh());
     group.add(g);

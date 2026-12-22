@@ -31,7 +31,6 @@ export function startDemo(onState) {
       subagents: [], nextChange: now0 + 4000 + r() * 12000,
     })),
   }));
-  projects.at(-1).agents[0].status = 'home';
 
   function tick() {
     const now = Date.now();
@@ -50,7 +49,7 @@ export function startDemo(onState) {
         } else if (a.status === 'help' || a.status === 'idle') {
           a.status = 'working'; a.activity = pick(ACTS);
         } else if (a.status === 'done') {
-          if (roll < 0.3) { a.status = 'home'; a.subagents = []; } else if (roll < 0.7) { a.status = 'working'; a.title = pick(TASKS); a.activity = pick(ACTS); } else a.status = 'idle';
+          if (roll < 0.7) { a.status = 'working'; a.title = pick(TASKS); a.activity = pick(ACTS); } else a.status = 'idle';
         }
         a.lastActivity = now;
       }

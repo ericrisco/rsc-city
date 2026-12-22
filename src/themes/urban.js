@@ -411,7 +411,7 @@ export default {
         const t = (r() - 0.5) * (LOT - 5);
         const x = side < 2 ? t : (side === 2 ? -o : o);
         const z = side >= 2 ? t : (side === 0 ? -o : o);
-        if (side === 1 && Math.abs(x) < 2.4) continue;
+        if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
         const k = r(), s = Math.min(1, pathLen / 3);
         if (k < 0.45) bakeTree(b, r, x, 0, z, 0.9 * s + 0.2);
         else if (k < 0.65) bakeBush(b, r, x, 0, z, s);
@@ -419,7 +419,7 @@ export default {
         else bakeFlowerBed(b, r, x, 0, z, 1.6 * s + 0.3, 0.7);
       }
       // aparcabicis junto a la entrada
-      for (let i = 0; i < 4; i++) b.add(new THREE.TorusGeometry(0.35, 0.04, 4, 10, Math.PI), U.metal, 1.8 + i * 0.4, 0, W / 2 + 1.0, 0, Math.PI / 2, 0);
+      for (let i = 0; i < 4; i++) b.add(new THREE.TorusGeometry(0.35, 0.04, 4, 10, Math.PI), U.metal, -1.8 - i * 0.4, 0, W / 2 + 1.0, 0, Math.PI / 2, 0);
     }
     if (b.parts.length) g.add(b.mesh());
     group.add(g);

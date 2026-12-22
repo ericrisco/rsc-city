@@ -583,3 +583,11 @@ body.inside .paramobtn, body.playing .paramobtn { transform: translateY(-140%); 
 
 /* dentro de una empresa en el modo juego: fuera las etiquetas de las torres de abajo */
 body.inoffice .labels .btag, body.inoffice .agentname { display: none; }
+
+/* cartel del ascensor dentro de una empresa (modo juego): aparece al acercarte */
+.lifttip { display: flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 11px; background: rgba(10, 14, 26, .86); border: 1px solid rgba(56, 225, 255, .45); color: #e6f6ff; font: 600 13px/1 'Inter', system-ui, sans-serif; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s, border-color .25s; box-shadow: 0 0 24px -8px rgba(56, 225, 255, .7); }
+.lifttip.on { opacity: 1; transform: none; }
+.lifttip.ready { border-color: #38e1ff; }
+.lifttip svg { color: #38e1ff; }
+.lifttip kbd { font: 600 11px var(--mono); padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .08); }
+.lifttip small { color: #9fb3c8; font-weight: 500; }

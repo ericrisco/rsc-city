@@ -10,12 +10,21 @@ const DAY = 24 * 3600_000;
 // unlit: los nodos brillan en la sala oscura
 const glow = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, toneMapped: false });
 
-export function createBasement(W) {
+// lo grande que tiene que ser la sala para que el cerebro se vea bien: cada nota necesita ~1,4 m² de
+// planta para no amontonarse (el grafo ocupa un disco de radio 0,36 × el ancho de la sala)
+export function basementSize(W, notes = 0) {
+  const r = Math.sqrt(Math.max(0, notes) * 1.4 / Math.PI);
+  return Math.min(120, Math.max(W, r / 0.36 + 2));
+}
+
+export function createBasement(W, notes = 0) {
   const group = new THREE.Group();
-  const inner = W;
+  const inner = basementSize(W, notes);
   const half = inner / 2;
   const soil = 2.2; // grosor de tierra alrededor
-  const H = BASEMENT_H;
+  // más ancha → algo más alta (el grafo es 3D) y nodos algo más gordos, para que se lean de lejos
+  const H = Math.max(BASEMENT_H, Math.min(16, inner * 0.3));
+  const nodeK = Math.min(3, Math.max(1, Math.pow(inner / 16, 0.7)));
 
   // bloque de tierra con la sala recortada (sin techo: se mira desde arriba)
   // casco de la estación alrededor del núcleo
@@ -157,7 +166,7 @@ export function createBasement(W) {
       // colores de la vista de grafo de Obsidian: gris lavanda, centros morados, recientes en blanco
       color.setHex(fresh ? 0xffffff : n.degree >= 30 ? 0x8b5cf6 : n.degree >= 8 ? 0xa78bfa : 0xc9c6e6);
       nodes.setColorAt(i, color);
-      sizes[i] = 0.055 + Math.min(0.2, Math.sqrt(n.degree) * 0.035);
+      sizes[i] = (0.055 + Math.min(0.2, Math.sqrt(n.degree) * 0.035)) * nodeK;
     }
     graphG.add(nodes);
     const lineGeo = new THREE.BufferGeometry();
@@ -221,12 +230,13 @@ export function createBasement(W) {
       maxR = Math.max(maxR, Math.hypot(pos[i * 3], pos[i * 3 + 2]));
       maxY = Math.max(maxY, Math.abs(pos[i * 3 + 1]));
     }
-    const s = Math.min(radius / maxR, (H - 1.6) / 2 / maxY);
+    // a lo ancho llena el haz del proyector; a lo alto, lo que quepa (se aplana como una galaxia)
+    const s = radius / maxR;
     graph.scale += (s - graph.scale) * 0.1;
-    const S = graph.scale;
+    const S = graph.scale, SY = Math.min(S, (H - 1.6) / 2 / maxY);
     const now = Date.now();
     for (let i = 0; i < N; i++) {
-      v.set(pos[i * 3] * S, pos[i * 3 + 1] * S, pos[i * 3 + 2] * S);
+      v.set(pos[i * 3] * S, pos[i * 3 + 1] * SY, pos[i * 3 + 2] * S);
       const fresh = now - graph.notes[i].mtime < DAY;
       const r = sizes[i] * (i === hovered ? 2.2 : 1) * (fresh ? 1.3 + Math.sin(t * 5 + i) * 0.3 : 1);
       m4.compose(v, q, sc.set(r, r, r));
@@ -234,17 +244,17 @@ export function createBasement(W) {
     }
     nodes.instanceMatrix.needsUpdate = true;
     links.forEach(([a, b], k) => {
-      linePos[k * 6] = pos[a * 3] * S; linePos[k * 6 + 1] = pos[a * 3 + 1] * S; linePos[k * 6 + 2] = pos[a * 3 + 2] * S;
-      linePos[k * 6 + 3] = pos[b * 3] * S; linePos[k * 6 + 4] = pos[b * 3 + 1] * S; linePos[k * 6 + 5] = pos[b * 3 + 2] * S;
+      linePos[k * 6] = pos[a * 3] * S; linePos[k * 6 + 1] = pos[a * 3 + 1] * SY; linePos[k * 6 + 2] = pos[a * 3 + 2] * S;
+      linePos[k * 6 + 3] = pos[b * 3] * S; linePos[k * 6 + 4] = pos[b * 3 + 1] * SY; linePos[k * 6 + 5] = pos[b * 3 + 2] * S;
     });
     lines.geometry.attributes.position.needsUpdate = true;
     lines.geometry.computeBoundingSphere();
     nodes.computeBoundingSphere();
-    for (const [i, o] of tags) o.position.set(pos[i * 3] * S, pos[i * 3 + 1] * S + sizes[i], pos[i * 3 + 2] * S);
+    for (const [i, o] of tags) o.position.set(pos[i * 3] * S, pos[i * 3 + 1] * SY + sizes[i], pos[i * 3 + 2] * S);
   }
 
   const basement = {
-    group, walls, sideWalls, hasGraph: () => !!graph,
+    group, walls, sideWalls, inner, H, hasGraph: () => !!graph,
     setGraph,
     setCut(frontKeys, a) {
       for (const [k, w] of Object.entries(walls)) w.scale.y = frontKeys.includes(k) ? 1 - a * 0.8 : 1;

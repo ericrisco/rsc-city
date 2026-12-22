@@ -530,7 +530,7 @@ const theme = {
         const t = (r() - 0.5) * (LOT - 5);
         const x = side < 2 ? t : (side === 2 ? -o : o);
         const z = side >= 2 ? t : (side === 0 ? -o : o);
-        if (side === 1 && Math.abs(x) < 2.4) continue;
+        if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
         const k = r(), s = Math.min(1, pathLen / 3);
         let rad = 0.5;
         if (k < 0.18) bakeCactus(b, r, x, 0, z, 0.5 + s * 0.4);

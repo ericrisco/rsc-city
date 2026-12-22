@@ -138,7 +138,7 @@ function demoInfo(agent) {
   };
 }
 
-export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBusy, toast } = {}) {
+export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onDeleted, onBusy, toast } = {}) {
   // agent puede ser null: agente nuevo en el proyecto
   const isNew = !agent;
   let provider = agent?.provider || 'claude';
@@ -164,6 +164,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
       </div>
       <div class="mactions">
         ${canSummon ? `<button class="btn summon" title="Que vuelva a su mesa">${icon('call', { size: 14 })} Llamar</button>` : ''}
+        ${agent && ['idle', 'done'].includes(agent.status) && onSendHome ? `<button class="btn sendhome" title="Mandarlo a casa: vuelve cuando le escribas o le llames">${icon('home', { size: 14 })} A casa</button>` : ''}
         ${agent ? `<button class="btn clear" title="Empezar una sesión nueva en la misma carpeta">${icon('clear', { size: 14 })} Limpiar contexto</button>` : ''}
         ${agent ? `<button class="btn danger del" title="Mover la sesión a la papelera">${icon('trash', { size: 14 })} Borrar</button>` : ''}
         <button class="x" title="Cerrar (Esc)">${icon('x', { size: 16 })}</button>
@@ -442,6 +443,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onDeleted, onBu
     $('.mlogo').src = logo(provider);
     load();
   });
+  $('.sendhome')?.addEventListener('click', () => { onSendHome(agent.id); closeModal(); });
   $('.summon')?.addEventListener('click', (e) => {
     onSummon?.(agent.id);
     e.currentTarget.disabled = true;

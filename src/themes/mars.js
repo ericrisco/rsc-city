@@ -402,7 +402,7 @@ export default {
         const t = (r() - 0.5) * (LOT - 4);
         const x = side < 2 ? t : (side === 2 ? -o : o);
         const z = side >= 2 ? t : (side === 0 ? -o : o);
-        if (side === 1 && Math.abs(x) < 2.4) continue;
+        if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
         const k = r(), s = Math.min(1, pathLen / 3);
         if (k < 0.35) { const p = plantPod(r, s); p.position.set(x, 0, z); g.add(p); }
         else if (k < 0.7) {

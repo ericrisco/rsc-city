@@ -5,15 +5,17 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
 - **Un edificio por proyecto.** La carpeta en la que trabaja el agente decide el edificio.
   - **Altura = cantidad de código.** Cuenta todas las líneas de código de la carpeta, también las que git ignora. Solo salta dependencias, compilados y temporales (`node_modules`, `.venv`, `dist`, `build`, `target`, `tmp`…). Una planta por cada 10k líneas: 25k líneas son 2 plantas, 250k son 25 y un millón son 100. Cada 10 plantas lleva una franja del color del proyecto, para contarlas de un vistazo.
   - **Una mesa por agente.** El ancho de la oficina sale del número de agentes del proyecto. Cuando un agente está en casa, su mesa le espera vacía.
-- **Una ciudad grande y viva.** Alrededor de las torres de los proyectos crecen barrios: centro con rascacielos, plazas con fuente o monumento, mercados, un estadio con partido y público, parques y casas. Por la calle hay gente paseando, haciendo footing, sacando al perro, sentada en bancos y terrazas o charlando en corrillos; vendedores, bicis, un autobús con sus paradas, un tren elevado, repartidores, semáforos y pájaros (drones en el espacio y en Marte). De noche se encienden las ventanas (`?hour=22`). `?life=low` o `?life=high` cambia cuánta gente hay.
+- **Una ciudad grande y viva.** Alrededor de las torres de los proyectos crecen barrios: centro con rascacielos, plazas con fuente o monumento, mercados, un estadio con partido y público, parques y casas. Por la calle hay gente paseando, haciendo footing, sacando al perro, sentada en bancos y terrazas o charlando en corrillos; vendedores, bicis, un autobús con sus paradas, un tren elevado, repartidores, semáforos y pájaros (drones en el espacio y en Marte). De noche se encienden las ventanas (`?hour=22`). El panel «Memoria» decide cuánta gente hay (Pocos · Medio · Muchos).
+- **Un cartel en cada torre.** A pie de calle, junto a la entrada, un cartel con el nombre del proyecto y su color: sabes qué es cada edificio sin abrir nada.
 - **Entra en el edificio.** Haz clic en él: la tapa se abre como la de una caja y ves la oficina con sus mesas, el café, el sofá y las plantas.
 - **Cada agente es una persona** con el logo de Claude o de OpenAI:
   - 🔵 **Trabajando:** teclea en su mesa, y encima pone qué hace («Editando auth.ts»).
   - 🔴 **Necesita ayuda:** levanta la mano. Te ha hecho una pregunta, espera tu permiso o espera que apruebes su plan.
   - 🟢 **Ha terminado:** levanta la mano y se queda en su mesa.
-  - 🏠 **8 h sin actividad:** sale del edificio y camina hasta su casa, en el barrio residencial.
+  - **A casa solo lo mandas tú:** el botón «A casa» (en el panel o en su ventana, si está libre o ha terminado) lo saca del edificio y camina hasta una casa cerca de su torre. Vuelve solo cuando se pone a trabajar (le has escrito) o cuando le llamas; si se pone a trabajar a medio camino, da media vuelta. Nadie se va a casa por inactividad.
 - Cada **subagente** es una pantalla más en la mesa de su agente: cuantos más lanza, más grande es su muro de monitores. Mientras un subagente trabaja, su agente cuenta como trabajando aunque él solo espere («Su subagente: …»). Lo mismo con un comando largo en marcha: nunca sale como libre.
 - **🧠 El cerebro en el sótano.** Si el proyecto usa [RSC](https://github.com/ericrisco) (tiene `.rsc/` y un vault de Obsidian en `02-DOCS/`), el edificio tiene sótano. Pulsa «Bajar al cerebro» y verás la wiki como un grafo de Obsidian en holograma:
+  - la sala crece con el cerebro: cuantas más notas, más grande y más alta, para que el grafo se vea entero;
   - las notas y sus enlaces (`[[enlaces]]` y enlaces Markdown);
   - las más conectadas;
   - en blanco y latiendo, las que se han editado hoy;
@@ -55,7 +57,7 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
 
 Dentro de una empresa, el botón **Látigo** (o `L`) cambia el cursor. Un clic en un agente parado o que ha terminado le da un latigazo y le escribe en su sesión «Continúa con lo que estabas haciendo hasta terminarlo» (se cambia guardando otro texto en `localStorage` con la clave `rsc-whip-text`). A uno que ya trabaja no se le manda nada, y a uno que pide ayuda te avisa de que espera tu respuesta.
 
-También con tu muñeco, en el modo juego: `Enter` en la puerta de una torre te sube en ascensor a su planta de oficina, arriba de todo. La tapa se abre y caminas entre las mesas (con las mesas y las paredes de verdad). Clic o `E` cerca de un agente: latigazo, con el mismo mensaje. `Enter` en el ascensor te baja a la calle.
+También con tu muñeco, en el modo juego: `Enter` en la puerta de una torre te sube en ascensor a su planta de oficina, arriba de todo. La tapa se abre y caminas entre las mesas (con las mesas y las paredes de verdad). Clic o `E` cerca de un agente: latigazo, con el mismo mensaje. `Enter` en el ascensor te baja a la calle: al acercarte, un aviso encima del ascensor te lo recuerda.
 
 ## Memoria
 

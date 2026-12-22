@@ -13,7 +13,7 @@ export function agentName(id) {
   return NAMES[h % NAMES.length];
 }
 
-export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, onProjects, onAgent, onSummon, onNewAgent, onHide, onStyle, onPlay, themes = [], style, demo }) {
+export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, onProjects, onAgent, onSummon, onSendHome, onNewAgent, onHide, onStyle, onPlay, themes = [], style, demo }) {
   const root = document.getElementById('ui');
   root.innerHTML = `
     <header class="brand card">
@@ -41,7 +41,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
       <span><i class="dot help"></i>Necesita ayuda</span>
       <span><i class="dot done"></i>Ha terminado</span>
       <span><i class="dot idle"></i>En su mesa</span>
-      <span><i class="dot home"></i>En casa (+8 h)</span>
+      <span><i class="dot home"></i>En casa (los mandas tú)</span>
     </div>
     <div class="toasts"></div>
     <div class="loading">Levantando la ciudad…</div>
@@ -67,7 +67,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
   const panel = $('.panel');
   panel.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
-    if (act) { e.stopPropagation(); if (act.dataset.act === 'call') onSummon(act.dataset.id); else if (act.dataset.act === 'new') onNewAgent(); else onAgent(act.dataset.id); return; }
+    if (act) { e.stopPropagation(); if (act.dataset.act === 'call') onSummon(act.dataset.id); else if (act.dataset.act === 'home') onSendHome?.(act.dataset.id); else if (act.dataset.act === 'new') onNewAgent(); else onAgent(act.dataset.id); return; }
     if (e.target.closest('.brain-btn')) onBrain();
     else if (e.target.closest('.up-btn')) onLeaveBrain();
     else if (e.target.closest('.back')) onClose();
@@ -122,6 +122,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
                 <div class="arow">
                   <button class="mini" data-act="chat" data-id="${esc(a.id)}" title="Escribirle">${icon('chat', { size: 13 })} Hablar</button>
                   ${['home', 'idle', 'done'].includes(a.status) ? `<button class="mini call" data-act="call" data-id="${esc(a.id)}" title="Que vuelva a su mesa">${icon('call', { size: 13 })} Llamar</button>` : ''}
+                  ${['idle', 'done'].includes(a.status) ? `<button class="mini home" data-act="home" data-id="${esc(a.id)}" title="Mandarlo a casa (vuelve cuando le escribas o le llames)">${icon('home', { size: 13 })} A casa</button>` : ''}
                 </div>
                 <div class="atitle">${esc(a.title || a.prompt || 'Sin título')}</div>
                 <div class="aact">${esc(a.activity)}</div>

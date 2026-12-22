@@ -514,7 +514,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const half = b.W / 2 - 0.45;
       const elev = b.toWorld(b.elevatorPoint).setY(floorY);
       const desks = b.desks.map((d) => { const c = d.center ? b.toWorld(d.center) : b.toWorld(d.seat); return { x: c.x, z: c.z, hx: 0.75 + 0.28, hz: 0.4 + 0.28 }; });
-      office = { e, floorY, cx: e.lot.x, cz: e.lot.z, half, elev, desks, cam: [camDist, camPitch], street: player.pos.clone() };
+      // cartel sobre el ascensor: aparece al acercarte
+      const tipEl = document.createElement('div');
+      tipEl.className = 'lifttip';
+      tipEl.innerHTML = `${icon('down', { size: 14 })}<span>Ascensor</span><kbd>Enter</kbd><small>bajar a la calle</small>`;
+      const tip = new CSS2DObject(tipEl);
+      tip.position.set(elev.x, floorY + 2.9, elev.z + 0.2);
+      scene.add(tip);
+      office = { e, floorY, cx: e.lot.x, cz: e.lot.z, half, elev, desks, tip, cam: [camDist, camPitch], street: player.pos.clone() };
       player.pos.set(elev.x, floorY, elev.z + 1.6);
       player.vel.set(0, 0, 0);
       player.person.root.position.copy(player.pos);
@@ -536,6 +543,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (!instant) { traveling = true; await fadeTo(true); }
     const o = office;
     office = null;
+    scene.remove(o.tip); o.tip.element.remove();
     o.e.b.close();
     streetAgents.hideProject(o.e.b.project.id, false);
     [camDist, camPitch] = o.cam; snapCam = true;
@@ -1329,6 +1337,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       doorNear = null;
       if (office) {
         const nearLift = Math.hypot(player.pos.x - office.elev.x, player.pos.z - office.elev.z) < 2;
+        office.tip.element.classList.toggle('on', Math.hypot(player.pos.x - office.elev.x, player.pos.z - office.elev.z) < 3.4);
+        office.tip.element.classList.toggle('ready', nearLift);
         if (nearLift) hint('Pulsa <kbd>Enter</kbd> para bajar a la calle');
         else if (hintText.includes('bajar a la calle')) hint('');
       } else for (const [, e] of buildingsNow()) {

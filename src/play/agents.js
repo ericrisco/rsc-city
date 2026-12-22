@@ -26,7 +26,8 @@ export function createStreetAgents({ scene, r, getAgents, getBuildings, onKilled
         const ang = (i / Math.max(1, group.length)) * Math.PI * 2 + r() * 0.5;
         const rad = 0.9 + r() * 1.1;
         // en la acera, delante de la puerta (sin bajar a la calzada)
-        const home = door.clone().add(new THREE.Vector3(Math.cos(ang) * rad * 1.6, 0, 0.3 + Math.sin(ang) * rad * 0.35));
+        // a la izquierda de la puerta: a la derecha está el cartel del proyecto
+        const home = door.clone().add(new THREE.Vector3(-1.2 + Math.cos(ang) * rad * 1.2, 0, 0.3 + Math.sin(ang) * rad * 0.35));
         person.root.position.copy(home);
         person.root.scale.setScalar(1.25);
         person.root.rotation.y = Math.atan2(door.x - home.x, door.z + 0.3 - home.z);
@@ -79,6 +80,7 @@ export function createStreetAgents({ scene, r, getAgents, getBuildings, onKilled
         } else if ((s.wait -= dt) <= 0) {
           const a = r() * Math.PI * 2, rr = r() * 1.6;
           s.target = s.home.clone().add(new THREE.Vector3(Math.cos(a) * rr, 0, Math.sin(a) * rr * 0.3));
+          s.target.x = Math.min(s.target.x, s.door.x + 1.2);
         }
       } else if (s.state === 'fly') {
         s.t += dt;

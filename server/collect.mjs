@@ -19,7 +19,7 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
 export const RULES = {
-  homeAfterMs: 8 * HOUR,        // sin actividad 8 h → se va a casa
+  // a casa solo los mandas tú (botón «A casa»): el servidor ya no los manda por inactividad
   showWindowMs: 3 * DAY,        // agentes visibles: los de los últimos 3 días
   importanceWindowMs: 30 * DAY, // tamaño del edificio: actividad de 30 días
   stalledWorkMs: 20 * MIN,      // "trabajando" sin escribir nada en 20 min → se da por parado
@@ -451,9 +451,8 @@ function finalStatus(raw, age, pending) {
   if (raw === 'working') {
     // trabajando (él o un subagente suyo): nunca sale como libre mientras siga vivo
     if (age <= (pending ? RULES.pendingToolMs : RULES.stalledWorkMs)) return 'working';
-    return age > RULES.homeAfterMs ? 'home' : 'idle';
+    return 'idle';
   }
-  if (age > RULES.homeAfterMs) return 'home';
   return raw;
 }
 
