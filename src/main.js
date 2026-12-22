@@ -817,7 +817,7 @@ addEventListener('keydown', (e) => {
   if ((e.key === 'g' || e.key === 'G') && !modalOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { togglePlay(); return; }
   if (e.key === 'Escape') { if (closeTagEditor() || closeModal()) return; if (underground) exitBasement(); else exitZone(); return; }
   if (modalOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-  if (e.key === 'p' || e.key === 'P') showProjects();
+  if (e.key === 'p' || e.key === 'P') { e.preventDefault(); showProjects(); } // que la letra no acabe en el buscador
   if ((e.key === 't' || e.key === 'T') && openId && !underground) openBoard(openId);
   if (e.key === 'q' || e.key === 'Q') rotateCamera(-1);
   if (e.key === 'e' || e.key === 'E') rotateCamera(1);

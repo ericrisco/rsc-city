@@ -435,7 +435,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   $('.tts').addEventListener('click', (e) => { speak = !speak; localStorage.setItem('rsc-tts', speak ? '1' : '0'); e.currentTarget.classList.toggle('on', speak); if (!speak) speechSynthesis?.cancel(); });
   $('.mode').addEventListener('change', warn);
   $('.filter').addEventListener('input', renderCaps);
-  $('.filter').addEventListener('keydown', (e) => e.stopPropagation());
+  $('.filter').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
   m.querySelector('.tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-t]');
     if (!b) return;
@@ -491,7 +491,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
 export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden = new Set(), onToggle } = {}) {
   const ORDER = ['help', 'working', 'done', 'idle', 'home'];
   let sort = localStorage.getItem('rsc-psort') || 'activity';
-  const m = openShell('projects', `
+  const m = openShell('allprojects', `
     <header class="mhead">
       <div class="mtitle"><div class="mname"><b>Proyectos</b><span class="count"></span></div>
       <div class="msub">Cada proyecto tiene su zona en la sede, más grande cuanto más código. Las líneas cuentan toda la carpeta, también lo que git ignora.</div></div>
@@ -538,7 +538,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
     }).join('') || '<p class="hint">Ningún proyecto coincide.</p>';
   }
   $('.filter').addEventListener('input', render);
-  $('.filter').addEventListener('keydown', (e) => e.stopPropagation());
+  $('.filter').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
   $('.sort').addEventListener('change', (e) => { sort = e.target.value; localStorage.setItem('rsc-psort', sort); render(); });
   m.querySelector('.vis-actions').addEventListener('click', (e) => {
     const v = e.target.closest('button')?.dataset.v;
