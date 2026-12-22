@@ -9,9 +9,31 @@ import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTask
 
 export { TOKEN };
 
-// Solo el navegador de este ordenador: Host local (evita DNS rebinding) + token del index.html (evita CSRF).
-const localHost = (req) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(String(req.headers.host || ''));
-const trusted = (req) => localHost(req) && req.headers['x-rsc-token'] === TOKEN;
+// Solo el navegador de este ordenador: conexión desde él (el Host lo puede inventar un programa de otro),
+// Host local (evita DNS rebinding) + token del index.html (evita CSRF).
+const LOOPBACK = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
+export const isLocal = (req) => LOOPBACK.test(req.socket?.remoteAddress || '')
+  && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(String(req.headers.host || ''));
+const trusted = (req) => isLocal(req) && req.headers['x-rsc-token'] === TOKEN;
+
+// Lo comparten el servidor de producción y el de desarrollo.
+export function plain(res, code, text) {
+  if (res.headersSent) { res.destroy(); return; }
+  res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(text);
+}
+// la página lleva dentro el token: tampoco ella se entrega a otro ordenador. true = puede pasar
+export function onlyLocal(req, res) {
+  if (isLocal(req)) return true;
+  plain(res, 403, 'Solo desde este ordenador');
+  return false;
+}
+// Un fallo al atender una petición es de esa petición: nunca cierra el servidor, que tiene agentes en marcha.
+export function failed(res, err) {
+  if (err instanceof URIError || err?.code === 'ERR_INVALID_URL') { plain(res, 400, 'Dirección mal formada'); return; }
+  console.error('[rsc-city] error en una petición:', err);
+  plain(res, 500, 'Error del servidor');
+}
 
 function json(res, code, data) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -22,7 +44,7 @@ function body(req) {
   return new Promise((resolve) => {
     let b = '';
     req.on('data', (c) => { b += c; if (b.length > 1e6) req.destroy(); });
-    req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { resolve({}); } });
+    req.on('end', () => { let v; try { v = JSON.parse(b); } catch { /* vacío o roto */ } resolve(v && typeof v === 'object' ? v : {}); });
   });
 }
 
@@ -71,7 +93,7 @@ function ensureLoop() {
 // devuelve true si ha atendido la petición
 export async function handleApi(req, res) {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname.startsWith('/api/') && !localHost(req)) { json(res, 403, { error: 'Solo desde este ordenador' }); return true; }
+  if (url.pathname.startsWith('/api/') && !isLocal(req)) { json(res, 403, { error: 'Solo desde este ordenador' }); return true; }
   if (url.pathname === '/api/state') {
     ensureLoop();
     if (!last) last = withTasks(await collect());

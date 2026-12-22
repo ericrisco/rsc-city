@@ -1,0 +1,177 @@
+// Pruebas del servidor. Arrancan el de verdad con carpetas temporales y un `claude` falso:
+// nunca leen ni tocan tus agentes. Necesitan dist/ (npm test compila antes).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ENTRY = fileURLToPath(new URL('../server/index.mjs', import.meta.url));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rsc-city-test-'));
+const dir = (name) => { const d = path.join(tmp, name); fs.mkdirSync(d, { recursive: true }); return d; };
+// el proyecto va fuera de la carpeta temporal del sistema: la ciudad ignora lo que hay en ella
+const project = fs.mkdtempSync(path.join(path.dirname(ENTRY), '..', '.test-proyecto-'));
+fs.mkdirSync(path.join(project, '.git')); // que cuente como proyecto propio
+const env = {
+  ...process.env,
+  RSC_CITY_CLAUDE_DIR: dir('claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'),
+  PATH: dir('bin') + path.delimiter + process.env.PATH,
+};
+
+const freePort = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+
+// petición sin pasar por fetch, que arregla las direcciones raras antes de mandarlas
+function ask(port, url, { host = '127.0.0.1', method = 'GET', headers = {}, body } = {}) {
+  return new Promise((ok, ko) => {
+    const req = http.request({ host, port, path: url, method, headers }, (res) => {
+      let text = '';
+      res.on('data', (c) => { text += c; });
+      res.on('end', () => ok({ status: res.statusCode, text }));
+    });
+    req.on('error', ko);
+    req.end(body);
+  });
+}
+
+let child, port, token;
+
+const says = path.join(tmp, 'dice.jsonl'); // lo que contesta el `claude` falso
+const sibling = fs.mkdtempSync(path.join(path.dirname(ENTRY), '..', 'dist-prueba-'));
+Object.assign(process.env, env); // lo que se importa aquí tampoco mira tus carpetas
+
+before(async () => {
+  // no lee el mensaje: dice lo suyo y se cierra
+  fs.writeFileSync(path.join(tmp, 'bin', 'claude'), `#!/bin/sh\n[ -f '${says}' ] && cat '${says}'\nexit 1\n`, { mode: 0o755 });
+  fs.mkdirSync(path.join(env.RSC_CITY_CLAUDE_DIR, 'p'));
+  fs.writeFileSync(path.join(env.RSC_CITY_CLAUDE_DIR, 'p', 'sesion-1.jsonl'), JSON.stringify({
+    type: 'assistant', cwd: project, timestamp: new Date().toISOString(),
+    message: { role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text: 'Listo' }] },
+  }) + '\n');
+  port = await freePort();
+  child = spawn(process.execPath, [ENTRY, '--port', String(port), '--no-open'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((ok, ko) => { child.stdout.once('data', ok); child.once('exit', () => ko(new Error('el servidor no arranca'))); });
+  token = (await ask(port, '/')).text.match(/RSC_TOKEN="(\w+)"/)?.[1];
+});
+
+after(() => {
+  child?.kill();
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.rmSync(project, { recursive: true, force: true });
+  fs.rmSync(sibling, { recursive: true, force: true });
+});
+
+const alive = async () => assert.equal((await ask(port, '/')).status, 200, 'el servidor sigue en pie');
+
+test('la página llega con su token', () => assert.match(token || '', /^[0-9a-f]{48}$/));
+
+for (const url of ['/%', '/%E0%A4%A', '//', '/api/%']) {
+  test(`una dirección mal formada no tumba el servidor: ${url}`, async () => {
+    const { status } = await ask(port, url, { headers: { 'x-rsc-token': token } });
+    assert.ok(status >= 400 && status < 500, `responde ${status}`);
+    await alive();
+  });
+}
+
+test('no se sale de dist/', async () => {
+  fs.writeFileSync(path.join(sibling, 'secreto.txt'), 'SECRETO'); // empieza igual que dist
+  assert.doesNotMatch((await ask(port, `/..%2f${path.basename(sibling)}%2fsecreto.txt`)).text, /SECRETO/);
+  for (const url of ['/..%2fpackage.json', '/..%2fserver%2findex.mjs']) {
+    assert.doesNotMatch((await ask(port, url)).text, /rsc-city"|createServer/);
+  }
+});
+
+async function sendTo(text) {
+  // la carpeta que ve la ciudad: dentro de un worktree, el proyecto es el repo del que cuelga
+  const known = JSON.parse((await ask(port, '/api/state')).text).projects[0].path;
+  const body = JSON.stringify({ provider: 'claude', project: known, text });
+  return ask(port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': token }, body });
+}
+
+test('un cuerpo que no es un objeto no tumba el servidor', async () => {
+  for (const body of ['null', '3', '"x"', '{']) {
+    assert.equal((await ask(port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': token }, body })).status, 400);
+  }
+  await alive();
+});
+
+test('una respuesta rara del agente, o no poder guardar, no tumban el servidor', async () => {
+  const init = { type: 'system', subtype: 'init', session_id: 'nueva', mcp_servers: [] };
+  fs.writeFileSync(says, [null, { type: 'assistant', message: { content: [{ type: 'text' }] } }, { type: 'assistant', message: { content: [null] } },
+    { ...init, mcp_servers: [null] }, init, { type: 'assistant', message: { content: [{ type: 'text', text: 'hola' }] } }].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  fs.rmSync(env.RSC_CITY_HOME, { recursive: true });
+  fs.writeFileSync(env.RSC_CITY_HOME, ''); // un fichero donde va la carpeta: no se puede guardar
+  try {
+    const { text } = await sendTo('hola');
+    assert.match(text, /"text":"hola"/, 'lo que sí se entiende, llega');
+    assert.match(text, /"type":"end"/);
+    await alive();
+  } finally { fs.rmSync(says); fs.rmSync(env.RSC_CITY_HOME); fs.mkdirSync(env.RSC_CITY_HOME); }
+});
+
+test('un agente que se cierra sin leer el mensaje no tumba el servidor', async () => {
+  const { status, text } = await sendTo('x'.repeat(900_000));
+  assert.equal(status, 200);
+  assert.match(text, /"type":"end"/);
+  await alive();
+});
+
+test('con otro Host no se entrega ni la página ni la API', async () => {
+  const page = await ask(port, '/', { headers: { host: 'evil.example' } });
+  assert.equal(page.status, 403);
+  assert.doesNotMatch(page.text, /RSC_TOKEN/);
+  assert.equal((await ask(port, '/api/state', { headers: { host: 'evil.example' } })).status, 403);
+});
+
+test('las acciones piden token', async () => {
+  assert.equal((await ask(port, '/api/mem')).status, 403);
+  assert.equal((await ask(port, '/api/mem', { headers: { 'x-rsc-token': token } })).status, 200);
+});
+
+test('no se puede abrir a la red', () => {
+  const r = spawnSync(process.execPath, [ENTRY, '--host', '0.0.0.0', '--port', '1', '--no-open'], { env, encoding: 'utf8', timeout: 5000 });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /solo escucha en este ordenador/);
+});
+
+const ip = Object.values(os.networkInterfaces()).flat().find((i) => i.family === 'IPv4' && !i.internal)?.address;
+test('no contesta en la dirección de red de este ordenador', async (t) => {
+  if (!ip) { t.skip('sin red'); return; }
+  const open = await new Promise((ok) => { const s = net.connect({ host: ip, port, timeout: 2000 }); s.on('connect', () => { s.destroy(); ok(true); }); s.on('error', () => ok(false)); s.on('timeout', () => { s.destroy(); ok(false); }); });
+  assert.equal(open, false);
+});
+
+test('la API y la página rechazan otro ordenador aunque diga ser localhost y tenga el token', async () => {
+  const { handleApi, onlyLocal, TOKEN } = await import('../server/api.mjs');
+  let status;
+  const res = { writeHead: (s) => { status = s; }, end() {} };
+  const req = (remoteAddress) => ({ url: '/api/mem', method: 'GET', headers: { host: 'localhost:4317', 'x-rsc-token': TOKEN }, socket: { remoteAddress } });
+  await handleApi(req('192.168.1.20'), res);
+  assert.equal(status, 403);
+  status = 0;
+  assert.equal(onlyLocal(req('192.168.1.20'), res), false);
+  assert.equal(status, 403);
+  for (const own of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) { await handleApi(req(own), res); assert.equal(status, 200, own); }
+});
+
+test('en desarrollo (npm run dev) valen las mismas protecciones', async () => {
+  const { createServer } = await import('vite');
+  const root = path.join(path.dirname(ENTRY), '..');
+  const dev = await createServer({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'silent', server: { host: '0.0.0.0', port: await freePort(), strictPort: true, hmr: false } });
+  try {
+    await dev.listen();
+    const at = dev.config.server.port;
+    const page = await fetch(`http://127.0.0.1:${at}/`, { headers: { origin: 'http://localhost:3000' } });
+    const devToken = (await page.text()).match(/RSC_TOKEN="(\w+)"/)?.[1];
+    assert.ok(devToken);
+    assert.equal(page.headers.get('access-control-allow-origin'), null, 'otra web local no puede leer la página');
+    assert.equal((await ask(at, '//')).status, 400);
+    assert.equal((await ask(at, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': devToken }, body: 'null' })).status, 400);
+    assert.equal((await ask(at, '/', { headers: { host: 'evil.example' } })).status, 403);
+    if (ip) assert.equal((await ask(at, '/', { host: ip, headers: { host: 'localhost' } })).status, 403, 'ni abriéndolo a la red se entrega la página');
+    assert.equal((await ask(at, '/')).status, 200);
+  } finally { await dev.close(); }
+});

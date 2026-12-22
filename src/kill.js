@@ -108,7 +108,7 @@ export function createKill({ scene, camera, onToggle }) {
           <p class="killlabel">Tu último prompt a este fue:</p>
           <blockquote>${prompt ? `«${esc(prompt)}»` : '<em>No le habías escrito nada</em>'}</blockquote>
           <p class="killq">Si confirmamos su muerte lo eliminaremos. ¿Estás seguro?</p>
-          <p class="killnote">${working ? 'Estaba trabajando: se parará lo que esté haciendo. ' : ''}Su sesión se mueve a la papelera (~/.rsc-city/papelera), no se borra del disco.</p>
+          <p class="killnote">${working ? 'Estaba trabajando: se para lo que le mandaste desde aquí. Si lo tienes abierto en una terminal, allí sigue. ' : ''}Su sesión se mueve a la papelera (~/.rsc-city/papelera), no se borra del disco.</p>
           <div class="killbtns">
             <button class="killno">No, que resucite</button>
             <button class="killyes">Sí, eliminarlo</button>

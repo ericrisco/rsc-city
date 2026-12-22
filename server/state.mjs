@@ -15,9 +15,13 @@ export const TOKEN = crypto.randomBytes(24).toString('hex');
 let state = { hidden: {}, sessions: {}, tags: {}, boards: {} };
 try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch { /* primera vez */ }
 
+// se guarda también mientras un agente responde: si el disco falla, se avisa y se sigue (lo tiene en memoria
+// y lo reintenta en el siguiente guardado), pero no se cierra la ciudad
 function save() {
-  fs.mkdirSync(HOME_DIR, { recursive: true });
-  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+  try {
+    fs.mkdirSync(HOME_DIR, { recursive: true });
+    fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+  } catch (err) { console.error(`[rsc-city] no he podido guardar ${STATE_FILE}: ${err.message}`); }
 }
 
 export const saveState = save;
