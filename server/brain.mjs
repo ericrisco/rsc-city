@@ -95,7 +95,8 @@ export async function brainGraph(root) {
     out.set(n.id, mine);
     for (const m of n.text.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) targets.add(m[1].trim());
     for (const m of n.text.matchAll(/\]\(([^)\s]+?\.md)(?:#[^)]*)?\)/g)) {
-      const t = decodeURIComponent(m[1]);
+      let t = m[1];
+      try { t = decodeURIComponent(t); } catch { /* un % suelto en el nombre: vale tal cual */ }
       if (/^https?:/.test(t)) continue;
       targets.add(path.normalize(path.join(path.dirname(n.id), t)).replace(/\.md$/, ''));
     }

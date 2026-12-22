@@ -91,6 +91,32 @@ async function sendTo(text) {
   return ask(port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': token }, body });
 }
 
+test('un fallo con la respuesta ya empezada, o un fichero que no se puede leer, no tumban el servidor', async (t) => {
+  const known = JSON.parse((await ask(port, '/api/state')).text).projects[0].path;
+  const body = JSON.stringify({ provider: 'claude', id: 'a\u0000b', project: known, text: 'hola' });
+  await ask(port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': token }, body }).catch(() => {}); // se corta
+  await alive();
+  if (process.getuid?.() === 0) { t.diagnostic('root lo lee todo: sin probar el fichero ilegible'); return; }
+  const file = path.join(path.dirname(ENTRY), '..', 'dist', `ilegible-${process.pid}.txt`);
+  fs.writeFileSync(file, 'x', { mode: 0o000 });
+  try { await ask(port, '/' + path.basename(file)).catch(() => {}); await alive(); } finally { fs.rmSync(file); }
+});
+
+test('un registro con una línea rara y una nota con un % suelto se leen igual', async () => {
+  fs.appendFileSync(path.join(env.RSC_CITY_CLAUDE_DIR, 'p', 'sesion-1.jsonl'), 'null\n3\n');
+  await new Promise((ok) => { setTimeout(ok, 100); });
+  const { projects } = await (await import('../server/collect.mjs')).collect();
+  assert.equal(projects[0].agents[0].status, 'done');
+  const { brainGraph } = await import('../server/brain.mjs');
+  fs.mkdirSync(path.join(project, '02-DOCS', 'wiki'), { recursive: true });
+  fs.writeFileSync(path.join(project, '.rsc.json'), '{}');
+  fs.writeFileSync(path.join(project, '02-DOCS', 'wiki', 'a.md'), '# A\n[oferta](descuento-20%.md)');
+  fs.writeFileSync(path.join(project, '02-DOCS', 'wiki', 'descuento-20%.md'), '# Oferta');
+  const graph = await brainGraph(project);
+  assert.equal(graph.notes.length, 2);
+  assert.equal(graph.links.length, 1);
+});
+
 test('un cuerpo que no es un objeto no tumba el servidor', async () => {
   for (const body of ['null', '3', '"x"', '{']) {
     assert.equal((await ask(port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': token }, body })).status, 400);
@@ -120,9 +146,11 @@ test('un agente que se cierra sin leer el mensaje no tumba el servidor', async (
 });
 
 test('con otro Host no se entrega ni la página ni la API', async () => {
-  const page = await ask(port, '/', { headers: { host: 'evil.example' } });
-  assert.equal(page.status, 403);
-  assert.doesNotMatch(page.text, /RSC_TOKEN/);
+  for (const host of ['evil.example', 'localhost.evil.example', 'x-localhost', '127.0.0.1.evil.example:4317']) {
+    const page = await ask(port, '/', { headers: { host } });
+    assert.equal(page.status, 403, host);
+    assert.doesNotMatch(page.text, /RSC_TOKEN/);
+  }
   assert.equal((await ask(port, '/api/state', { headers: { host: 'evil.example' } })).status, 403);
 });
 
@@ -132,9 +160,11 @@ test('las acciones piden token', async () => {
 });
 
 test('no se puede abrir a la red', () => {
-  const r = spawnSync(process.execPath, [ENTRY, '--host', '0.0.0.0', '--port', '1', '--no-open'], { env, encoding: 'utf8', timeout: 5000 });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /solo escucha en este ordenador/);
+  for (const flag of [['--host', '0.0.0.0'], ['--host=0.0.0.0']]) {
+    const r = spawnSync(process.execPath, [ENTRY, ...flag, '--port', '1', '--no-open'], { env, encoding: 'utf8', timeout: 5000 });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /solo escucha en este ordenador/);
+  }
 });
 
 const ip = Object.values(os.networkInterfaces()).flat().find((i) => i.family === 'IPv4' && !i.internal)?.address;
@@ -145,15 +175,17 @@ test('no contesta en la dirección de red de este ordenador', async (t) => {
 });
 
 test('la API y la página rechazan otro ordenador aunque diga ser localhost y tenga el token', async () => {
-  const { handleApi, onlyLocal, TOKEN } = await import('../server/api.mjs');
+  const { handleApi, admit, TOKEN } = await import('../server/api.mjs');
   let status;
   const res = { writeHead: (s) => { status = s; }, end() {} };
   const req = (remoteAddress) => ({ url: '/api/mem', method: 'GET', headers: { host: 'localhost:4317', 'x-rsc-token': TOKEN }, socket: { remoteAddress } });
   await handleApi(req('192.168.1.20'), res);
   assert.equal(status, 403);
   status = 0;
-  assert.equal(onlyLocal(req('192.168.1.20'), res), false);
+  assert.equal(admit(req('192.168.1.20'), res), false);
   assert.equal(status, 403);
+  await handleApi(req('2001:db8::1'), res);
+  assert.equal(status, 403, 'IPv6 de otro');
   for (const own of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) { await handleApi(req(own), res); assert.equal(status, 200, own); }
 });
 

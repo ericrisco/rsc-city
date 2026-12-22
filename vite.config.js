@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
-import { handleApi, injectToken, onlyLocal, failed } from './server/api.mjs';
+import { handleApi, injectToken, isLocal, admit, failed } from './server/api.mjs';
 
 // En desarrollo, el propio Vite sirve /api: un solo comando (npm run dev).
 export default defineConfig({
@@ -10,8 +10,10 @@ export default defineConfig({
     apply: 'serve', // en el build no: el token lo pone el servidor en cada arranque
     transformIndexHtml(html) { return injectToken(html); },
     configureServer(server) {
+      // la recarga en vivo va por WebSocket, que no pasa por lo de abajo
+      server.httpServer?.prependListener('upgrade', (req, socket) => { if (!isLocal(req)) socket.destroy(); });
       server.middlewares.use((req, res, next) => {
-        if (!onlyLocal(req, res)) return;
+        if (!admit(req, res)) return;
         handleApi(req, res).then((done) => { if (!done) next(); }).catch((err) => failed(res, err));
       });
     },

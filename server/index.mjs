@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
-import { handleApi, injectToken, onlyLocal, plain, failed } from './api.mjs';
+import { handleApi, injectToken, admit, plain, failed } from './api.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(here, '..', 'dist');
@@ -46,7 +46,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const server = http.createServer((req, res) => { serve(req, res).catch((err) => failed(res, err)); });
 
 async function serve(req, res) {
-  if (!onlyLocal(req, res)) return;
+  if (!admit(req, res)) return;
   if (await handleApi(req, res)) return;
   const url = new URL(req.url, 'http://localhost');
   let file = path.normalize(path.join(DIST, decodeURIComponent(url.pathname)));

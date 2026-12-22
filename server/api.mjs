@@ -22,15 +22,14 @@ export function plain(res, code, text) {
   res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end(text);
 }
-// la página lleva dentro el token: tampoco ella se entrega a otro ordenador. true = puede pasar
-export function onlyLocal(req, res) {
-  if (isLocal(req)) return true;
-  plain(res, 403, 'Solo desde este ordenador');
-  return false;
+// Lo primero de cada petición. La página lleva dentro el token: tampoco ella se entrega a otro ordenador. true = puede pasar
+export function admit(req, res) {
+  if (!isLocal(req)) { plain(res, 403, 'Solo desde este ordenador'); return false; }
+  try { decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { plain(res, 400, 'Dirección mal formada'); return false; }
+  return true;
 }
 // Un fallo al atender una petición es de esa petición: nunca cierra el servidor, que tiene agentes en marcha.
 export function failed(res, err) {
-  if (err instanceof URIError || err?.code === 'ERR_INVALID_URL') { plain(res, 400, 'Dirección mal formada'); return; }
   console.error('[rsc-city] error en una petición:', err);
   plain(res, 500, 'Error del servidor');
 }

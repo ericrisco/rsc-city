@@ -211,7 +211,8 @@ quita el proyecto de la sede, que se rehace con los que queden.
 </tr>
 </table>
 
-Se cambia arriba a la derecha y se recuerda. La luz sigue tu hora: de noche se encienden las ventanas.
+Se cambia arriba a la derecha y se recuerda. La luz sigue tu hora y de noche se encienden las ventanas, salvo en el puerto
+espacial, donde siempre es de noche.
 
 ¿Quieres hacer uno? El contrato está en [src/themes/README.md](src/themes/README.md).
 
@@ -314,7 +315,7 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 | :--- | :--- |
 | `demo` | Sede de ejemplo, sin agentes reales |
 | `style` | `space`, `urban`, `medieval`, `mars` |
-| `hour` | De 0 a 23. Fuerza la hora |
+| `hour` | De 0 a 23. Fuerza la hora (no afecta al puerto espacial) |
 | `life` | `pocos`, `medio`, `muchos`. Cuánta gente hay por la calle |
 
 **En el navegador** se recuerdan el estilo, los vecinos, los proyectos ocultos, a quién mandaste a casa, el modelo y el modo, tu
@@ -391,7 +392,7 @@ Desde la ciudad se dan órdenes a agentes que pueden tocar tu código. Por eso n
 - **Todo lo que abre un chat o ejecuta algo pide una clave** que cambia en cada arranque y va dentro de la página. Otra web abierta en tu
   navegador no puede leerla.
 - **Un agente solo se lanza dentro de un proyecto que la ciudad ya conoce** por los registros, nunca en una carpeta cualquiera.
-- **El texto de los agentes y de las notas se escapa** antes de pintarlo.
+- **El texto de los agentes y de las notas no puede ejecutar nada** en la página. Hay una prueba con textos trucados.
 
 Lo que conviene saber:
 
@@ -433,7 +434,7 @@ probado.
 
 ```bash
 npm run dev     # http://localhost:4318, con recarga al guardar
-npm test        # compila y prueba el servidor
+npm test        # compila y pasa las pruebas
 npm run build   # deja la versión final en dist/
 ```
 
@@ -463,6 +464,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `hq/` | La sede: plano, muebles, cancha, pantallas y colores |
 | `crew.js` | Dónde va cada agente y su nombre flotante |
 | `ui.js`, `modals.js` | Paneles, chat, proyectos y ficha de nota |
+| `markdown.js` | Pinta el texto de agentes y notas sin que pueda ejecutar nada |
 | `board.js`, `tasks.js`, `tags.js` | Tablón y etiquetas |
 | `basement.js` | La sala del cerebro |
 | `themes/` | Los cuatro estilos y el Páramo |
