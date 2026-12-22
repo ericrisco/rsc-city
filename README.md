@@ -1,61 +1,63 @@
-<a id="arriba"></a>
+<a id="top"></a>
 
 <div align="center">
 
-<img width="100%" alt="La sede de RSC City vista desde arriba: un edificio sin techo con una zona de color por proyecto, agentes en sus mesas con su nombre encima, una cafetería y una cancha de baloncesto. Alrededor, la ciudad." src="docs/assets/sede.webp" />
+<img width="100%" alt="The RSC City HQ seen from above: a roofless building with a coloured zone per project, agents at their desks with their names overhead, a café and a basketball court. The city is all around." src="docs/assets/hq.webp" />
 
 <h1>RSC City</h1>
 
-<p><strong>Mira trabajar a tus agentes de Claude Code y Codex. Y mándales trabajo sin salir de ahí.</strong></p>
+<p><strong>English</strong> &bull; <a href="README.es.md">Español</a></p>
+
+<p><strong>Watch your Claude Code and Codex agents work. And give them work without leaving the room.</strong></p>
 
 <p>
-<img src="https://img.shields.io/badge/Claude%20Code%20%2B%20Codex-38E1FF?style=for-the-badge&labelColor=0B0F17" alt="Claude Code y Codex">
-<img src="https://img.shields.io/badge/three.js-3D%20en%20el%20navegador-38E1FF?style=for-the-badge&labelColor=0B0F17" alt="three.js, 3D en el navegador">
-<img src="https://img.shields.io/badge/100%25-local-8B5CF6?style=for-the-badge&labelColor=0B0F17" alt="100 % local">
-<a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-8B5CF6?style=for-the-badge&labelColor=0B0F17" alt="Licencia MIT"></a>
+<img src="https://img.shields.io/badge/Claude%20Code%20%2B%20Codex-38E1FF?style=for-the-badge&labelColor=0B0F17" alt="Claude Code and Codex">
+<img src="https://img.shields.io/badge/three.js-3D%20in%20the%20browser-38E1FF?style=for-the-badge&labelColor=0B0F17" alt="three.js, 3D in the browser">
+<img src="https://img.shields.io/badge/100%25-local-8B5CF6?style=for-the-badge&labelColor=0B0F17" alt="100% local">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8B5CF6?style=for-the-badge&labelColor=0B0F17" alt="MIT licence"></a>
 </p>
 
 <p>
-<a href="#arrancar"><strong>Arrancar</strong></a> &bull;
-<a href="#recorrido"><strong>Recorrido</strong></a> &bull;
-<a href="#teclas"><strong>Teclas</strong></a> &bull;
-<a href="#ajustes"><strong>Ajustes</strong></a> &bull;
-<a href="#seguridad"><strong>Seguridad</strong></a> &bull;
-<a href="#si-algo-falla"><strong>Si algo falla</strong></a> &bull;
-<a href="#desarrollo"><strong>Desarrollo</strong></a>
+<a href="#get-started"><strong>Get started</strong></a> &bull;
+<a href="#the-tour"><strong>The tour</strong></a> &bull;
+<a href="#keys"><strong>Keys</strong></a> &bull;
+<a href="#settings"><strong>Settings</strong></a> &bull;
+<a href="#security"><strong>Security</strong></a> &bull;
+<a href="#if-something-goes-wrong"><strong>Troubleshooting</strong></a> &bull;
+<a href="#development"><strong>Development</strong></a>
 </p>
 
 <br/>
 
 <p>
-Tienes seis agentes abiertos en seis terminales.<br/>
-Uno terminó hace veinte minutos. Otro lleva una hora esperando que le digas que sí.<br/>
-Y tú no lo sabes, porque estás mirando el tercero.
+You have six agents open in six terminals.<br/>
+One finished twenty minutes ago. Another has been waiting an hour for you to say yes.<br/>
+And you don't know, because you are looking at the third one.
 </p>
 
-<p><strong>RSC City los sienta a todos en el mismo edificio.</strong></p>
+<p><strong>RSC City sits them all in the same building.</strong></p>
 
-<p><sub>El que trabaja, teclea. El que te necesita, levanta la mano. El que no tiene nada que hacer, se va a jugar al baloncesto.</sub></p>
+<p><sub>Whoever is working, types. Whoever needs you raises a hand. Whoever has nothing to do goes off to play basketball.</sub></p>
 
 </div>
 
-## Por qué
+## Why
 
-| Con las terminales | Con RSC City |
+| With terminals | With RSC City |
 | :--- | :--- |
-| Vas de ventana en ventana para saber quién ha terminado | Lo ves de un vistazo, y salta un aviso |
-| Un agente espera tu permiso y nadie se entera | Levanta la mano en rojo |
-| Claude Code por un lado y Codex por otro | Los dos en la misma sede, cada uno con su logo |
-| No recuerdas a qué se dedicaba cada sesión | Cada agente lleva su etiqueta: Frontend, Tests, Pagos… |
-| Tienes que esperar a que acabe para darle lo siguiente | Se lo dejas en cola y lo empieza al terminar |
-| No sabes qué hay escrito en la wiki del proyecto | Bajas al cerebro y la recorres en un grafo |
+| You go from window to window to find out who has finished | You see it at a glance, and a notice pops up |
+| An agent waits for your permission and nobody notices | It raises its hand, in red |
+| Claude Code on one side, Codex on the other | Both in the same HQ, each with its logo |
+| You forget what each session was for | Each agent wears its tag: Frontend, Tests, Payments… |
+| You have to wait for it to finish before giving it the next thing | You leave it in its queue and it starts when it is done |
+| You don't know what the project wiki says | You go down to the brain and walk through it as a graph |
 
-No instala nada en tus agentes ni cambia su configuración. Lee los registros que Claude Code y Codex ya escriben en tu disco.
+It installs nothing in your agents and changes none of their settings. It reads the logs Claude Code and Codex already write to your disk.
 
-## Arrancar
+## Get started
 
-Necesitas [Node.js](https://nodejs.org) 20.19 o posterior (de la rama 22, 22.12 o posterior), git y un navegador con WebGL. Para que haya alguien en
-la sede, haber usado Claude Code o Codex en los últimos tres días.
+You need [Node.js](https://nodejs.org) 20.19 or later (on the 22 line, 22.12 or later), git and a browser with WebGL. For
+somebody to be in the HQ, you have to have used Claude Code or Codex in the last three days.
 
 ```bash
 git clone https://github.com/ericrisco/rsc-city.git
@@ -65,480 +67,488 @@ npm run build
 npm start
 ```
 
-Se abre sola en **http://localhost:4317**. Para cerrarla, `Ctrl+C` en la terminal.
+It opens by itself at **http://localhost:4317**. To close it, press `Ctrl+C` in the terminal.
 
-**¿Solo quieres verla?** Abre http://localhost:4317/?demo. Es una sede inventada que cambia sola, sin leer ni tocar tus
-agentes.
+**Just want a look?** Open http://localhost:4317/?demo. It is a made-up HQ that changes on its own and never reads or touches
+your agents.
 
-**Para actualizar:** `git pull`, `npm install`, `npm run build`, y vuelve a arrancar.
+**In Spanish?** Press **ES** at the top left. It remembers your choice.
 
-> Todavía no está publicada en npm, así que `npx rsc-city` no funciona. Hay que clonar el repo.
+**To update:** `git pull`, `npm install`, `npm run build`, and start it again.
 
-### Tus primeros cinco minutos
+> It is not on npm yet, so `npx rsc-city` does not work. You have to clone the repo.
 
-1. **Busca una mano levantada en rojo.** Es alguien que te espera. Haz clic en su nombre y contéstale.
-2. **Haz clic en el suelo de una zona.** La cámara se acerca y se abre el panel de ese proyecto.
-3. **Pulsa `T`.** Sale el tablón. Escribe una tarea y arrástrala encima de alguien.
-4. **Pulsa `P`** y quita los proyectos que no quieras ver.
-5. **Pulsa `G`.** Ahora estás tú dentro.
+### Your first five minutes
 
-<div align="right"><a href="#arriba">Volver arriba</a></div>
+1. **Look for a hand raised in red.** Somebody is waiting for you. Click their name and answer.
+2. **Click the floor of a zone.** The camera moves in and that project's panel opens.
+3. **Press `T`.** The board comes up. Write a task and drag it onto somebody.
+4. **Press `P`** and take out the projects you don't want to see.
+5. **Press `G`.** Now you are inside.
 
-## Recorrido
+<div align="right"><a href="#top">Back to top</a></div>
 
-### La sede: un edificio, una zona por proyecto
+## The tour
 
-<p align="center"><img width="100%" alt="La zona de un proyecto de cerca, con sus mesas, estanterías y servidores, y a la derecha el panel con el equipo y los botones de tablón y cerebro." src="docs/assets/zona.webp" /></p>
+### The HQ: one building, one zone per project
 
-La carpeta en la que trabaja el agente decide su zona. Si la carpeta está dentro de un repo de git, cuenta el repo entero.
-Los worktrees en `.worktrees/` o `.claude/worktrees/` van a la zona del repo del que salen.
+<p align="center"><img width="100%" alt="A project's zone up close, with its desks, bookcases and servers, and on the right the panel with the team and the buttons for the board and the brain." src="docs/assets/zone.webp" /></p>
 
-- **Más código, más sitio.** La zona crece con la raíz cuadrada de las líneas, así que un proyecto enorme no se come el
-  edificio. Las grandes tienen además armarios de servidores al fondo.
-- **Qué líneas cuentan.** Todo el código de la carpeta, también el que git ignora. Se saltan dependencias, compilados y
-  temporales (`node_modules`, `.venv`, `dist`, `tmp`…), los repos que haya dentro y los ficheros de más de 512 KB.
-- **Una mesa por agente**, y siempre alguna libre para el siguiente.
-- **Un subagente es una pantalla más** en la mesa de quien lo lanzó. Cuantos más lanza, más grande es su muro de monitores.
+The folder an agent works in decides its zone. If the folder is inside a git repo, the whole repo counts. Worktrees in
+`.worktrees/` or `.claude/worktrees/` go to the zone of the repo they come from.
 
-### Los agentes: qué significa cada color
+- **More code, more room.** A zone grows with the square root of its lines, so a huge project does not eat the building. Big
+  ones also get server racks at the back.
+- **Which lines count.** All the code in the folder, including what git ignores. Dependencies, build output and temporary files
+  are skipped (`node_modules`, `.venv`, `dist`, `tmp`…), and so are nested repos and files over 512 KB.
+- **One desk per agent**, and always a free one for the next.
+- **A subagent is one more screen** on the desk of whoever launched it. The more it launches, the bigger its wall of monitors.
 
-Cada sesión es una persona, con un nombre inventado que siempre es el mismo y el logo de Claude o de OpenAI.
+### The agents: what each colour means
 
-| Color | Estado | Qué hace en la sede | Cuándo |
+Each session is a person, with a made-up name that never changes and the Claude or OpenAI logo.
+
+| Colour | Status | What it does in the HQ | When |
 | :--- | :--- | :--- | :--- |
-| Azul | **Trabajando** | Teclea en su mesa | Está en marcha él, un subagente suyo o un comando largo |
-| Rojo | **Necesita ayuda** | Levanta la mano y no se mueve | Te ha hecho una pregunta, espera que apruebes su plan o se quedó a medias |
-| Verde | **Ha terminado** | Levanta la mano y, a los 3 minutos, se va a descansar | Acabó su turno |
-| Gris | **Libre** | Al café o a la cancha | No tiene nada en marcha, o lo has interrumpido |
-| Gris oscuro | **En casa** | Sale del edificio y camina hasta su casa | Solo si lo mandas tú |
+| Blue | **Working** | Types at its desk | It is running, or one of its subagents is, or a long command |
+| Red | **Needs help** | Raises its hand and stays put | It asked you something, wants you to approve its plan or stopped halfway |
+| Green | **Finished** | Raises its hand and, after 3 minutes, takes a break | Its turn is over |
+| Grey | **Free** | Off to the café or the court | It has nothing running, or you interrupted it |
+| Dark grey | **At home** | Leaves the building and walks home | Only if you send it |
 
-En el café piden en la barra, se sientan y charlan. En la cancha, uno solo tira a canasta; de dos en adelante hay partido, con
-pases, rebotes y marcador. En cuanto escribes a alguien, vuelve corriendo a su mesa.
+In the café they order at the bar, sit down and chat. On the court, one alone shoots hoops; from two up there is a game, with
+passes, rebounds and a scoreboard. As soon as you write to somebody, they run back to their desk.
 
-- **Llamar** hace que vuelva a su mesa y te abre su chat.
-- **A casa** lo saca del edificio. Vuelve cuando se pone a trabajar o cuando le llamas.
-- **La etiqueta** dice a qué se dedica (hasta 28 letras). Se pone al crearlo y se cambia con el lápiz. Le sigue aunque limpies
-  su contexto.
+- **Call** brings it back to its desk and opens its chat.
+- **Go home** takes it out of the building. It comes back when it starts working or when you call it.
+- **The tag** says what it works on (up to 28 characters). You set it when you create the agent and change it with the pencil. It
+  survives clearing the context.
 
-### El chat: habla con cualquiera
+### The chat: talk to anyone
 
-<p align="center"><img width="100%" alt="La ventana de un agente: la conversación, la barra para elegir modelo y modo, el cuadro para escribir y la lista de sus skills y MCPs." src="docs/assets/chat.webp" /></p>
+<p align="center"><img width="100%" alt="An agent's window: the conversation, the bar to choose model and mode, the box to write in and the list of its skills and MCPs." src="docs/assets/chat.webp" /></p>
 
-Haz clic en su nombre, en la persona o en «Hablar». Escribes y el mensaje sigue su misma conversación, en su misma carpeta.
+Click the name, the person or "Talk". Your message carries on the same conversation, in the same folder.
 
-- **Modelo y modo** se eligen debajo de la conversación. La ciudad recuerda los últimos que usaste con cada programa.
-- **Dictar y escuchar.** El micrófono escribe lo que dices, en español, y necesita Chrome o Edge. «Voz» lee en alto las respuestas.
-- **Skills y MCPs.** A la derecha ves los que tiene. Tras el primer mensaje, también si cada MCP está conectado.
-- **Limpiar contexto** abre una sesión nueva en la misma carpeta y esconde la anterior.
-- **Cerrar la ventana no lo para.** Lo paran el botón de parar y cerrar la ciudad entera con `Ctrl+C`.
-- **«Nuevo agente»**, en el panel de cada zona, abre una sesión de Claude Code o de Codex desde cero.
+- **Model and mode** are chosen under the conversation. The city remembers the last ones you used with each program.
+- **Dictate and listen.** The microphone writes what you say, in the language of the page, and needs Chrome or Edge. "Voice"
+  reads the answers aloud.
+- **Skills and MCPs.** On the right you see the ones it has. After the first message, also whether each MCP is connected.
+- **Clear context** opens a new session in the same folder and hides the previous one.
+- **Closing the window does not stop it.** The stop button does, and so does closing the whole city with `Ctrl+C`.
+- **"New agent"**, in each zone's panel, opens a Claude Code or Codex session from scratch.
 
-| Modo | Programa | Qué puede hacer | Lo que se lanza |
+| Mode | Program | What it can do | What gets launched |
 | :--- | :--- | :--- | :--- |
-| Auto | Claude Code | Decide qué necesita permiso | `--permission-mode auto` |
-| Aceptar ediciones | Claude Code | Edita sin preguntar | `--permission-mode acceptEdits` |
-| Plan | Claude Code | Propone, no toca ficheros | `--permission-mode plan` |
-| No preguntar | Claude Code | Lo que pediría permiso, se deniega | `--permission-mode dontAsk` |
-| **Bypass** | Claude Code | **Todo, sin pedir permiso** | `--permission-mode bypassPermissions` |
-| Auto | Codex | Escribe solo en la carpeta del proyecto | `-s workspace-write` |
-| Solo lectura | Codex | No escribe | `-s read-only` |
-| **Bypass** | Codex | **Todo, sin aislamiento** | `--dangerously-bypass-approvals-and-sandbox` |
+| Auto | Claude Code | Decides what needs permission | `--permission-mode auto` |
+| Accept edits | Claude Code | Edits without asking | `--permission-mode acceptEdits` |
+| Plan | Claude Code | Proposes, touches no files | `--permission-mode plan` |
+| Don't ask | Claude Code | Whatever would need permission is denied | `--permission-mode dontAsk` |
+| **Bypass** | Claude Code | **Everything, without asking** | `--permission-mode bypassPermissions` |
+| Auto | Codex | Writes only in the project folder | `-s workspace-write` |
+| Read only | Codex | Writes nothing | `-s read-only` |
+| **Bypass** | Codex | **Everything, with no sandbox** | `--dangerously-bypass-approvals-and-sandbox` |
 
-> **Si ese agente está trabajando en una terminal**, Claude Code recibe tu mensaje en una copia de la sesión, para no pisarle.
-> Codex no tiene esa opción: espera a que termine o limpia el contexto.
+> **If that agent is working in a terminal**, Claude Code gets your message in a copy of the session, so as not to get in its way.
+> Codex has no such option: wait for it to finish or clear the context.
 
-### Equipo y tablón: reparte el trabajo
+### Team and board: hand out the work
 
-<p align="center"><img width="100%" alt="El tablón de un proyecto: a la izquierda el equipo con lo que hace cada uno; a la derecha las columnas Por hacer, En marcha, Te necesita y Hecho." src="docs/assets/tablon.webp" /></p>
+<p align="center"><img width="100%" alt="A project's board: on the left the team and what each one is doing; on the right the columns To do, In progress, Needs you and Done." src="docs/assets/board.webp" /></p>
 
-Se abre con «Equipo y tablón», con `T` dentro de una zona o con un clic en el tablón que hay en ella.
+Open it with "Team and board", with `T` inside a zone or by clicking the board standing in it.
 
-A la izquierda está el equipo, con lo que hace cada uno y desde cuándo. A la derecha, cuatro columnas. **Lo que hace cada agente
-aparece solo**; tú añades lo que falta.
+On the left is the team, with what each one is doing and since when. On the right, four columns. **What each agent does shows up by
+itself**; you add what is missing.
 
-**Encargar es de verdad.** Arrastra una tarjeta encima de alguien, o pulsa «Encargar»:
+**Assigning is for real.** Drag a card onto somebody, or press "Assign":
 
-- **A alguien libre:** empieza en ese momento.
-- **A un agente nuevo:** se crea y hereda la etiqueta de la tarjeta.
-- **A alguien ocupado:** queda en su cola. La empieza unos 8 segundos después de terminar, en la misma conversación.
+- **To someone free:** it starts right then.
+- **To a new agent:** it is created and takes the card's tag.
+- **To someone busy:** it waits in their queue. They start it about 8 seconds after finishing, in the same conversation.
 
-Usa el modelo y el modo que elegiste la última vez en el chat. Al terminar, la tarjeta pasa sola a Hecho. Si falla, vuelve a Por
-hacer con el motivo.
+It uses the model and mode you last chose in the chat. When the agent finishes, the card moves to Done by itself. If it fails, it
+goes back to To do with the reason.
 
-**La cola se frena** cuando el agente te pregunta algo, cuando lo paras y cuando una tarea falla. Así un error no gasta en cadena.
-Después de un fallo o una parada, sigue con «Empezar ya».
+**The queue holds** when the agent asks you something, when you stop it and when a task fails. That way one error does not burn
+through the rest. After a failure or a stop, carry on with "Start now".
 
-Los tablones se guardan en `~/.rsc-city/state.json`, no en tus proyectos. La cola solo avanza con la ciudad en marcha, y tras
-reiniciar, desde que abres la página. Caben 200 tarjetas por proyecto y se conservan las 40 últimas hechas.
+Boards are saved in `~/.rsc-city/state.json`, not in your projects. The queue only moves while the city is running and, after a
+restart, from the moment you open the page. Each project holds 200 cards and keeps the last 40 done.
 
-### El cerebro: la wiki del proyecto en holograma
-
-<table>
-<tr>
-<td width="60%"><img alt="La sala del cerebro: un grafo de notas enlazadas flotando en un holograma morado, con la lista de las notas más conectadas." src="docs/assets/cerebro.webp" /></td>
-<td width="40%"><img alt="La ficha de una nota: su texto, sus propiedades y las notas que la enlazan." src="docs/assets/nota.webp" /></td>
-</tr>
-</table>
-
-Los proyectos que usan el [arnés rsc](https://github.com/ericrisco/rsc-harness) guardan su conocimiento en `02-DOCS/`. Su zona
-tiene un holograma: haz clic en él, o en «Bajar al cerebro».
-
-- Cada punto es una nota y cada línea, un enlace (`[[así]]` o Markdown).
-- Laten en blanco las notas editadas en las últimas 24 horas.
-- Pasa el ratón para leerla. Haz clic para abrir su ficha, con sus propiedades y quién la enlaza. Desde ahí se abre en Obsidian.
-- La sala crece con las notas. Se dibujan 700 como mucho.
-
-Se reconoce por tener `.rsc/` o `.rsc.json` junto a `02-DOCS/`. La ciudad solo lee esos ficheros.
-
-### Todos tus proyectos
-
-<p align="center"><img width="100%" alt="La ventana de proyectos: una ficha por proyecto con sus líneas, agentes por estado, sesiones, commits e interruptor para mostrarlo." src="docs/assets/proyectos.webp" /></p>
-
-`P` o «Filtrar». Cada ficha enseña las líneas dentro y fuera de git, los agentes por estado, las notas del cerebro y los
-commits de los últimos 30 días. Desde ahí vas a su zona, abres un agente nuevo, o abres la carpeta en VS Code o en el Finder. El interruptor
-quita el proyecto de la sede, que se rehace con los que queden.
-
-### Cuatro estilos
+### The brain: the project wiki as a hologram
 
 <table>
 <tr>
-<td width="50%"><img alt="Estilo puerto espacial, de noche y con neones." src="docs/assets/estilo-space.webp" /><br/><sub><strong>Puerto espacial</strong> (<code>space</code>, el que sale la primera vez). Lanzaderas y un anillo orbital.</sub></td>
-<td width="50%"><img alt="Estilo ciudad al anochecer." src="docs/assets/noche.webp" /><br/><sub><strong>Ciudad</strong> (<code>urban</code>). Coches, buses, playa y rascacielos.</sub></td>
-</tr>
-<tr>
-<td width="50%"><img alt="Estilo medieval, con casas de entramado y murallas." src="docs/assets/estilo-medieval.webp" /><br/><sub><strong>Medieval</strong> (<code>medieval</code>). Villa amurallada, con jinetes en vez de coches.</sub></td>
-<td width="50%"><img alt="Estilo Marte, con cúpulas y un cohete." src="docs/assets/estilo-mars.webp" /><br/><sub><strong>Marte</strong> (<code>mars</code>). Colonia entre cráteres, con cohete y rovers.</sub></td>
+<td width="60%"><img alt="The brain room: a graph of linked notes floating in a purple hologram, with the list of the most connected notes." src="docs/assets/brain.webp" /></td>
+<td width="40%"><img alt="A note: its text, its properties and the notes that link to it." src="docs/assets/note.webp" /></td>
 </tr>
 </table>
 
-Se cambia arriba a la derecha y se recuerda. La luz sigue tu hora y de noche se encienden las ventanas, salvo en el puerto
-espacial, donde siempre es de noche.
+Projects that use the [rsc harness](https://github.com/ericrisco/rsc-harness) keep their knowledge in `02-DOCS/`. Their zone has a
+hologram: click it, or press "Go down to the brain".
 
-¿Quieres hacer uno? El contrato está en [src/themes/README.md](src/themes/README.md).
+- Each dot is a note and each line is a link (`[[like this]]` or Markdown).
+- Notes edited in the last 24 hours pulse in white.
+- Hover to read one. Click to open it, with its properties and who links to it. From there it opens in Obsidian.
+- The room grows with the notes. It draws 700 at most.
 
-### Látigo y pistola
+A project counts if it has `.rsc/` or `.rsc.json` next to `02-DOCS/`. The city only reads those files.
 
-- **Látigo (`L`).** Clic en alguien parado: le cae un latigazo y **recibe un mensaje de verdad**, «Continúa con lo que estabas
-  haciendo hasta terminarlo». A quien ya trabaja no se le manda nada. Si alguien te está preguntando, te recuerda que le contestes.
-- **Pistola (`K`).** Clic en un agente y cae. Una ventana te enseña su último encargo y pregunta si lo eliminas. «No, que
-  resucite» lo levanta. «Sí» mueve su sesión a la papelera y para lo que le mandaste desde la ciudad. **Si además lo tienes abierto
-  en una terminal, allí sigue**: ciérralo tú.
+### All your projects
 
-### Baja a la calle
+<p align="center"><img width="100%" alt="The projects window: a card per project with its lines, agents by status, sessions, commits and a switch to show it." src="docs/assets/projects.webp" /></p>
+
+`P` or "Filter". Each card shows the lines inside and outside git, the agents by status, the notes in its brain and the commits of
+the last 30 days. From there you go to its zone, open a new agent, or open the folder in VS Code or the Finder. The switch takes the
+project out of the HQ, which is rebuilt with the ones left.
+
+### Four styles
 
 <table>
 <tr>
-<td width="50%"><img alt="Tu personaje delante de la puerta de la sede, en el modo juego." src="docs/assets/juego-pie.webp" /></td>
-<td width="50%"><img alt="Un coche con torreta dispara el cañón en la ciudad." src="docs/assets/juego-coche.webp" /></td>
+<td width="50%"><img alt="Spaceport style, at night and full of neon." src="docs/assets/style-space.webp" /><br/><sub><strong>Spaceport</strong> (<code>space</code>, the one you get first). Shuttles and an orbital ring.</sub></td>
+<td width="50%"><img alt="City style after dark." src="docs/assets/night.webp" /><br/><sub><strong>City</strong> (<code>urban</code>). Cars, buses, a beach and skyscrapers.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img alt="El Páramo: una fortaleza de chatarra en el desierto al atardecer." src="docs/assets/paramo.webp" /></td>
-<td width="50%"><img alt="El personalizador, con el personaje en 3D y la lista de modelos." src="docs/assets/muneco.webp" /></td>
+<td width="50%"><img alt="Medieval style, with half-timbered houses and walls." src="docs/assets/style-medieval.webp" /><br/><sub><strong>Medieval</strong> (<code>medieval</code>). A walled town, with riders instead of cars.</sub></td>
+<td width="50%"><img alt="Mars style, with domes and a rocket." src="docs/assets/style-mars.webp" /><br/><sub><strong>Mars</strong> (<code>mars</code>). A colony among craters, with a rocket and rovers.</sub></td>
 </tr>
 </table>
 
-Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a un agente, `Intro` abre su chat.
+Change it at the top right; it is remembered. The light follows your clock and the windows light up at night, except in the
+spaceport, where it is always night.
 
-- **Vehículos.** `F` te sube al más cercano. En la villa medieval, a un caballo. Llevan ametralladora y cañón, y disparan hacia
-  donde apunta el ratón.
-- **Puntos.** Atropellar a un peatón da 100 y más cuanto más rápido vas. Un corte de katana, 150. Reventar un vehículo, 200. Una
-  patrulla, 400. Encadenar en menos de 4 segundos multiplica hasta por 8. No hay sangre.
-- **Policía.** Cada fechoría suma estrellas, hasta cinco. No detiene: dispara a matar. Si caes, pierdes el 20 % de los puntos. Si
-  les das esquinazo, las estrellas bajan.
-- **El Páramo (`N`).** Un desierto aparte donde tres bandas, Óxido, Hueso y Voltio, se matan entre ellas. Si las provocas, van a
-  por ti. Hay botín de vida, chapa y turbo. `N` te devuelve a tu ciudad.
-- **Tu personaje (`C`).** Modelo, color de la ropa, gafas y maleta.
+Want to make one? The contract is in [src/themes/README.md](src/themes/README.md).
 
-> **Los agentes de la calle son los de verdad.** Si uno cae, el juego se para y sale la misma pregunta que con la pistola. Sin tu
-> «sí» no se elimina a nadie.
+### Whip and gun
 
-<div align="right"><a href="#arriba">Volver arriba</a></div>
+- **Whip (`L`).** Click somebody idle: the whip cracks and **they get a real message**, "Go on with what you were doing until it is
+  finished." Whoever is already working gets nothing. If somebody is asking you something, it reminds you to answer.
+- **Gun (`K`).** Click an agent and it falls. A window shows its last task and asks whether to delete it. "No, bring it back" gets it
+  up. "Yes" moves its session to the trash and stops what you sent it from the city. **If you also have it open in a terminal, it
+  goes on there**: close it yourself.
 
-## Teclas
+### Go down to the street
 
-**En la sede**
+<table>
+<tr>
+<td width="50%"><img alt="Your character in front of the HQ door, in play mode." src="docs/assets/game-foot.webp" /></td>
+<td width="50%"><img alt="A car with a turret fires its cannon in the city." src="docs/assets/game-car.webp" /></td>
+</tr>
+<tr>
+<td width="50%"><img alt="The Wasteland: a scrap fort in the desert at dusk." src="docs/assets/wasteland.webp" /></td>
+<td width="50%"><img alt="The customizer, with the character in 3D and the list of models." src="docs/assets/character.webp" /></td>
+</tr>
+</table>
 
-| Tecla | Qué hace |
+Press `G` and you appear at the door. Walk in, go round the zones and, next to an agent, `Enter` opens its chat.
+
+- **Vehicles.** `F` gets you into the nearest one. In the medieval town, onto a horse. They carry a machine gun and a cannon, and
+  shoot where the mouse points.
+- **Points.** Running over a pedestrian gives 100, and more the faster you go. A katana slash, 150. Blowing up a vehicle, 200. A
+  patrol, 400. Chaining within 4 seconds multiplies by up to 8. There is no blood.
+- **Police.** Every misdeed adds stars, up to five. They don't arrest: they shoot to kill. If you fall, you lose 20% of your points.
+  If you shake them off, the stars go down.
+- **The Wasteland (`N`).** A desert apart where three gangs, Rust, Bone and Volt, kill each other. Provoke them and they come for
+  you. There is loot: health, armour and turbo. `N` takes you back to your city.
+- **Your character (`C`).** Model, colour of the clothes, glasses and wheeled case.
+
+> **The agents in the street are the real ones.** If one falls, the game stops and asks the same question as the gun. Without your
+> "yes", nobody is deleted.
+
+<div align="right"><a href="#top">Back to top</a></div>
+
+## Keys
+
+**In the HQ**
+
+| Key | What it does |
 | :--- | :--- |
-| Clic en un nombre o una persona | Abre su chat |
-| Clic en el suelo o en un cartel | Entra en la zona |
-| Arrastrar · rueda | Mueve la cámara · acerca y aleja |
-| `Q` `E` | Gira la cámara |
-| `P` | Proyectos |
-| `T` | Equipo y tablón (dentro de una zona) |
-| `L` · `K` | Látigo · pistola |
-| `G` | Modo juego |
-| `Esc` | Cierra la ventana, sube del cerebro o sale de la zona |
-| `Intro` · `Mayús`+`Intro` | En el chat: envía · salto de línea |
+| Click a name or a person | Opens its chat |
+| Click the floor or a sign | Goes into the zone |
+| Drag · wheel | Moves the camera · zooms |
+| `Q` `E` | Turns the camera |
+| `P` | Projects |
+| `T` | Team and board (inside a zone) |
+| `L` · `K` | Whip · gun |
+| `G` | Play mode |
+| `Esc` | Closes the window, comes up from the brain or leaves the zone |
+| `Enter` · `Shift`+`Enter` | In the chat: send · new line |
 
-**En el modo juego**
+**In play mode**
 
-| Tecla | A pie | En un vehículo |
+| Key | On foot | In a vehicle |
 | :--- | :--- | :--- |
-| `W` `A` `S` `D` o flechas | Andar | Conducir |
-| `Mayús` | Correr | Turbo |
-| `Espacio` | Saltar | Freno de mano, para derrapar |
-| `F` | Subir al más cercano | Bajar |
-| `Q` | Katana, pistola o nada | |
-| Clic | Cortar o disparar | Ametralladora (también `J`) |
-| Clic derecho | Arrastrar para girar la cámara | Cañón (también `K`) |
-| `E` | Atacar | |
-| `Intro` | Hablar con el agente, o abrir el tablón | |
-| `L` | Latigazo | |
-| `H` | | Claxon |
-| `C` | Personalizar | |
-| `N` · `M` · `G` o `Esc` | Páramo · sonido · salir | Páramo · sonido · salir |
+| `W` `A` `S` `D` or arrows | Walk | Drive |
+| `Shift` | Run | Turbo |
+| `Space` | Jump | Handbrake, to drift |
+| `F` | Get into the nearest one | Get out |
+| `Q` | Katana, gun or nothing | |
+| Click | Slash or shoot | Machine gun (`J` too) |
+| Right click | Drag to turn the camera | Cannon (`K` too) |
+| `E` | Attack | |
+| `Enter` | Talk to the agent, or open the board | |
+| `L` | Whip | |
+| `H` | | Horn |
+| `C` | Customize | |
+| `N` · `M` · `G` or `Esc` | Wasteland · sound · leave | Wasteland · sound · leave |
 
-## Ajustes
+## Settings
 
-**Al arrancar.** Las opciones van detrás de `--`: `npm start -- --port 5000 --no-open`.
+**When starting.** Options go after `--`: `npm start -- --port 5000 --no-open`.
 
-| Opción | Qué hace |
+| Option | What it does |
 | :--- | :--- |
-| `--port N` | Cambia el puerto. Por defecto, 4317 |
-| `--no-open` | No abre el navegador |
-| `--help` | Muestra la ayuda |
+| `--port N` | Changes the port. 4317 by default |
+| `--no-open` | Does not open the browser |
+| `--help` | Shows the help |
 
-**Variables de entorno**
+**Environment variables**
 
-| Variable | Por defecto | Para qué |
+| Variable | Default | What for |
 | :--- | :--- | :--- |
-| `RSC_CITY_PORT` | `4317` | El puerto |
-| `RSC_CITY_CLAUDE_DIR` | `~/.claude/projects` | Dónde están las sesiones de Claude Code |
-| `RSC_CITY_CODEX_DIR` | `~/.codex/sessions` | Dónde están las de Codex |
-| `RSC_CITY_HOME` | `~/.rsc-city` | Dónde guarda la ciudad lo suyo |
-| `RSC_CITY_INTERVAL_MS` | `2000` | Cada cuántos milisegundos lee los registros |
+| `RSC_CITY_PORT` | `4317` | The port |
+| `RSC_CITY_CLAUDE_DIR` | `~/.claude/projects` | Where the Claude Code sessions are |
+| `RSC_CITY_CODEX_DIR` | `~/.codex/sessions` | Where the Codex ones are |
+| `RSC_CITY_HOME` | `~/.rsc-city` | Where the city keeps its own things |
+| `RSC_CITY_INTERVAL_MS` | `2000` | How often it reads the logs, in milliseconds |
 
-**En la dirección**, y se pueden combinar: `http://localhost:4317/?demo&style=mars&hour=22`
+**In the address**, and you can combine them: `http://localhost:4317/?demo&style=mars&hour=22`
 
-| Parámetro | Valores |
+| Parameter | Values |
 | :--- | :--- |
-| `demo` | Sede de ejemplo, sin agentes reales |
+| `demo` | Sample HQ, with no real agents |
+| `lang` | `en`, `es`. The language, only while it is in the address |
 | `style` | `space`, `urban`, `medieval`, `mars` |
-| `hour` | De 0 a 23. Fuerza la hora (no afecta al puerto espacial) |
-| `life` | `pocos`, `medio`, `muchos`. Cuánta gente hay por la calle |
+| `hour` | 0 to 23. Forces the time of day (the spaceport ignores it) |
+| `life` | `few`, `medium`, `many`. How many people are in the street |
 
-**En el navegador** se recuerdan el estilo, los vecinos, los proyectos ocultos, a quién mandaste a casa, el modelo y el modo, tu
-personaje y tu récord. Para cambiar la frase del látigo, pega esto en la consola del navegador:
+**The browser remembers** the language, the style, the neighbours, the hidden projects, who you sent home, the model and mode, your
+character and your best score. To change what the whip says, paste this into the browser console:
 
 ```js
-localStorage.setItem('rsc-whip-text', 'Sigue, que ya casi está')
+localStorage.setItem('rsc-whip-text', 'Keep going, you are almost there')
 ```
 
-**Memoria.** El panel de debajo de «Páramo» enseña lo que ocupa la ciudad. Si tu ordenador va justo, pon **Vecinos: Pocos**. Es lo
-que más pesa.
+**Memory.** The panel under "Wasteland" shows what the city takes. If your computer is short of it, set **Neighbours: Few**. They
+weigh the most.
 
-<div align="right"><a href="#arriba">Volver arriba</a></div>
+<div align="right"><a href="#top">Back to top</a></div>
 
-## Cómo funciona por dentro
+## How it works inside
 
 ```
- ~/.claude/projects ─┐                                        ┌─▶ la sede en 3D
-                     ├─▶ servidor local ──cada 2 segundos──▶ navegador
+ ~/.claude/projects ─┐                                        ┌─▶ the HQ in 3D
+                     ├─▶ local server ──every 2 seconds──▶ browser
  ~/.codex/sessions ──┘        ▲                               │
-                              └──── tu mensaje o encargo ◀────┘
+                              └──── your message or task ◀────┘
                                           │
                                           ▼
                          claude -p --resume … / codex exec resume …
 ```
 
-**Leer.** El servidor mira el final de cada registro y deduce el estado por lo último que pasó:
+**Reading.** The server looks at the end of each log and works out the status from the last thing that happened:
 
-- Si lo último es una herramienta en marcha, trabaja. El texto de encima dice cuál: «Editando auth.ts», «Terminal: npm test».
-- Si su último mensaje acaba en pregunta, o pide aprobar un plan, necesita ayuda.
-- Si cerró su turno, ha terminado.
-- Si no escribe nada en 20 minutos, se da por parado. Con un comando o un subagente pendiente, aguanta 3 horas.
+- If the last thing is a tool still running, it is working. The text overhead says which: "Editing auth.ts", "Terminal: npm test".
+- If its last message ends in a question, or it asks you to approve a plan, it needs help.
+- If it closed its turn, it has finished.
+- If it writes nothing for 20 minutes, it is taken as stopped. With a command or a subagent pending, it holds for 3 hours.
 
-**Escribir.** Al mandar un mensaje, lanza el `claude` o el `codex` que tienes instalado, en la carpeta del agente y con tu sesión.
-**Gasta de tu plan o de tu saldo, igual que en la terminal.** Claude Code dice al acabar cuánto ha costado el turno, y lo ves en
-el chat.
+**Writing.** When you send a message, it launches the `claude` or `codex` you have installed, in the agent's folder and with your
+login. **It spends your plan or your balance, same as in the terminal.** Claude Code says what the turn cost when it ends, and you
+see it in the chat.
 
-**Qué sale en la sede**
+**What shows up in the HQ**
 
-| | Límite |
+| | Limit |
 | :--- | :--- |
-| Proyectos | Hasta 24, con actividad en los últimos 30 días |
-| Agentes | Los que han escrito algo en los últimos 3 días |
-| Conversación | Los últimos 40 mensajes en el chat |
-| Se ignoran | Sesiones abiertas en tu carpeta personal, en `/tmp` o en `~/.claude` y `~/.codex` |
+| Projects | Up to 24, with activity in the last 30 days |
+| Agents | Those that wrote something in the last 3 days |
+| Conversation | The last 40 messages in the chat |
+| Ignored | Sessions opened in your home folder, in `/tmp` or in `~/.claude` and `~/.codex` |
 
-### Qué guarda, y dónde
+### What it saves, and where
 
-| Sitio | Qué hay |
+| Place | What is there |
 | :--- | :--- |
-| `~/.rsc-city/state.json` | Etiquetas, tablones, agentes escondidos y datos de las últimas 300 sesiones con las que hablaste desde la ciudad |
-| `~/.rsc-city/papelera/` | Las sesiones de los agentes borrados |
-| Tu navegador | Tus preferencias |
+| `~/.rsc-city/state.json` | Tags, boards, hidden agents and data from the last 300 sessions you talked to from the city |
+| `~/.rsc-city/trash/` | The sessions of deleted agents. Those deleted with an earlier version are still in `~/.rsc-city/papelera/` |
+| Your browser | Your preferences |
 
-En tus proyectos no escribe nada. Escriben los agentes, cuando tú les mandas algo.
+It writes nothing in your projects. The agents do, when you send them something.
 
-### Recuperar un agente borrado
+### Getting a deleted agent back
 
-Borrar mueve su sesión, no la destruye. Todavía no hay botón para deshacerlo:
+Deleting moves its session, it does not destroy it. There is no undo button yet:
 
-1. Cierra la ciudad.
-2. Abre `~/.rsc-city/state.json` y busca su sesión dentro de `hidden`. En `file` pone de dónde salió (`from`) y dónde está (`to`).
-3. Mueve el fichero de `to` a `from`.
-4. Borra esa entrada de `hidden` y arranca otra vez.
+1. Close the city.
+2. Open `~/.rsc-city/state.json` and look for its session inside `hidden`. `file` says where it came from (`from`) and where it is (`to`).
+3. Move the file from `to` to `from`.
+4. Remove that entry from `hidden` and start again.
 
-<div align="right"><a href="#arriba">Volver arriba</a></div>
+<div align="right"><a href="#top">Back to top</a></div>
 
-## Seguridad
+## Security
 
-Desde la ciudad se dan órdenes a agentes que pueden tocar tu código. Por eso no se puede abrir a la red.
+From the city you give orders to agents that can touch your code. That is why it cannot be opened to the network.
 
-- **Solo escucha en tu ordenador** (`127.0.0.1`), y no hay opción para cambiarlo. Además comprueba que cada conexión venga de él.
-- **Rechaza peticiones con otro nombre de servidor.** Así una web maliciosa no puede hacerse pasar por `localhost`.
-- **Todo lo que abre un chat o ejecuta algo pide una clave** que cambia en cada arranque y va dentro de la página. Otra web abierta en tu
-  navegador no puede leerla.
-- **Un agente solo se lanza dentro de un proyecto que la ciudad ya conoce** por los registros, nunca en una carpeta cualquiera.
-- **El texto de los agentes y de las notas no puede ejecutar nada** en la página. Hay una prueba con textos trucados.
+- **It only listens on your computer** (`127.0.0.1`), and there is no option to change that. It also checks that each connection
+  comes from it.
+- **It turns down requests with another host name.** That way a malicious site cannot pass itself off as `localhost`.
+- **Anything that opens a chat or runs something needs a key** that changes on every start and travels inside the page. Another site
+  open in your browser cannot read it.
+- **An agent is only launched inside a project the city already knows** from the logs, never in just any folder.
+- **The text of agents and notes cannot run anything** in the page. There is a test with crafted texts.
 
-Lo que conviene saber:
+Worth knowing:
 
-- **No protege de otro programa de tu ordenador.** Cualquiera que corra en él puede pedir la página, sacar la clave y dar órdenes a tus
-  agentes. Los títulos, las tareas del tablón, las rutas y el grafo del cerebro ni siquiera piden clave.
-- **No la uses en un ordenador compartido.** Los demás usuarios de esa máquina también llegan a `localhost`.
-- **Bypass es bypass.** El agente ejecuta y escribe sin preguntar. La ventana te avisa.
-- **Dictar usa el reconocimiento de voz del navegador**, que puede mandar el audio a su fabricante.
+- **It does not protect you from another program on your computer.** Anything running there can ask for the page, take the key and
+  give orders to your agents. Titles, board tasks, paths and the brain's graph do not even need the key.
+- **Don't use it on a shared computer.** The other users of that machine can reach `localhost` too.
+- **Bypass is bypass.** The agent runs and writes without asking. The window warns you.
+- **Dictation uses the browser's speech recognition**, which may send the audio to its maker.
 
-**¿Verla desde otro ordenador?** Con un túnel SSH, desde el otro:
+**Want to see it from another computer?** Use an SSH tunnel, from the other one:
 
 ```bash
-ssh -L 4317:localhost:4317 usuario@tu-ordenador
+ssh -L 4317:localhost:4317 user@your-computer
 ```
 
-Y abre http://localhost:4317 allí.
+Then open http://localhost:4317 there.
 
-## Si algo falla
+## If something goes wrong
 
-| Qué pasa | Qué hacer |
+| What happens | What to do |
 | :--- | :--- |
-| `Falta dist/. Ejecuta antes: npm run build` | Falta compilar: `npm run build` |
-| La terminal dice `EADDRINUSE` | El puerto está ocupado, quizá por otra ciudad abierta. Ciérrala o usa `npm start -- --port 5000` |
-| La sede está vacía | Nadie ha trabajado en 3 días, o tienes los proyectos ocultos. Pulsa `P` y «Todos» |
-| No sale un agente | Mira si trabaja en tu carpeta personal o en `/tmp`: esas no cuentan |
-| «No se pudo lanzar claude» o «codex» | No está en el `PATH` de la terminal desde la que arrancaste. Prueba `claude --version` ahí mismo |
-| Un agente espera tu permiso y sale trabajando | A veces el registro no lo dice. Míralo en su terminal |
-| Lo que hace desde la ciudad no sale en su terminal | La terminal abierta no se entera. Síguelo en un solo sitio |
-| Has actualizado y sigue igual | Repite `npm run build`, reinicia y recarga la página |
-| Va lento o gasta mucha memoria | Vecinos: Pocos, y oculta proyectos |
-| No deja dictar | Usa Chrome o Edge y dale permiso al micrófono |
+| `dist/ is missing. Run this first: npm run build` | It has not been built: `npm run build` |
+| The terminal says `EADDRINUSE` | The port is taken, maybe by another city. Close it or use `npm start -- --port 5000` |
+| The HQ is empty | Nobody has worked for 3 days, or your projects are hidden. Press `P` and "All" |
+| An agent is missing | See whether it works in your home folder or in `/tmp`: those do not count |
+| "Could not start claude" or "codex" | It is not in the `PATH` of the terminal you started from. Try `claude --version` right there |
+| An agent waits for your permission and shows as working | Sometimes the log does not say so. Look at its terminal |
+| What it does from the city does not show in its terminal | The open terminal never finds out. Follow it in one place only |
+| You updated and nothing changed | Run `npm run build` again, restart and reload the page |
+| It is slow or takes a lot of memory | Neighbours: Few, and hide projects |
+| Dictation does not work | Use Chrome or Edge and allow the microphone |
 
-**Dónde está probada.** Se desarrolla y se usa en macOS. Las pruebas del servidor pasan también en Linux. En Windows no se ha
-probado.
+**Where it has been tested.** It is developed and used on macOS. The server tests also pass on Linux. Nobody has tried it on
+Windows.
 
-<div align="right"><a href="#arriba">Volver arriba</a></div>
+<div align="right"><a href="#top">Back to top</a></div>
 
-## Desarrollo
+## Development
 
 ```bash
-npm run dev     # http://localhost:4318, con recarga al guardar
-npm test        # compila y pasa las pruebas
-npm run build   # deja la versión final en dist/
+npm run dev     # http://localhost:4318, reloads when you save
+npm test        # builds, then runs the tests
+npm run build   # leaves the final version in dist/
 ```
 
-Las pruebas arrancan el servidor de verdad con carpetas temporales y un `claude` falso. No tocan tus agentes. Se pasan solas en
-cada pull request.
+The tests start the real server with temporary folders and a fake `claude`. They don't touch your agents. They run by themselves
+on every pull request.
 
-El servidor no tiene dependencias. La página solo usa [three.js](https://threejs.org) y [lucide](https://lucide.dev).
+The server has no dependencies. The page only uses [three.js](https://threejs.org) and [lucide](https://lucide.dev).
 
 <details>
-<summary><strong>Mapa del código</strong></summary>
+<summary><strong>Map of the code</strong></summary>
 
 <br/>
 
-| Fichero | Qué hace |
+| File | What it does |
 | :--- | :--- |
 | **`server/`** | |
-| `index.mjs` | Arranca, sirve la página y abre el navegador |
-| `api.mjs` | La API: estado, eventos y acciones con clave |
-| `collect.mjs` | Lee los registros y deduce proyectos, agentes y estados |
-| `agents.mjs` | Habla con un agente, lo para, lo borra; sus skills y MCPs |
-| `tasks.mjs` | Tablones, encargos y colas |
-| `code.mjs` | Cuenta las líneas de código |
-| `brain.mjs` | Lee la wiki y monta el grafo |
-| `state.mjs` | La clave de cada arranque y `~/.rsc-city` |
+| `index.mjs` | Starts up, serves the page and opens the browser |
+| `api.mjs` | The API: state, events and actions that need the key |
+| `collect.mjs` | Reads the logs and works out projects, agents and statuses |
+| `agents.mjs` | Talks to an agent, stops it, deletes it; its skills and MCPs |
+| `tasks.mjs` | Boards, assignments and queues |
+| `code.mjs` | Counts the lines of code |
+| `brain.mjs` | Reads the wiki and builds the graph |
+| `state.mjs` | The key of each start and `~/.rsc-city` |
 | **`src/`** | |
-| `main.js` | La escena, la cámara y el paso de estados a animaciones |
-| `hq/` | La sede: plano, muebles, cancha, pantallas y colores |
-| `crew.js` | Dónde va cada agente y su nombre flotante |
-| `ui.js`, `modals.js` | Paneles, chat, proyectos y ficha de nota |
-| `markdown.js` | Pinta el texto de agentes y notas sin que pueda ejecutar nada |
-| `board.js`, `tasks.js`, `tags.js` | Tablón y etiquetas |
-| `basement.js` | La sala del cerebro |
-| `themes/` | Los cuatro estilos y el Páramo |
-| `city.js`, `districts.js`, `life.js` | Calles, barrios y vecinos |
-| `person.js`, `people/` | Personas animadas |
-| `play.js`, `play/` | Modo juego: armas, policía y bandas |
-| `world.js`, `world/` | Terreno sin fin. Lo usa el Páramo |
-| `whip.js`, `kill.js` | Látigo y pistola |
-| `gpu.js`, `merge.js`, `mem.js` | Memoria y rendimiento |
-| `demo.js` | La sede de ejemplo |
+| `main.js` | The scene, the camera and the step from statuses to animations |
+| `hq/` | The HQ: plan, furniture, court, screens and colours |
+| `crew.js` | Where each agent goes and its floating name |
+| `ui.js`, `modals.js` | Panels, chat, projects and notes |
+| `i18n.js`, `i18n/es.js` | The language and the Spanish catalog |
+| `markdown.js` | Draws the text of agents and notes so that it cannot run anything |
+| `board.js`, `tasks.js`, `tags.js` | Board and tags |
+| `basement.js` | The brain room |
+| `themes/` | The four styles and the Wasteland |
+| `city.js`, `districts.js`, `life.js` | Streets, districts and neighbours |
+| `person.js`, `people/` | Animated people |
+| `play.js`, `play/` | Play mode: weapons, police and gangs |
+| `world.js`, `world/` | Endless terrain. The Wasteland uses it |
+| `whip.js`, `kill.js` | Whip and gun |
+| `gpu.js`, `merge.js`, `mem.js` | Memory and performance |
+| `demo.js` | The sample HQ |
 
-Con `npm run dev` hay dos páginas más: `/lineup.html?focus=urban`, una galería de personas y vehículos, y `/world.html?theme=mars`,
-el terreno exterior.
+With `npm run dev` there are two more pages: `/lineup.html?focus=urban`, a gallery of people and vehicles, and
+`/world.html?theme=mars`, the terrain outside.
 
 </details>
 
 <details>
-<summary><strong>La API local</strong></summary>
+<summary><strong>The local API</strong></summary>
 
 <br/>
 
-Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
+It is internal and may change. Routes with a key need the `x-rsc-token` header.
 
-| Ruta | Clave | Qué hace |
+| Route | Key | What it does |
 | :--- | :---: | :--- |
-| `GET /api/state` | | Proyectos, agentes y tablones |
-| `GET /api/events` | | Lo mismo en directo (SSE) |
-| `GET /api/brain?project=` | | El grafo de la wiki |
-| `GET /api/note?project=&id=` | Sí | Una nota entera |
-| `GET /api/agent?provider=&id=` | Sí | Conversación, skills y MCPs |
-| `GET /api/project/caps?project=&provider=` | Sí | Skills y MCPs para un agente nuevo |
-| `POST /api/agent/send` | Sí | Manda un mensaje; responde por líneas JSON |
-| `POST /api/agent/stop` | Sí | Para a un agente lanzado desde la ciudad |
-| `POST /api/agent/tag` | Sí | Pone su etiqueta |
-| `POST /api/agent/delete` | Sí | Lo mueve a la papelera |
-| `POST /api/agent/restore` | Sí | Lo recupera |
-| `GET /api/trash` | Sí | Agentes escondidos o borrados |
-| `POST /api/task` | Sí | Tarjetas: `add`, `edit`, `move`, `delete`, `start` |
-| `POST /api/open` | Sí | Abre la carpeta en VS Code, la terminal o el Finder |
-| `GET /api/mem` | Sí | Memoria del servidor y del ordenador |
+| `GET /api/state` | | Projects, agents and boards |
+| `GET /api/events` | | The same, live (SSE) |
+| `GET /api/brain?project=` | | The graph of the wiki |
+| `GET /api/note?project=&id=` | Yes | A whole note |
+| `GET /api/agent?provider=&id=` | Yes | Conversation, skills and MCPs |
+| `GET /api/project/caps?project=&provider=` | Yes | Skills and MCPs for a new agent |
+| `POST /api/agent/send` | Yes | Sends a message; answers in JSON lines |
+| `POST /api/agent/stop` | Yes | Stops an agent launched from the city |
+| `POST /api/agent/tag` | Yes | Sets its tag |
+| `POST /api/agent/delete` | Yes | Moves it to the trash |
+| `POST /api/agent/restore` | Yes | Brings it back |
+| `GET /api/trash` | Yes | Hidden or deleted agents |
+| `POST /api/task` | Yes | Cards: `add`, `edit`, `move`, `delete`, `start` |
+| `POST /api/open` | Yes | Opens the folder in VS Code, the terminal or the Finder |
+| `GET /api/mem` | Yes | Memory of the server and the computer |
 
 </details>
 
-**Si vas a tocar algo:**
+**If you are going to change something:**
 
-- Los agentes son personas, nunca robots.
-- En la interfaz, iconos dibujados con `icon()`, nunca emojis.
-- Un cambio visual se mira en los cuatro estilos.
-- La pausa de 8 segundos de la cola y su freno tras un fallo se quedan: evitan gastar en cadena.
+- Code, comments and texts are written in English. Every text of the page goes through `say('…')` and has its translation in
+  `src/i18n/es.js`. The tests tell you if one is missing, left over, or if there is Spanish outside the catalog.
+- Agents are people, never robots.
+- In the interface, icons are drawn with `icon()`, never emojis.
+- Look at a visual change in all four styles.
+- The queue's 8-second pause and its stop after a failure stay: they keep one error from spending through the rest.
 
-## La familia rsc
+## The rsc family
 
-| Proyecto | Qué es |
+| Project | What it is |
 | :--- | :--- |
-| **[rsc harness](https://github.com/ericrisco/rsc-harness)** | Prepara tu proyecto para trabajar con agentes: skills, método y la wiki en `02-DOCS/`. Es lo que ves al bajar al cerebro |
-| **[rsc-brain](https://github.com/ericrisco/rsc-brain)** | La memoria que comparten varios agentes y personas, en tu servidor. La ciudad no se conecta a él |
-| **rsc-factory** | En beta privada |
-| **RSC City** | Este repositorio. Funciona sin los demás |
+| **[rsc harness](https://github.com/ericrisco/rsc-harness)** | Gets your project ready to work with agents: skills, a method and the wiki in `02-DOCS/`. It is what you see when you go down to the brain |
+| **[rsc-brain](https://github.com/ericrisco/rsc-brain)** | The memory several agents and people share, on your server. The city does not connect to it |
+| **rsc-factory** | In private beta |
+| **RSC City** | This repository. It works without the others |
 
-## Créditos
+## Credits
 
-- Personas: *Ultimate Modular Men* y *Ultimate Modular Women*, de [Quaternius](https://quaternius.com), CC0.
-- Gafas y maleta: *Mini Characters*, de [Kenney](https://kenney.nl), CC0.
-- Iconos: [lucide](https://lucide.dev).
+- People: *Ultimate Modular Men* and *Ultimate Modular Women*, by [Quaternius](https://quaternius.com), CC0.
+- Glasses and case: *Mini Characters*, by [Kenney](https://kenney.nl), CC0.
+- Icons: [lucide](https://lucide.dev).
 
-Claude y Claude Code son marcas de Anthropic; Codex y ChatGPT, de OpenAI. Este proyecto no está afiliado a ninguna de las dos.
+Claude and Claude Code are trademarks of Anthropic; Codex and ChatGPT, of OpenAI. This project is not affiliated with either.
 
-## Licencia
+## Licence
 
-MIT. Mira [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
 
 <div align="center">
 <br/>
-<sub><strong>RSC City</strong>. Tus agentes, a la vista.</sub>
+<sub><strong>RSC City</strong>. Your agents, in plain sight.</sub>
 <br/><br/>
-<a href="#arriba">Volver arriba</a>
+<a href="#top">Back to top</a>
 </div>
