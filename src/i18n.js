@@ -37,8 +37,8 @@ export function speaker(catalog) {
   const tn = (n, one, many) => say(n === 1 ? one : many, { n: num(n) });
 
   // The server speaks English: here its texts are recognised, with their file, tool or reason inside.
-  // What an agent or a person wrote matches nothing and stays as it is (a file: one word, or something with an extension).
-  const PIECE = { n: '\\d+', file: '\\S*|.*\\.\\w{1,8}', nick: '[^:]+', tool: '\\S+', server: '\\S+' };
+  // What an agent or a person wrote matches nothing and stays as it is (a file: one word, or up to four that end in an extension).
+  const PIECE = { n: '\\d+', file: '\\S*|\\S+(?: \\S+){1,3}\\.\\w{1,8}', nick: '[^:]+', tool: '\\S+', server: '\\S+' };
   const patterns = Object.entries(catalog?.server || {}).filter(([k]) => k.includes('{')).map(([k, to]) => {
     const names = [];
     const re = k.split(/\{(\w+)\}/).map((x, i) => (i % 2 ? (names.push(x), `(${PIECE[x] || '[\\s\\S]*'})`) : x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('');

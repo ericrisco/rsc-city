@@ -58,30 +58,35 @@ function climb(n, fn, up = []) {
   fn(n, up);
   for (const k in n) for (const x of [n[k]].flat()) if (x && typeof x === 'object') climb(x, fn, [n, ...up]);
 }
-// names, keys and units: the same in every language
-const SAME = /^(RSC City|RSC HQ|Claude Code|Codex|Skills|MCPs|JavaScript|Code|Esc|Enter|Café|CAFÉ|COMBO x?|K\.O\.|km\/h|demo)$/;
+// names, keys, units and paths: the same in every language
+const SAME = /^(\/[\w./-]+|RSC City|RSC HQ|Claude Code|Codex|Skills|MCPs|JavaScript|Code|Esc|Enter|Café|CAFÉ|COMBO x?|K\.O\.|km\/h|demo)$/;
 const looseText = (src) => {
   const out = [];
   climb(parseAst(src), (n, up) => {
     if (within(n, up, ['say', 'tn', 'tc', 'ts', 'Error', 'icon', 'ic', '$', 'api', 'floatTag'])) return;
     const add = (s) => { s = s.replace(/&\w+;/g, ' ').trim(); if (/\p{L}{3,}/u.test(s) && !SAME.test(s)) out.push(s); };
-    const html = n.type === 'TemplateElement' ? n.value.cooked : n.type === 'Literal' && typeof n.value === 'string' ? n.value : null;
+    // a template counts whole, with a gap where each value goes: the text can come after an icon or a number
+    const html = n.type === 'TemplateLiteral' ? n.quasis.map((q) => q.value.cooked).join('\0') : n.type === 'Literal' && typeof n.value === 'string' ? n.value : null;
     if (html == null) return;
-    // what is written between tags, and the attributes people read
-    for (const m of html.matchAll(/<(?:b|p|h\d|span|small|em|button|div|li|label|option|td|th|strong|kbd|i|u)\b[^<>]*>([^<>$]+)/g)) add(m[1]);
-    for (const m of html.matchAll(/\b(?:title|placeholder|aria-label|alt)="([^"$]+)/g)) add(m[1]);
-    // el.title = '…', el.textContent = '…', toast('…'), hint('…')
+    const words = (x) => x.split('\0').forEach(add);
+    if (/<\/?[a-z][^>]*>/.test(html) && !/#include|void main/.test(html)) {
+      for (const m of html.matchAll(/\b(?:title|placeholder|aria-label|alt)="([^"]+)/g)) words(m[1]);
+      html.split(/<[^>]*>/).forEach(words); // what is left between tags
+      return;
+    }
+    // el.title = '…', el.innerHTML = '…', toast('…'), hint('…')
     const p = up[0], shown = up.find((x) => x.type === 'AssignmentExpression' || x.type === 'CallExpression' || /Function|Statement/.test(x.type));
-    if (/[<{]/.test(html) || p?.type === 'BinaryExpression' && /^[!=]==?$/.test(p.operator) || p?.type === 'MemberExpression') return;
-    if (shown?.type === 'AssignmentExpression' && ['title', 'textContent', 'innerText', 'placeholder', 'ariaLabel'].includes(shown.left.property?.name) && !up.includes(shown.left)) add(html);
-    if (shown?.type === 'CallExpression' && /^(toast|hint|banner|addScore)$/.test(shown.callee.property?.name || shown.callee.name) && /\s|[A-Z]{2}/.test(html)) add(html);
+    if (!/\s|^[A-Z]/.test(html) || /[<{]/.test(html) || p?.type === 'BinaryExpression' && /^[!=]==?$/.test(p.operator) || p?.type === 'MemberExpression') return;
+    if (shown?.type === 'AssignmentExpression' && ['title', 'textContent', 'innerText', 'innerHTML', 'placeholder', 'ariaLabel'].includes(shown.left.property?.name) && !up.includes(shown.left)) words(html);
+    if (shown?.type === 'CallExpression' && /^(toast|hint|banner|addScore|fillText|setAttribute)$/.test(shown.callee.property?.name || shown.callee.name)) words(html);
   });
   return out;
 };
 test('no text of the page skips say()', () => {
-  assert.deepEqual(looseText("el.title = 'Reload now'; el.innerHTML = `<b>${a}</b><p>Some text</p><i title=\"A tip\"></i>`; ui.toast('All saved', 'done')"), ['Reload now', 'Some text', 'A tip', 'All saved'], 'the check sees them');
+  assert.deepEqual(looseText("el.title = 'Reload now'; el.innerHTML = `<b>${a}</b><p>Some text</p><i title=\"A tip\"></i>`; ui.toast('All saved', 'done')"), ['Reload now', 'A tip', 'Some text', 'All saved'], 'the check sees them');
+  assert.deepEqual(looseText("el.innerHTML = `<button>${icon('x')} Reload all</button><b>${n} sessions</b><p><b>${n}</b> cars parked</p>`; b.innerHTML = 'Nothing to see'; g.fillText('No game', 0, 0)"), ['Reload all', 'sessions', 'cars parked', 'Nothing to see', 'No game'], 'also after a value');
   assert.deepEqual(looseText("el.title = say('Reload now'); el.innerHTML = `<b class=\"some\">${say('x')}</b>`; ui.toast(say('All saved'), 'done')"), [], 'and lets the good ones through');
-  for (const f of pages()) assert.deepEqual(looseText(read(f)), [], f);
+  assert.deepEqual(pages().flatMap((f) => looseText(read(f)).map((x) => `${f}: ${x}`)), []);
 });
 
 const FROM_SERVER = ['activity', 'held', 'error', 'source'];
@@ -91,7 +96,7 @@ const bare = (src) => {
     if (n.type !== 'MemberExpression' || !FROM_SERVER.includes(n.property.name) || within(n, up, ['ts'])) return;
     const p = up[0];
     if (p.type === 'AssignmentExpression' && p.left === n || p.type === 'UnaryExpression' || p.type === 'Property' && p.key.name === n.property.name) return; // written, asked or handed over
-    if (p.type === 'ConditionalExpression' && p.test === n || p.type === 'BinaryExpression' || p.type === 'MemberExpression' || p.type === 'CallExpression' && p.callee === n) return;
+    if (['ConditionalExpression', 'IfStatement'].includes(p.type) && p.test === n || p.type === 'LogicalExpression' && p.operator === '&&' && p.left === n || p.type === 'BinaryExpression' || p.type === 'MemberExpression' || p.type === 'CallExpression' && p.callee === n) return;
     if (/^(e|err|console)$/.test(n.object.name)) return; // the browser's own errors
     out.push(src.slice(n.start, n.end));
   });
@@ -99,7 +104,11 @@ const bare = (src) => {
 };
 test('what comes from the server goes through ts()', () => {
   assert.deepEqual(bare('esc(k.error); x.t = ts(a.activity); y = a.activity'), ['k.error', 'a.activity'], 'the check sees them');
+  assert.deepEqual(bare('if (k.error) f(); k.error && f()'), [], 'asking is not showing');
   for (const f of pages().filter((x) => !x.endsWith('demo.js'))) assert.deepEqual(bare(read(f)), [], f);
+  // the chat: here `text` can be the server's or somebody's, so each place is named
+  for (const place of ['ts(ev.text))}</span>', "bubble('tool', ts(ev.text))", 'ts(o.label)', 'ts(x.text)']) assert.ok(read('src/modals.js').includes(place), place);
+  assert.ok(read('src/ui.js').includes('esc(s.nick)'), 'the name of a subagent shows next to what it does');
   for (const f of pages()) assert.doesNotMatch(read(f), /'(es|en)-[A-Z]{2}'/, `${f}: numbers, dictation and voice follow the language chosen`);
 });
 
@@ -153,7 +162,7 @@ test('what the server says is recognised, with what it carries inside', () => {
     ['Its subagent Nova: Reading a.js', 'Su subagente Nova: Leyendo a.js'], ['Reading Final report.pdf', 'Leyendo Final report.pdf'],
     ['Finished: Reading is done', 'Ha terminado: Reading is done'], ['Asked you a question', 'Te ha hecho una pregunta'], ['Could not start codex: spawn ENOENT', 'No se pudo lanzar codex: spawn ENOENT'],
     // written by an agent or a person: as it is
-    ['Reading the whole config first', 'Reading the whole config first'], ['I finished', 'I finished'], ['toString', 'toString'],
+    ['Reading the whole config first', 'Reading the whole config first'], ['Reading the config before I touch app.js', 'Reading the config before I touch app.js'], ['I finished', 'I finished'], ['toString', 'toString'],
   ]) assert.equal(ts(en), to);
   assert.equal(ts(undefined), undefined);
   assert.doesNotThrow(() => ts('Its subagent: '.repeat(20_000)));
