@@ -20,7 +20,7 @@ export function markdown(src) {
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
     .replace(/\[\[([^\]|#[\u0000]+)(?:#[^\]|[]*)?(?:\|([^\][]+))?\]\]/g, (_, t, label) => keep(`<a class="wl" data-wl="${t.trim()}">${label || t}</a>`))
-    .replace(/\[([^\][]+)\]\(([^)\s\u0000]+)\)/g, (_, label, href) => {
+    .replace(/\[([^\][]+)\]\(([^)\s[\u0000]+)\)/g, (_, label, href) => {
       if (/^https?:\/\//.test(href)) return keep(`<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`);
       if (/\.md(#.*)?$/.test(href)) return keep(`<a class="wl" data-wl="${href.replace(/\.md(#.*)?$/, '')}">${label}</a>`);
       return label;

@@ -24,9 +24,12 @@ test('ni con miles de mezclas', () => {
 });
 
 test('una nota enorme hecha a mala idea no congela la pestaña', () => {
-  const t = performance.now();
-  markdown('[[a#'.repeat(100_000)); // con la regla de antes, más de 10 segundos
-  assert.ok(performance.now() - t < 3000);
+  // sin cerrar nunca lo que abren: con una regla que vuelva a leer hasta el final desde cada uno, tardan minutos
+  for (const bit of ['[[a#', '[[a|', '[[a', '[a](', '[a', '`a', '**a', '*a ', '```', '| a ']) {
+    const t = performance.now();
+    markdown(bit.repeat(100_000));
+    assert.ok(performance.now() - t < 3000, bit);
+  }
 });
 
 test('lo normal se sigue viendo bien', () => {

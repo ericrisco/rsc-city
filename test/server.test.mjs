@@ -19,7 +19,7 @@ fs.mkdirSync(path.join(project, '.git')); // que cuente como proyecto propio
 const env = {
   ...process.env,
   RSC_CITY_CLAUDE_DIR: dir('claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'),
-  PATH: [dir('bin'), '/usr/bin', '/bin'].join(path.delimiter), // sin el resto: ni por error se lanza tu claude o tu codex
+  PATH: dir('bin'), // nada más: ni por error se lanza tu claude o tu codex
 };
 
 const freePort = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
@@ -46,7 +46,7 @@ Object.assign(process.env, env); // lo que se importa aquí tampoco mira tus car
 
 before(async () => {
   // no lee el mensaje: dice lo suyo y se cierra
-  fs.writeFileSync(path.join(tmp, 'bin', 'claude'), `#!/bin/sh\n[ -f '${says}' ] && cat '${says}'\n[ -f '${later}' ] && sleep 0.2 && cat '${later}'\nexit 1\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(tmp, 'bin', 'claude'), `#!/bin/sh\n[ -f '${says}' ] && /bin/cat '${says}'\n[ -f '${later}' ] && /bin/sleep 0.2 && /bin/cat '${later}'\nexit 1\n`, { mode: 0o755 });
   fs.mkdirSync(path.join(env.RSC_CITY_CLAUDE_DIR, 'p'));
   fs.writeFileSync(path.join(env.RSC_CITY_CLAUDE_DIR, 'p', 'sesion-1.jsonl'), JSON.stringify({
     type: 'assistant', cwd: project, timestamp: new Date().toISOString(),
