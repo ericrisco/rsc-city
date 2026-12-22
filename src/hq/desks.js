@@ -1,8 +1,8 @@
-// Mesas: la pantalla de cada agente (su estado) y una pantalla más por cada subagente.
+// Desks: each agent's screen (its status) and one more screen per subagent.
 import * as THREE from 'three';
 import { COLORS, mat, box, at, rng, tween, ease, neonBox } from '../kit.js';
 
-// texturas de pantalla compartidas por estado
+// screen textures shared by status
 const screenMats = {};
 export function screenMaterial(status) {
   if (screenMats[status]) return screenMats[status];
@@ -42,8 +42,8 @@ export function screenMaterial(status) {
   return screenMats[status];
 }
 
-// --- pantallas de subagentes ---
-// Alrededor de la pantalla principal: dos laterales en ángulo y una fila encima.
+// --- subagent screens ---
+// Around the main screen: two angled side ones and a row above.
 const SUB_SLOTS = [
   [-0.66, 1.24, 0.1, 0.5], [0.66, 1.24, 0.1, -0.5],
   [-0.37, 1.66, 0.2, 0], [0, 1.66, 0.2, 0], [0.37, 1.66, 0.2, 0],
@@ -82,7 +82,7 @@ function subScreenMaterial(i) {
   }
   return subMats[i];
 }
-// el código de las pantallas de subagentes se desplaza (llamar en cada frame)
+// the code on the subagent screens scrolls (call it every frame)
 export function tickScreens(dt) {
   subMats.forEach((m, i) => { m.map.offset.y = (m.map.offset.y + dt * (0.06 + (i % 3) * 0.02)) % 1; });
 }

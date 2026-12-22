@@ -1,4 +1,4 @@
-/* ---- panel «Memoria» (debajo del botón Páramo) ---- */
+/* ---- "Memory" panel (below the Wasteland button) ---- */
 .mempanel { position: absolute; top: 196px; right: 18px; z-index: 4; width: 214px; border-radius: 14px; padding: 0; overflow: hidden; color: var(--ink); transition: opacity .4s, transform .4s; }
 .memhead { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; font: 600 13px/1 'Inter', system-ui, sans-serif; }
 .memhead svg { color: var(--muted); flex: none; }

@@ -1,5 +1,5 @@
-// Ventana de un proyecto: a la izquierda el equipo (quién es quién y qué hace ahora), a la derecha
-// el tablón. Una tarjeta se encarga con su botón o arrastrándola encima de un trabajador.
+// Window of a project: on the left the team (who is who and what they are doing now), on the right
+// the board. A card is assigned with its button or by dragging it onto a worker.
 import { icon } from './icons.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { agentName } from './ui.js';
@@ -53,7 +53,7 @@ export function openBoardModal(project, { demo, where, onAgent, onNewAgent, onTa
 
   function render(next) {
     p = next;
-    if (drag || editing) return; // no se mueve nada bajo el ratón ni mientras escribes
+    if (drag || editing) return; // nothing moves under the mouse or while you type
     const cols = boardOf(p);
     const team = [...p.agents].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.lastActivity - a.lastActivity);
     const teamHtml = team.map((a) => `<li data-agent="${esc(a.id)}" class="${a.status}${free(a) ? ' free' : ''}" tabindex="0" title="Abrir su chat">
@@ -83,7 +83,7 @@ export function openBoardModal(project, { demo, where, onAgent, onNewAgent, onTa
     $('.count').textContent = `${p.agents.length} agente${p.agents.length === 1 ? '' : 's'}`;
   }
 
-  // ---------- a quién se la encargo ----------
+  // ---------- who to assign it to ----------
   const turn = (a) => { const n = queueOf(p, a.id).filter((t) => !t.held).length; return free(a) && !n ? where(a.id) || 'Libre' : `A su cola (${n + 1}.ª)`; };
   function closePicker() { picker?.remove(); picker = null; }
   function pick(id, anchor) {
@@ -98,14 +98,14 @@ export function openBoardModal(project, { demo, where, onAgent, onNewAgent, onTa
       <p>Quien está libre empieza en cuanto elijas. Quien está ocupado la coge al acabar, en su misma conversación.</p>`;
     m.appendChild(picker);
     picker.style.left = Math.min(innerWidth - 312, r.left) + 'px';
-    const box = m.getBoundingClientRect(); // la ventana tiene transform: lo fijo cuelga de ella
+    const box = m.getBoundingClientRect(); // the window has a transform: fixed elements hang from it
     picker.style.top = Math.max(box.top + 12, Math.min(box.bottom - picker.offsetHeight - 12, r.bottom + 6)) + 'px';
     picker.style.left = parseFloat(picker.style.left) - box.left + 'px'; picker.style.top = parseFloat(picker.style.top) - box.top + 'px'; picker.style.position = 'absolute';
     picker.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) give(id, b.dataset.who ? p.agents.find((a) => a.id === b.dataset.who) : null, b.dataset.new); });
     picker.querySelector('button').focus();
   }
 
-  // ---------- eventos ----------
+  // ---------- events ----------
   const form = $('.badd'), text = form.querySelector('textarea'), tag = form.querySelector('input');
   form.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
   form.addEventListener('submit', async (e) => {
@@ -143,7 +143,7 @@ export function openBoardModal(project, { demo, where, onAgent, onNewAgent, onTa
   m.addEventListener('drop', (e) => {
     const s = drag && spot(e), id = drag;
     if (!s) return;
-    e.preventDefault(); dropped(); // sin esperar a dragend: si la tarjeta se repinta antes, no llega
+    e.preventDefault(); dropped(); // do not wait for dragend: if the card is repainted first, it never arrives
     if (s.dataset.agent) give(id, p.agents.find((a) => a.id === s.dataset.agent));
     else if (s.dataset.col === 'doing') pick(id, s.querySelector('h4'));
     else if ((p.tasks.find((t) => t.id === id)?.state || '').replace('queued', 'todo') !== s.dataset.col) act('move', { id, state: s.dataset.col });

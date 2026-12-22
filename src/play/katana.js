@@ -1,4 +1,4 @@
-// Katana del modo juego: el arma, la estela del tajo y el corte en dos (estilo dibujo: chispas, sin sangre).
+// Play mode's katana: the weapon, the trail of the slash and the cut in two (cartoon style: sparks, no blood).
 import * as THREE from 'three';
 import { neon } from '../kit.js';
 
@@ -7,7 +7,7 @@ export function makeKatana() {
   const steel = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.18 });
   const wrap = new THREE.MeshStandardMaterial({ color: 0x1b1b24, roughness: 0.8 });
   const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.8, roughness: 0.3 });
-  // empuñadura (tsuka) con el trenzado en rombos
+  // hilt (tsuka) with the diamond wrapping
   const tsuka = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.42, 8), wrap);
   tsuka.position.y = 0.0;
   g.add(tsuka);
@@ -20,14 +20,14 @@ export function makeKatana() {
   const kashira = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.04, 8), gold);
   kashira.position.y = -0.23;
   g.add(kashira);
-  // guarda (tsuba) y collar (habaki)
+  // guard (tsuba) and collar (habaki)
   const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 10), gold);
   tsuba.position.y = 0.225;
   g.add(tsuba);
   const habaki = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.03), gold);
   habaki.position.y = 0.27;
   g.add(habaki);
-  // hoja curvada: varios tramos que se inclinan un poco
+  // curved blade: several sections that tilt a little
   const blade = new THREE.Group();
   const SEG = 6, L = 1.05;
   for (let i = 0; i < SEG; i++) {
@@ -37,13 +37,13 @@ export function makeKatana() {
     seg.position.set(0, 0.3 + (t0 + 0.5 / SEG) * L, -Math.pow(t0, 2) * 0.09);
     seg.rotation.x = t0 * 0.18;
     blade.add(seg);
-    // filo que brilla (con el bloom se ve la línea de luz)
+    // glowing edge (with bloom you see the line of light)
     const edge = new THREE.Mesh(new THREE.BoxGeometry(0.006, L / SEG + 0.01, 0.008), neon(0xbfeaff, 1.6));
     edge.position.set(0, seg.position.y, seg.position.z + w / 2);
     edge.rotation.x = seg.rotation.x;
     blade.add(edge);
   }
-  // punta
+  // tip
   const tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 4), steel);
   tip.position.set(0, 0.3 + L + 0.05, -0.1);
   tip.rotation.x = 0.2;
@@ -53,7 +53,7 @@ export function makeKatana() {
   return g;
 }
 
-// estela del tajo: un arco de luz que se desvanece
+// trail of the slash: an arc of light that fades
 const trailGeo = new THREE.RingGeometry(1.2, 2.5, 24, 1, -Math.PI * 0.42, Math.PI * 0.84);
 export function slashTrail(scene, pos, yaw, fx) {
   const m = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xcff4ff).multiplyScalar(2.2), transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
@@ -64,7 +64,7 @@ export function slashTrail(scene, pos, yaw, fx) {
   fx.push({ trail: m, life: 0.22, max: 0.22 });
 }
 
-// partir a alguien en dos: usa person.split() si existe; si no, sale volando entero
+// cutting someone in two: uses person.split() if it exists; if not, they fly off whole
 export function cutPerson(scene, person, dir, r) {
   const v = (up, side) => new THREE.Vector3(dir.x * 3 + (r() - 0.5) * 3 + side.x, up, dir.z * 3 + (r() - 0.5) * 3 + side.z);
   const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(2);

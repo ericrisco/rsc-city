@@ -1,6 +1,6 @@
-// «Medieval» → la comarca: la villa amurallada queda rodeada por un foso con puentes de madera en
-// cada calle; fuera, prados, bosques, granjas con campos, molinos de viento que giran, aldeas con
-// capilla, ruinas, castillos en lo alto de las colinas y ríos con puentes de madera.
+// "Medieval" → the shire: the walled town is surrounded by a moat with wooden bridges on
+// every street; outside, meadows, forests, farms with fields, turning windmills, hamlets with a
+// chapel, ruins, castles on top of the hills and rivers with wooden bridges.
 import * as THREE from 'three';
 import { fbm, smooth, lerp, rand, hash2 } from './noise.js';
 import { template, rgb, mix, tintOf } from './geo.js';
@@ -45,7 +45,7 @@ export function medievalBiome(seed, bounds) {
     if (h > 20) return mix(M.grassDark, M.rock, smooth(20, 36, h) * 0.6);
     const fk = farmK(x, z);
     if (fk > 0.54 && f < 0.5 && d > 40) {
-      // campos en franjas largas (openfield)
+      // fields in long strips (openfield)
       const a = hash2(Math.floor(x / 260), Math.floor(z / 260), seed) * Math.PI;
       const u = x * Math.cos(a) + z * Math.sin(a), v = -x * Math.sin(a) + z * Math.cos(a);
       const fu = Math.floor(u / 70), fv = Math.floor(v / 14);
@@ -55,7 +55,7 @@ export function medievalBiome(seed, bounds) {
     return mix(M.grass, M.grassDry, tint(x * 0.012, z * 0.012) * 0.9);
   }
 
-  // ---------- plantillas ----------
+  // ---------- templates ----------
   const LEAF = [0x5f8f3e, 0x6e9e45, 0x557f38, 0x7aa64c];
   const tOak = (v) => template('m-oak-' + v, (b) => {
     b.cyl(0.25, 0.35, 1.8, 5, 0x6b4a2e, 0, 0.9, 0);
@@ -140,12 +140,12 @@ export function medievalBiome(seed, bounds) {
         b.box(1, 1, 1, dk, w > d ? x + t : x, H + 0.5, w > d ? z : z + t);
       }
     }
-    b.box(4, 5, 1, 0x4a2f1c, 0, 2.5, S + 1); // puerta
+    b.box(4, 5, 1, 0x4a2f1c, 0, 2.5, S + 1); // door
     for (const [x, z] of [[-S, -S], [S, -S], [-S, S], [S, S]]) {
       b.cyl(3, 3.4, H + 5, 10, st, x, (H + 5) / 2, z);
       b.add(coneGeo(3.6, 5, 10), 0x5d6168, x, H + 7.5, z);
     }
-    b.box(11, 18, 11, 0xc6bba6, -2, 9, -2); // torre del homenaje
+    b.box(11, 18, 11, 0xc6bba6, -2, 9, -2); // keep
     for (let k = 0; k < 4; k++) for (let q = 0; q < 4; q++) b.box(1.2, 1.2, 1.2, dk, -2 - 5 + k * 3.33 + (q % 2 ? 0 : 0), 18.6, q < 2 ? -7.4 : 3.4);
     for (const [x, z] of [[-6.5, -6.5], [2.5, 2.5]]) b.cyl(1.6, 1.6, 22, 8, st, x, 11, z);
     b.add(coneGeo(2, 4, 8), 0x5d6168, -6.5, 24, -6.5);
@@ -168,14 +168,14 @@ export function medievalBiome(seed, bounds) {
     for (const y of [0.45, 0.9]) b.box(8.2, 0.1, 0.1, 0x8a5a34, 0, y, 0);
   });
 
-  // ---------- rasgos ----------
+  // ---------- features ----------
   const feats = macroFeatures(190, 41, seed, (mi, mj, x, z, r) => {
     const d = rectDist(bounds, x, z);
     if (d < 90) return null;
     const h = natural(x, z, d);
     if (h < WATER + 1.5) return null;
     const roll = r();
-    // castillo: en lo alto (busca el punto más alto cerca)
+    // castle: up high (looks for the highest point nearby)
     if (h > 10 && roll < 0.35) {
       let bx = x, bz = z, bh = h;
       for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, tx = x + Math.cos(a) * 40, tz = z + Math.sin(a) * 40, th = natural(tx, tz, rectDist(bounds, tx, tz)); if (th > bh) { bh = th; bx = tx; bz = tz; } }
@@ -209,7 +209,7 @@ export function medievalBiome(seed, bounds) {
         else if (bl.k < 0.35 && bl.main) { props.stamp(tTimber(Math.floor(bl.k * 30)), bl.x, y, bl.z, bl.ry); ctx.obst(bl.x, bl.z, 4.3); }
         else { props.stamp(tCottage(Math.floor(bl.k * 12)), bl.x, y, bl.z, bl.ry); ctx.obst(bl.x, bl.z, 4); }
       }
-      // pozo en la plaza
+      // well in the square
       const wx = tz.n.x + 8, wz = tz.n.z + 8;
       if (ctx.inChunk(wx, wz) && ctx.gap(wx, wz) > 1.5) { props.stamp(tWell(), wx, ctx.H(wx, wz), wz, 0.3); ctx.obst(wx, wz, 1.3); }
     }
@@ -268,13 +268,13 @@ export function medievalBiome(seed, bounds) {
     color: (k) => (k === 'highway' || k === 'ring' ? M.roadHw : M.road),
     junction: M.roadHw,
     marks(rd, mark) {
-      // rodadas de carro (más oscuras) en los caminos de tierra; las calzadas empedradas, con bordillo
+      // cart tracks (darker) on the dirt roads; the cobbled ones, with a kerb
       if (rd.kind === 'highway' || rd.kind === 'ring') { mark(-rd.halfW + 0.25, 0.4, rgb(0x8f8574), false); mark(rd.halfW - 0.25, 0.4, rgb(0x8f8574), false); }
       else { mark(-1.1, 0.5, M.dirtDark, false); mark(1.1, 0.5, M.dirtDark, false); }
     },
     bridge({ i, L0, R0, L1, R1, props, water }) {
       const ref = [(L0[0] + R1[0]) / 2, L0[1] - 0.3, (L0[2] + R1[2]) / 2];
-      // tablero de madera, vigas y barandilla
+      // wooden deck, beams and railing
       props.quadOut([L0[0], L0[1] + 0.02, L0[2]], [L1[0], L1[1] + 0.02, L1[2]], [R1[0], R1[1] + 0.02, R1[2]], [R0[0], R0[1] + 0.02, R0[2]], M.wood, [ref[0], ref[1] - 3, ref[2]]);
       skirt(props, L0, L1, 0.6, M.woodDark, ref);
       skirt(props, R0, R1, 0.6, M.woodDark, ref);
@@ -292,7 +292,7 @@ export function medievalBiome(seed, bounds) {
     fade: { color: 0xf2d2a4, near: 250, far: 440 },
     natural, ground, populate, road,
     ambient: ({ group, mats }) => birdFlocks({ group, mats, color: 0x2a2522, seed: seed + 2 }),
-    // foso alrededor de la muralla
+    // moat around the wall
     nearCity(h, d) { const c = smooth(0.5, 4, d) * (1 - smooth(10, 16, d)); return lerp(h, -4.5, c); },
   };
 }

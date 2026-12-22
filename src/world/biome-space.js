@@ -1,7 +1,7 @@
-// «Puerto espacial» → el vacío: la plataforma de la ciudad queda rodeada por un anillo de autopista
-// de neón; de él salen autopistas elevadas (skyways) que suben y bajan entre islas flotantes
-// (asteroides con la cara de arriba pavimentada) con cúpulas, cristales, antenas y hangares.
-// Fuera de las autopistas y las islas no hay nada: surfaceAt = 'void'.
+// "Spaceport" → the void: the city platform is surrounded by a ring of neon motorway;
+// elevated motorways (skyways) leave from it, going up and down between floating islands
+// (asteroids with their top face paved) with domes, crystals, antennas and hangars.
+// Away from the motorways and the islands there is nothing: surfaceAt = 'void'.
 import { smooth, rand, seedOf, hash2 } from './noise.js';
 import { template, rgb, mix } from './geo.js';
 import { boxGeo, icoGeo, coneGeo } from '../themes/urban/parts.js';
@@ -63,11 +63,11 @@ export function spaceBiome(seed) {
     const ref = [n.x, top - R * 0.4, n.z];
     for (let k = 0; k < N; k++) {
       const [ax, az] = ring[k], [bx, bz] = ring[(k + 1) % N];
-      // cubierta
+      // deck
       props.tri(n.x, top, n.z, bx, top, bz, ax, top, az, ...(k % 2 ? S.deck : mix(S.deck, S.edge, 0.25)));
-      // canto metálico
+      // metal edge
       skirt(props, [ax, top, az], [bx, top, bz], 1.2, S.edge, ref);
-      // panza de roca: dos anillos y la punta
+      // rock belly: two rings and the tip
       const k1 = 0.9, k2 = 0.55 + hash2(n.i * 31 + k, n.j, seed) * 0.15;
       const y1 = top - 1.2, y2 = top - R * 0.45, y3 = top - R * (0.9 + n.r * 0.5);
       const A1 = [n.x + (ax - n.x) * k1, y1 - 0.6, n.z + (az - n.z) * k1], B1 = [n.x + (bx - n.x) * k1, y1 - 0.6, n.z + (bz - n.z) * k1];
@@ -77,11 +77,11 @@ export function spaceBiome(seed) {
       props.quadOut([ax, y1, az], [bx, y1, bz], B1, A1, S.hull, ref);
       props.quadOut(A1, B1, B2, A2, rc, ref);
       props.tri(A2[0], A2[1], A2[2], B2[0], B2[1], B2[2], tip[0], tip[1], tip[2], ...S.rock[(k + 1) % 4]);
-      // borde de neón
+      // neon edge
       const g = k % 4 === 0 ? S.orange : S.cyan;
       rail(glow, [ax, top, az], [bx, top, bz], 0.12, 0.16, g, -0.02);
     }
-    // contenido: según el nodo
+    // contents: depending on the node
     const free = (x, z, rad) => ctx.gap(x, z) > rad + 1 && Math.hypot(x - n.x, z - n.z) < R - rad - 1.5;
     const placed = [];
     const ok = (x, z, rad) => free(x, z, rad) && placed.every((p) => Math.hypot(p[0] - x, p[1] - z) > p[2] + rad + 1);
@@ -107,7 +107,7 @@ export function spaceBiome(seed) {
   function* populate(ctx) {
     for (const n of ctx.nodesIn()) island(ctx, n);
     yield;
-    // asteroides de adorno, lejos de las autopistas
+    // decorative asteroids, away from the motorways
     const r = ctx.r;
     const count = Math.floor(r() * 4);
     for (let k = 0; k < count; k++) {
@@ -126,7 +126,7 @@ export function spaceBiome(seed) {
       if (rd.kind === 'highway' || rd.kind === 'ring') { mark(-rd.halfW / 2, 0.14, S.dash, true); mark(rd.halfW / 2, 0.14, S.dash, true); }
       else mark(0, 0.14, S.dash, true);
     },
-    // todas las autopistas van colgadas en el vacío: canto, panza y bordes de neón
+    // all the motorways hang in the void: edge, belly and neon borders
     edges({ road: rd, L0, R0, L1, R1, props, glow }) {
       const ref = [(L0[0] + R1[0]) / 2, L0[1] - 0.5, (L0[2] + R1[2]) / 2];
       skirt(props, L0, L1, 0.8, S.edge, ref);
@@ -135,7 +135,7 @@ export function spaceBiome(seed) {
       const g = rd.kind === 'road' ? S.violet : rd.kind === 'ring' ? S.orange : S.cyan;
       rail(glow, L0, L1, 0.14, 0.12, g, 0.02);
       rail(glow, R0, R1, 0.14, 0.12, g, 0.02);
-      // franja de luz debajo
+      // strip of light underneath
       rail(glow, [(L0[0] + R0[0]) / 2, L0[1] - 0.86, (L0[2] + R0[2]) / 2], [(L1[0] + R1[0]) / 2, L1[1] - 0.86, (L1[2] + R1[2]) / 2], 0.05, 0.3, g, 0);
     },
   };

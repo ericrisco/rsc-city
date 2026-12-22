@@ -1,13 +1,13 @@
-// Modo pistola: dentro de una empresa, un disparo a un agente lo «mata» y pregunta si
-// de verdad lo eliminamos (su sesión va a la papelera). Aquí vive lo visual, el sonido
-// y la ventana de confirmación; main.js decide a quién y hace el borrado.
+// Gun mode: inside a zone, a shot at an agent "kills" it and asks whether
+// we really remove it (its session goes to the trash). The visuals, the sound
+// and the confirmation window live here; main.js decides who and does the deletion.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import './kill.css';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// icono propio: punto de mira
+// our own icon: crosshair
 export const SIGHT_SVG = (size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>`;
 const CURSOR = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' fill='none' stroke-linecap='round'><g stroke='#000' stroke-width='4' opacity='.55'><circle cx='16' cy='16' r='9'/><path d='M16 3v6M16 23v6M3 16h6M23 16h6'/></g><g stroke='#ff4d4d' stroke-width='2'><circle cx='16' cy='16' r='9'/><path d='M16 3v6M16 23v6M3 16h6M23 16h6'/></g><circle cx='16' cy='16' r='1.6' fill='#ff4d4d'/></svg>`)}") 16 16, crosshair`;
 
@@ -31,7 +31,7 @@ export function createKill({ scene, camera, onToggle }) {
     onToggle?.(on);
   }
 
-  // disparo sintetizado: golpe seco + cola
+  // synthesised shot: dry hit + tail
   function bang() {
     try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
     if (ctx.state === 'suspended') ctx.resume();
@@ -52,7 +52,7 @@ export function createKill({ scene, camera, onToggle }) {
   const tracerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(4), toneMapped: false, transparent: true });
   const flashGeo = new THREE.SphereGeometry(1, 10, 8);
 
-  // disparo a una persona: trazadora desde el lado de la cámara, fogonazo y «¡PUM!»
+  // shot at a person: tracer from the camera side, muzzle flash and "BANG!"
   function shoot(person) {
     const target = new THREE.Vector3();
     person.root.getWorldPosition(target);
@@ -96,7 +96,7 @@ export function createKill({ scene, camera, onToggle }) {
     }
   }
 
-  // ventana: «Has matado al agente…» → true (eliminar) / false (perdonarlo)
+  // window: "You killed agent…" → true (remove) / false (spare it)
   function confirmKill({ name, prompt, working }) {
     return new Promise((resolve) => {
       const back = document.createElement('div');

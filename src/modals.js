@@ -1,4 +1,4 @@
-// Ventanas sobre la ciudad: hablar con un agente, ver todos los proyectos y leer una nota del cerebro.
+// Windows over the city: talk to an agent, see every project and read a note from the brain.
 import { icon } from './icons.js';
 import { markdown } from './markdown.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
@@ -10,8 +10,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmt = (n) => Number(n || 0).toLocaleString('es-ES');
 const logo = (p) => `/logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
 
-// ---------- llamadas al servidor (con el token que el servidor pone en la página) ----------
-// El token cambia cada vez que arranca el servidor: si la página es de antes, lo vuelve a pedir y reintenta.
+// ---------- calls to the server (with the token the server puts in the page) ----------
+// The token changes every time the server starts: if the page is older, it asks for it again and retries.
 async function refreshToken() {
   try {
     const html = await (await fetch('/', { cache: 'no-store' })).text();
@@ -32,7 +32,7 @@ export async function api(path, body, retried = false) {
   return res;
 }
 
-// ---------- marco común ----------
+// ---------- common frame ----------
 let current = null;
 export const modalOpen = () => !!current;
 
@@ -60,7 +60,7 @@ export function closeModal() {
 }
 
 // ============================================================
-// Hablar con un agente
+// Talk to an agent
 // ============================================================
 const DEMO_MODELS = {
   claude: [{ id: '', label: 'El de la sesión' }, { id: 'claude-opus-5-5', label: 'Opus 5.5' }, { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { id: 'claude-haiku-5-5', label: 'Haiku 5.5' }],
@@ -86,15 +86,15 @@ function demoInfo(agent) {
 }
 
 export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onDeleted, onBusy, onTag, onCreated, toast } = {}) {
-  // agent puede ser null: agente nuevo en el proyecto
+  // agent can be null: a new agent in the project
   const isNew = !agent;
   let provider = agent?.provider || 'claude';
   let sessionId = agent?.id || null;
   let fresh = isNew;
   let busy = false;
   let reader = null;
-  let following = false; // sigue un envío que lanzaste y dejaste al cerrar la ventana
-  let rid = null; // identifica el envío en curso, para poder pararlo aunque aún no haya sesión
+  let following = false; // follows a request you launched and left when closing the window
+  let rid = null; // identifies the request in progress, so it can be stopped even without a session yet
   let info = null;
   let tag = agent?.tag || '';
   const tagHtml = () => (tag ? tagChip(tag) + icon('edit', { size: 12 }) : `${icon('tag', { size: 12 })} Poner etiqueta`);
@@ -154,7 +154,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   m.querySelector('.tagedit')?.addEventListener('click', (e) => { const b = e.currentTarget; onTag?.(agent.id, b, (t) => { tag = t; b.innerHTML = tagHtml(); }); });
   let tab = 'skills';
 
-  // indicador mientras el agente trabaja: logo, spinner y lo que está haciendo ahora
+  // indicator while the agent works: logo, spinner and what it is doing now
   function thinkingEl() {
     const d = document.createElement('div');
     d.className = 'msg thinking';
@@ -235,8 +235,8 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     if (following) follow();
   }
 
-  // Lo lanzaste tú desde la ciudad y cerraste la ventana: sigue trabajando.
-  // Al volver a abrirla, se ve en directo hasta que termina.
+  // You launched it from the city and closed the window: it keeps working.
+  // When you open it again, you see it live until it finishes.
   async function follow() {
     setBusy(true);
     let thinking = thinkingEl();
@@ -260,7 +260,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     if (current?.el?.contains(m)) { setBusy(false); warn(); }
   }
 
-  // ----- enviar -----
+  // ----- send -----
   async function sendMsg() {
     const text = input.value.trim();
     if (!text || busy) return;
@@ -339,7 +339,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     onEvent({ type: 'done', cost: 0.012, turns: 2 });
   }
 
-  // ----- dictado por voz -----
+  // ----- voice dictation -----
   let rec = null;
   function stopMic() { if (rec) { rec.onend = null; rec.stop(); rec = null; } $('.mic')?.classList.remove('on'); }
   function toggleMic() {
@@ -366,10 +366,10 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     $('.mic').classList.add('on');
   }
 
-  // ----- eventos -----
+  // ----- events -----
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); }
-    if (e.key !== 'Escape') e.stopPropagation(); // Esc cierra la ventana aunque estés escribiendo
+    if (e.key !== 'Escape') e.stopPropagation(); // Esc closes the window even while you type
   });
   $('.send').addEventListener('click', () => {
     if (!busy) return sendMsg();
@@ -432,7 +432,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
 }
 
 // ============================================================
-// Todos los proyectos
+// All the projects
 // ============================================================
 export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden = new Set(), onToggle } = {}) {
   const ORDER = ['help', 'working', 'done', 'idle', 'home'];
@@ -523,7 +523,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
 }
 
 // ============================================================
-// Ficha de una nota del cerebro
+// Card of a brain note
 // ============================================================
 export async function openNoteModal(project, noteId, { demo, graph, onFocus } = {}) {
   const m = openShell('note', `<div class="hint">Abriendo la nota…</div>`);

@@ -1,8 +1,8 @@
-// Barrios alrededor de la sede: casas y tiendas cerca, bloques medios y rascacielos al fondo,
-// plazas con terraza, mercados y un estadio. Todo lo dibuja el estilo activo (sus torres, tejados,
-// casas y parques) o piezas comunes teñidas con la paleta del estilo. Cada solar se hornea en
-// pocas mallas (mismo material = una malla) y deja apuntados los sitios para la vida de la calle:
-// bancos y sillas donde sentarse, corrillos, puestos con vendedor y paradas.
+// Districts around the HQ: houses and shops nearby, medium blocks and skyscrapers further away,
+// squares with terraces, markets and a stadium. Everything is drawn by the active style (its towers, roofs,
+// houses and parks) or by common parts tinted with the style's palette. Each lot is baked into
+// a few meshes (same material = one mesh) and notes down the places for street life:
+// benches and chairs to sit on, groups, stalls with a seller and bus stops.
 import * as THREE from 'three';
 import { T } from './theme.js';
 import { mat, neon, pick } from './kit.js';
@@ -10,9 +10,9 @@ import { Baker, boxGeo, coneGeo, icoGeo, bakeTree, bakeFlowerBed } from './theme
 import { mergeStatic, mergeExceptAnimated, canonMat } from './merge.js';
 
 const FLOOR_H = 2.6;
-const HALF = 9.2; // medio lado útil del solar (dentro de la acera por la que se camina)
+const HALF = 9.2; // usable half side of the lot (inside the pavement people walk on)
 
-// paleta de las piezas comunes, por estilo
+// palette of the common parts, per style
 const PALS = {
   urban: {
     pave: 0xeee8dc, paveB: 0xd8d0c2, edge: 0xbab3a6, wood: 0xc9925e, dark: 0x2e333c, metal: 0x5d646e,
@@ -41,7 +41,7 @@ const PALS = {
 };
 export const pal = () => PALS[T.id] || PALS.urban;
 
-// ---------- edificio de relleno: torre del estilo + su tejado, sin oficina ----------
+// ---------- filler building: tower of the style + its roof, no office ----------
 function filler(parent, x, z, W, floors, r, facing, life) {
   const g = new THREE.Group();
   const shell = new THREE.Group();
@@ -58,8 +58,8 @@ function filler(parent, x, z, W, floors, r, facing, life) {
   return 0.3 + floors * FLOOR_H + 1.2;
 }
 
-// ---------- tipos de solar ----------
-// cada uno recibe el grupo del solar (origen en el centro, suelo en y = 0) y devuelve obstáculos locales
+// ---------- types of lot ----------
+// each one gets the lot's group (origin at the centre, ground at y = 0) and returns local obstacles
 function towers(g, r, ctx, life, { min, max, big }) {
   const k = pal().floors;
   const fl = () => Math.max(1, Math.round((min + r() * (max - min)) * k));
@@ -71,7 +71,7 @@ function towers(g, r, ctx, life, { min, max, big }) {
     return obs;
   }
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    if (r() < 0.12) { // un hueco con árboles
+    if (r() < 0.12) { // a gap with trees
       const b = new Baker();
       for (let i = 0; i < 3; i++) bakeTree(b, r, sx * 4.6 + (r() - 0.5) * 4, 0, sz * 4.6 + (r() - 0.5) * 4, 0.8 + r() * 0.3);
       if (T.id === 'space' || T.id === 'mars') for (let i = 0; i < 3; i++) b.box(1.2, 0.5, 1.2, pal().edge, sx * 4.6 + (r() - 0.5) * 4, 0.25, sz * 4.6 + (r() - 0.5) * 4);
@@ -99,7 +99,7 @@ function houses(g, r, ctx, life) {
   return obs;
 }
 
-// plaza: suelo, monumento del estilo, bancos alrededor, terraza con mesas y árboles
+// square: ground, monument of the style, benches around, terrace with tables and trees
 function plaza(g, r, ctx, life, lot, animated) {
   const P = pal();
   const b = new Baker();
@@ -107,7 +107,7 @@ function plaza(g, r, ctx, life, lot, animated) {
   for (let i = -3; i <= 3; i++) b.box(0.12, 0.065, HALF * 2, P.paveB, i * 2.6, 0.033, 0);
   b.cyl(4.2, 4.2, 0.08, 24, P.paveB, 0, 0.05, 0);
   const obs = [];
-  // monumento en el centro
+  // monument in the centre
   if (T.id === 'urban') {
     b.cyl(3.0, 3.2, 0.6, 20, P.edge, 0, 0.3, 0);
     b.cyl(2.7, 2.7, 0.1, 20, P.water, 0, 0.58, 0);
@@ -118,12 +118,12 @@ function plaza(g, r, ctx, life, lot, animated) {
     jet.position.y = 3.4; jet.userData.keep = true; g.add(jet);
     animated.push((dt, t) => { jet.scale.y = 1 + Math.sin(t * 4 + lot.x) * 0.15; });
   } else if (T.id === 'medieval') {
-    b.cyl(1.6, 1.8, 0.9, 12, P.edge, 0, 0.45, 0); // pozo
+    b.cyl(1.6, 1.8, 0.9, 12, P.edge, 0, 0.45, 0); // well
     b.cyl(1.35, 1.35, 0.06, 12, P.water, 0, 0.85, 0);
     for (const s of [-1, 1]) b.box(0.18, 2.4, 0.18, P.wood, s * 1.4, 1.6, 0);
     b.box(3.2, 0.14, 0.2, P.wood, 0, 2.8, 0);
     for (const s of [-1, 1]) b.box(3.4, 0.1, 1.5, 0x5d6168, 0, 3.15, s * 0.55, s * 0.55);
-    b.box(1.6, 0.9, 1.6, P.edge, 5.5, 0.45, -5.5); // pedestal con estatua
+    b.box(1.6, 0.9, 1.6, P.edge, 5.5, 0.45, -5.5); // pedestal with a statue
     b.cyl(0.35, 0.45, 1.5, 6, 0x9c9282, 5.5, 1.65, -5.5);
     b.add(icoGeo(0.38, 0), 0x9c9282, 5.5, 2.65, -5.5);
   } else if (T.id === 'space') {
@@ -135,21 +135,21 @@ function plaza(g, r, ctx, life, lot, animated) {
     ring.rotation.x = Math.PI / 2; ring.position.y = 3.4; ring.userData.keep = true; g.add(ring);
     animated.push((dt) => { holo.rotation.y += dt * 0.6; holo.rotation.x += dt * 0.2; ring.rotation.z += dt * 0.9; });
   } else {
-    // Marte: monumento al primer aterrizaje (cohete pequeño sobre pedestal)
+    // Mars: monument to the first landing (small rocket on a pedestal)
     b.cyl(2.2, 2.6, 0.7, 12, P.edge, 0, 0.35, 0);
     b.cyl(0.45, 0.55, 3.4, 10, 0xebe5d8, 0, 2.4, 0);
     b.add(coneGeo(0.45, 1.2, 10), 0xe0622a, 0, 4.7, 0);
     for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; b.box(0.08, 1.0, 0.7, 0x3a3c42, Math.cos(a) * 0.55, 1.1, Math.sin(a) * 0.55, 0, -a); }
   }
   obs.push({ circle: true, x: 0, z: 0, r: 3.2 });
-  // bancos mirando al centro
+  // benches facing the centre
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8, R = 6.0;
     const x = Math.cos(a) * R, z = Math.sin(a) * R, ry = Math.atan2(-x, -z);
     bench(b, x, z, ry, P);
     life.seats.push(seatAt(lot, x, z, ry, 0.5));
   }
-  // terraza: mesas con sombrilla y sillas (esquina)
+  // terrace: tables with a parasol and chairs (corner)
   const tx = -6.2, tz = 6.2;
   for (let k = 0; k < 4; k++) {
     const x = tx + (k % 2) * 3.0, z = tz - Math.floor(k / 2) * 3.0;
@@ -163,7 +163,7 @@ function plaza(g, r, ctx, life, lot, animated) {
       life.seats.push(seatAt(lot, x + cx, z + cz + (cz > 0 ? 0.04 : -0.04), cz > 0 ? Math.PI : 0, 0.46, true));
     }
   }
-  // árboles en alcorques en las otras esquinas
+  // trees in planters in the other corners
   for (const [x, z] of [[7.6, 7.6], [7.6, -7.6], [-7.6, -7.6]]) { b.box(1.2, 0.08, 1.2, 0x6b4f3a, x, 0.08, z); bakeTree(b, r, x, 0.08, z, 0.9); }
   g.add(b.mesh());
   life.spots.push(spotAt(lot, 3.5, -3.5), spotAt(lot, -3.8, 2.2), spotAt(lot, 5.2, 4.5));
@@ -180,7 +180,7 @@ function bench(b, x, z, ry, P) {
   b.box(1.8, 0.4, 0.07, P.wood, px, 0.76, pz, -0.15, ry);
   for (const sx of [-0.75, 0.75]) { [px, pz] = L(sx, 0); b.box(0.08, 0.46, 0.5, P.dark, px, 0.23, pz, 0, ry); }
 }
-// sitio para sentarse (mundo): posición, hacia dónde mira y altura del asiento
+// place to sit (world): position, facing direction and seat height
 function seatAt(lot, x, z, ry, h, terrace = false) {
   return { pos: new THREE.Vector3(lot.x + x, 0.26, lot.z + z), yaw: ry, h, terrace, taken: null };
 }
@@ -188,7 +188,7 @@ function spotAt(lot, x, z, yaw = 0) {
   return { pos: new THREE.Vector3(lot.x + x, 0.26, lot.z + z), yaw, taken: null };
 }
 
-// mercado: dos filas de puestos con toldo, cajas y un pasillo en medio
+// market: two rows of stalls with awnings, crates and an aisle in between
 function market(g, r, ctx, life, lot) {
   const P = pal();
   const b = new Baker();
@@ -198,7 +198,7 @@ function market(g, r, ctx, life, lot) {
   for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
     const x = side * 5.2, z = -6.6 + k * 4.4;
     const col = pick(P.awn, r);
-    b.box(3.0, 0.9, 1.4, P.wood, x, 0.45, z); // mostrador
+    b.box(3.0, 0.9, 1.4, P.wood, x, 0.45, z); // counter
     for (let i = 0; i < 5; i++) b.add(icoGeo(0.22, 0), pick([0xe63946, 0xf4a261, 0x8ab17d, 0xe9c46a, 0xf1faee, 0x7aa64c], r), x - 1.1 + i * 0.55, 1.0, z + (r() - 0.5) * 0.6);
     for (const sx of [-1.4, 1.4]) for (const sz of [-0.65, 0.65]) b.box(0.08, 2.4, 0.08, P.dark, x + sx, 1.2, z + sz);
     b.box(3.3, 0.08, 1.9, col, x - side * 0.25, 2.45, z, 0, 0, side * 0.22);
@@ -214,7 +214,7 @@ function market(g, r, ctx, life, lot) {
   return obs;
 }
 
-// estadio: campo, gradas en los cuatro lados con público (instancias de colores que botan) y focos
+// stadium: pitch, stands on all four sides with a crowd (coloured instances that bounce) and floodlights
 function stadium(g, r, ctx, life, lot, animated) {
   const P = pal();
   const b = new Baker();
@@ -226,7 +226,7 @@ function stadium(g, r, ctx, life, lot, animated) {
   b.box(0.08, 0.075, Wd, lc, 0, 0.045, 0);
   b.cyl(1.2, 1.2, 0.072, 20, P.pitch, 0, 0.046, 0);
   for (const s of [-1, 1]) { b.box(0.1, 1.0, 2.2, 0xffffff, s * (L / 2 + 0.1), 0.5, 0); b.box(0.1, 0.1, 2.2, 0xffffff, s * (L / 2 + 0.1), 1.0, 0); }
-  // gradas: 3 escalones a cada lado
+  // stands: 3 steps on each side
   const crowd = [];
   const tiers = 3;
   const sides = [
@@ -247,7 +247,7 @@ function stadium(g, r, ctx, life, lot, animated) {
       }
     }
   }
-  // focos en las esquinas
+  // floodlights in the corners
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const x = sx * (L / 2 + 3.4), z = sz * (Wd / 2 + 3.4);
     b.cyl(0.12, 0.18, 7.5, 6, P.metal, x, 3.75, z);
@@ -258,7 +258,7 @@ function stadium(g, r, ctx, life, lot, animated) {
     g.add(lamp);
   }
   g.add(b.mesh());
-  // público: una malla instanciada que bota (cada 3 fotogramas)
+  // crowd: one instanced mesh that bounces (every 3 frames)
   const im = new THREE.InstancedMesh(boxGeo(0.34, 0.5, 0.3), mat(0xffffff), crowd.length);
   const head = new THREE.InstancedMesh(icoGeo(0.16, 0), mat(0xe8b894), crowd.length);
   const o = new THREE.Object3D(), c = new THREE.Color();
@@ -274,7 +274,7 @@ function stadium(g, r, ctx, life, lot, animated) {
   place(0);
   im.computeBoundingSphere(); head.computeBoundingSphere();
   g.add(im, head);
-  // dos jugadores que corren detrás del balón
+  // two players running after the ball
   const ball = new THREE.Mesh(icoGeo(0.22, 1), mat(0xffffff));
   ball.userData.keep = true;
   g.add(ball);
@@ -287,21 +287,21 @@ function stadium(g, r, ctx, life, lot, animated) {
   return [[0, 0, HALF, HALF, 3]];
 }
 
-// parque del estilo (o el que le toque) con corrillos
+// park of the style (or whichever comes up) with groups of people
 function park(g, r, ctx, life, lot, idx, animated) {
   const n0 = animated.length;
   const fac = T.facility({ ...lot, x: 0, z: 0 }, r, idx, animated);
   fac.position.set(0, 0, 0);
   g.add(fac);
-  // lo que se mueve (fuentes, antenas, columpios…) se queda aparte; lo demás se junta
+  // what moves (fountains, antennas, swings…) stays apart; the rest is merged
   mergeExceptAnimated(fac, animated.slice(n0));
   fac.traverse((o) => { o.userData.keep = true; });
   life.spots.push(spotAt(lot, 6.5, 6.5), spotAt(lot, -6.5, -6.0));
   return [{ circle: true, x: 0, z: 0, r: 7.0 }];
 }
 
-// ---------- reparto de barrios ----------
-// ring = distancia (en solares) al campus: 1 = bajo, 2 = medio, 3 = alto
+// ---------- laying out the districts ----------
+// ring = distance (in lots) to the campus: 1 = low, 2 = medium, 3 = high
 export function buildDistrict(ctx, lot, ring, idx, life) {
   const { r, animated } = ctx;
   const g = new THREE.Group();
@@ -319,11 +319,11 @@ export function buildDistrict(ctx, lot, ring, idx, life) {
   else if (kind === 'market') obs = market(g, lr, ctx, life, lot);
   else if (kind === 'stadium') obs = stadium(g, lr, ctx, life, lot, animated);
   else obs = park(g, lr, ctx, life, lot, idx, animated);
-  // pocas mallas por solar: lo fijo con el mismo material va junto
+  // few meshes per lot: fixed parts with the same material go together
   mergeStatic(g, { canonical: true });
-  for (const m of life.litLocal) life.lit.add(canonMat(m)); // ventanas que se encienden de noche
+  for (const m of life.litLocal) life.lit.add(canonMat(m)); // windows that light up at night
   ctx.group.add(g);
-  // obstáculos en coordenadas del mundo (para el modo juego)
+  // obstacles in world coordinates (for play mode)
   for (const o of obs) {
     if (o.circle) ctx.obstacles.push({ circle: true, x: lot.x + o.x, z: lot.z + o.z, r: o.r });
     else {
@@ -334,7 +334,7 @@ export function buildDistrict(ctx, lot, ring, idx, life) {
   return g;
 }
 
-// qué va en cada solar de fuera: un poco de todo, más alto cuanto más lejos del campus
+// what goes in each outer lot: a bit of everything, taller the further from the campus
 export function planDistricts(lots, r) {
   const byRing = new Map();
   for (const l of lots) { if (!byRing.has(l.ring)) byRing.set(l.ring, []); byRing.get(l.ring).push(l); }

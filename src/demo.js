@@ -1,4 +1,4 @@
-// Sede de ejemplo que cambia sola: sirve para probar y para grabar.
+// Sample HQ that changes by itself: for trying it out and for recording.
 const PROJECTS = [
   ['facturalia', 5, 6], ['app-reservas', 4, 4], ['api-pagos', 3, 3], ['web-corporativa', 3, 2],
   ['dashboard-ventas', 2, 3], ['scraper-precios', 2, 1], ['blog', 1, 1], ['infra-terraform', 1, 2],
@@ -34,14 +34,14 @@ export function startDemo(onState) {
     tasks: pi < 4 ? Array.from({ length: 3 - (pi % 2) }, (_, i) => ({ id: `${name}-t${i}`, text: pick(TASKS), tag: pick(TAGS), state: i === 2 ? 'done' : 'todo', createdAt: now0 - 9e5, doneAt: now0 - 6e5 })) : [],
   }));
 
-  // «Nuevo agente» en la demo: aparece por la puerta y se sienta
+  // "New agent" in the demo: it comes in through the door and sits down
   addEventListener('rsc-demo-agent', ({ detail: d }) => {
     const p = projects.find((x) => x.id === d.project), now = Date.now();
     p?.agents.push({ id: d.id, provider: 'claude', title: pick(TASKS), prompt: '', tag: d.tag, branch: 'main', model: '', status: 'working', activity: 'Leyendo tu mensaje', startedAt: now, lastActivity: now, idleMs: 0, subagents: [], nextChange: now + 15000 });
     tick();
   });
 
-  // el tablón de la demo: las mismas acciones que server/tasks.mjs, pero sin agentes de verdad
+  // the demo's board: the same actions as server/tasks.mjs, but without real agents
   addEventListener('rsc-demo-task', ({ detail: d }) => {
     const p = projects.find((x) => x.id === d.project), now = Date.now(), t = p.tasks.find((x) => x.id === d.id);
     if (d.action === 'add') p.tasks.push({ id: crypto.randomUUID(), text: d.text, tag: d.tag, state: 'todo', createdAt: now });

@@ -1,6 +1,6 @@
-// Estilo «Marte»: una colonia en el regolito rojo. Terreno con cráteres, mesetas y un volcán
-// a lo lejos, remolinos de polvo, módulos de composite con bandas naranjas, rovers de seis ruedas,
-// cúpulas habitables, invernaderos, granjas solares, perforadoras de hielo y un cohete que despega.
+// "Mars" style: a colony on the red regolith. Terrain with craters, mesas and a volcano
+// in the distance, dust devils, composite modules with orange bands, six-wheeled rovers,
+// habitable domes, greenhouses, solar farms, ice drills and a rocket that takes off.
 import * as THREE from 'three';
 import { mat, at, pick, neon, neonBox, rng } from '../kit.js';
 import { Baker, boxGeo, cylGeo, icoGeo, coneGeo, inst } from './urban/parts.js';
@@ -14,7 +14,7 @@ const padMats = [];
 const texMat = (tex, rx, ry, extra = {}) => new THREE.MeshStandardMaterial({ map: repeated(tex, rx, ry), roughness: 0.85, metalness: 0.05, ...extra });
 const panelMat = (rx, ry, color = 0xffffff) => texMat(panelTex(), rx, ry, { color });
 
-// cielo de Marte: calima, sol pequeño y pálido, Fobos y Deimos
+// Mars sky: haze, a small pale sun, Phobos and Deimos
 function createMarsSky() {
   const group = new THREE.Group();
   group.position.z = -4500;
@@ -63,7 +63,7 @@ function rover(r) {
   b.box(1.3, 0.38, 0.06, MARS.glassDark, 0, 1.25, 1.52, -0.35);
   for (const s of [-1, 1]) b.box(0.04, 0.32, 1.2, MARS.glassDark, s * 0.735, 1.3, -0.3);
   b.box(1.47, 0.12, 2.02, MARS.habOrange, 0, 1.05, -0.35);
-  // panel solar inclinado y antena
+  // tilted solar panel and antenna
   b.box(1.7, 0.05, 1.5, MARS.solar, 0, 1.75, -0.6, 0.12);
   b.cyl(0.02, 0.02, 1.0, 4, MARS.metal, -0.55, 2.0, 0.6);
   b.add(icoGeo(0.07, 0), MARS.red, -0.55, 2.52, 0.6);
@@ -77,18 +77,18 @@ function hab(r) {
   const g = new THREE.Group();
   const b = new Baker();
   const accent = pick(MARS.accents, r);
-  // berma de sacos de regolito
+  // berm of regolith bags
   b.cyl(3.0, 3.2, 0.5, 14, MARS.compacted, 0, 0.25, 0);
   b.cyl(2.5, 2.6, 1.2, 16, MARS.hab, 0, 1.0, 0);
   b.add(new THREE.SphereGeometry(2.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), MARS.hab, 0, 1.6, 0);
   b.cyl(2.53, 2.53, 0.22, 16, MARS.habOrange, 0, 1.55, 0);
   for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; b.box(0.06, 2.2, 0.06, MARS.habMid, Math.cos(a) * 2.2, 2.6, Math.sin(a) * 2.2, Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); }
-  // esclusa hacia +z
+  // airlock towards +z
   b.box(1.4, 1.9, 1.3, MARS.habBeige, 0, 1.15, 2.55);
   b.box(1.0, 1.55, 0.06, MARS.habDark, 0, 1.0, 3.22);
   b.box(1.42, 0.14, 1.32, MARS.habOrange, 0, 2.15, 2.55);
   b.box(1.2, 0.04, 1.6, MARS.metalDark, 0, 0.27, 3.9);
-  // depósito de oxígeno y antena
+  // oxygen tank and antenna
   b.cyl(0.35, 0.35, 1.4, 8, 0xe8e8e8, 2.6, 0.95, -1.0);
   b.cyl(0.03, 0.03, 1.6, 4, MARS.metal, -1.2, 4.5, 0);
   g.add(b.mesh());
@@ -143,7 +143,7 @@ function createFacility(lot, r, idx, animated) {
   const b = new Baker();
   const kind = idx % 5;
   if (kind === 0) {
-    // plataforma de lanzamiento: un cohete que despega y vuelve
+    // launch pad: a rocket that takes off and comes back
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.8, 0.2, 24), [mat(MARS.metalDark), texMat(landingTex(), 1, 1), mat(MARS.metalDark)]);
     pad.position.y = 0.1;
     g.add(pad);
@@ -164,7 +164,7 @@ function createFacility(lot, r, idx, animated) {
       lights.forEach((l, i) => { l.visible = k < 0.5 || Math.floor(t * 5 + i) % 2 === 0; });
     });
   } else if (kind === 1) {
-    // invernadero: cúpula de cristal con hileras de cultivo
+    // greenhouse: glass dome with rows of crops
     b.cyl(8, 8.2, 0.5, 24, MARS.habBeige, 0, 0.25, 0);
     b.cyl(7.6, 7.6, 0.06, 24, 0x4a3226, 0, 0.52, 0);
     for (let i = -3; i <= 3; i++) {
@@ -184,7 +184,7 @@ function createFacility(lot, r, idx, animated) {
     g.add(grow);
     animated.push((dt, t) => { grow.material.color.setRGB(1.6 + Math.sin(t) * 0.3, 0.6, 1.6); });
   } else if (kind === 2) {
-    // granja solar con baterías
+    // solar farm with batteries
     const sm = texMat(solarTex(), 3, 1.5, { metalness: 0.6, roughness: 0.25 });
     for (let row = 0; row < 4; row++) for (let col = 0; col < 2; col++) {
       const x = -4.5 + col * 8, z = -7 + row * 4.4;
@@ -197,7 +197,7 @@ function createFacility(lot, r, idx, animated) {
     }
     for (let i = 0; i < 3; i++) { b.box(1.6, 1.4, 1.0, MARS.hab, 8, 0.7, -5 + i * 1.4); b.box(1.62, 0.12, 1.02, MARS.habOrange, 8, 1.2, -5 + i * 1.4); }
   } else if (kind === 3) {
-    // perforadora de hielo: torre, cabezal que sube y baja, tubería y tanques
+    // ice drill: tower, head that goes up and down, pipe and tanks
     b.box(7, 0.3, 7, MARS.metalDark, -3, 0.15, -3);
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.25, 11, 0.25, MARS.habOrange, -3 + sx * 1.6, 5.5, -3 + sz * 1.6, sz * 0.1, 0, -sx * 0.1);
     for (let y = 2; y < 11; y += 2.5) b.box(3.4, 0.12, 3.4, MARS.metal, -3, y, -3);
@@ -215,7 +215,7 @@ function createFacility(lot, r, idx, animated) {
     b.cyl(0.18, 0.18, 9, 6, MARS.metal, 1.2, 0.5, -1.5, 0, 0, Math.PI / 2);
     b.cyl(0.18, 0.18, 9, 6, MARS.metal, 4.5, 0.5, 0, Math.PI / 2);
   } else {
-    // mástil de comunicaciones y parabólica
+    // communications mast and dish
     b.cyl(0.5, 1.0, 16, 6, MARS.hab, 0, 8, 0);
     for (let y = 4; y < 16; y += 4) b.cyl(1.0, 1.0, 0.3, 8, MARS.habOrange, 0, y, 0);
     const dish = new THREE.Group();
@@ -266,8 +266,8 @@ export default {
     }
   },
 
-  // borde: perímetro de la colonia. Una cresta de rocas fuera, una valla de postes con balizas
-  // rojas que parpadean y torres de antena en las esquinas. No se sale.
+  // edge: perimeter of the colony. A ridge of rocks outside, a fence of posts with red
+  // blinking beacons and antenna towers in the corners. No way out.
   boundary(ctx) {
     const { group, sw, sd, r, animated } = ctx;
     const hx = sw / 2 - 0.5, hz = sd / 2 - 0.5;
@@ -282,7 +282,7 @@ export default {
     group.add(inst(boxGeo(1, 0.08, 0.08), mat(MARS.habOrange), rails));
     const bIm = inst(boxGeo(0.22, 0.22, 0.22), neon(MARS.red, 3), beacons);
     group.add(bIm);
-    // cresta de rocas fuera de la valla
+    // ridge of rocks outside the fence
     const rocks = [];
     const ring = (n, f) => { for (let i = 0; i < n; i++) rocks.push(f(i / n)); };
     const per = 2 * (sw + sd);
@@ -297,7 +297,7 @@ export default {
     const cols = rocks.map(() => pick([MARS.rock, MARS.rockDark, MARS.regolithDark, MARS.strata[0]], r));
     cols.forEach((c, i) => rockIm.setColorAt(i, new THREE.Color(c)));
     group.add(rockIm);
-    // torres de antena en las esquinas
+    // antenna towers in the corners
     const b = new Baker();
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       const x = sx * (sw / 2 + 4), z = sz * (sd / 2 + 4);
@@ -333,7 +333,7 @@ export default {
       c.position.set(roadX(a), 0.065, roadZ(b));
       group.add(c);
     }
-    // balizas bajas en los bordes de las calles
+    // low beacons along the edges of the streets
     const studs = [];
     for (let k = 0; k <= n; k++) for (let z = -D / 2; z <= D / 2; z += 7) for (const s of [-1, 1]) studs.push([roadX(k) + s * (ROAD / 2 - 0.2), 0.12, z]);
     for (let k = 0; k <= m; k++) for (let x = -W / 2; x <= W / 2; x += 7) for (const s of [-1, 1]) studs.push([x, 0.12, roadZ(k) + s * (ROAD / 2 - 0.2)]);
@@ -347,7 +347,7 @@ export default {
     pad.position.set(x, 0.1325, z);
     pad.receiveShadow = true;
     g.add(pad);
-    // la cara de arriba con su textura, aparte (así todos los solares se juntan en una malla)
+    // the top face with its texture, separately (so all the lots are merged into one mesh)
     (padMats[residential ? 1 : 0] ||= texMat(padTex(residential), 1, 1, { roughness: 1 }));
     const top = new THREE.Mesh(new THREE.PlaneGeometry(LOT - 0.6, LOT - 0.6).rotateX(-Math.PI / 2), padMats[residential ? 1 : 0]);
     top.position.set(x, 0.2655, z);
@@ -385,7 +385,7 @@ export default {
   facility: createFacility,
   tree: (r, s = 1) => plantPod(r, s),
 
-  // módulo de composite: paneles blancos, bandas naranjas, ventanas cálidas
+  // composite module: white panels, orange bands, warm windows
   tower({ shell, W, floors, accent, r, FLOOR_H }) {
     const facade = pick([MARS.hab, MARS.hab, MARS.habBeige], r);
     const pm = panelMat(W / 4, FLOOR_H / 4 + 0.35, facade);
@@ -401,11 +401,11 @@ export default {
     const shellH = floors * FLOOR_H;
     if (floors > 0) {
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.6, shellH + 0.2, 0.6, MARS.habDark, sx * (W / 2), 0.3 + shellH / 2, sz * (W / 2));
-      // esclusa de entrada
+      // entrance airlock
       b.box(2.6, 2.6, 1.2, MARS.habBeige, 0, 0.3 + 1.3, W / 2 + 0.6);
       b.box(1.8, 2.0, 0.06, MARS.habDark, 0, 0.3 + 1.0, W / 2 + 1.22);
       b.box(2.62, 0.18, 1.22, accent, 0, 0.3 + 2.5, W / 2 + 0.6);
-      // tubos verticales por una fachada
+      // vertical pipes along one facade
       b.cyl(0.14, 0.14, shellH, 6, MARS.metal, W / 2 + 0.2, 0.3 + shellH / 2, -W / 4);
       b.cyl(0.14, 0.14, shellH, 6, MARS.habOrange, W / 2 + 0.2, 0.3 + shellH / 2, -W / 4 + 0.4);
     }
@@ -429,14 +429,14 @@ export default {
     return g;
   },
 
-  // tapa: placas solares, radiadores, antena con luz roja
+  // lid: solar panels, radiators, antenna with a red light
   roof(lid, { W, r, accent }) {
     const b = new Baker();
     b.box(W + 0.3, 0.36, W + 0.3, MARS.habMid, 0, 0.18, 0);
     const rim = 0.3;
     for (const [w, d, x, z] of [[W + 0.3, 0.2, 0, W / 2 + 0.05], [W + 0.3, 0.2, 0, -W / 2 - 0.05], [0.2, W + 0.3, W / 2 + 0.05, 0], [0.2, W + 0.3, -W / 2 - 0.05, 0]]) b.box(w, rim, d, MARS.hab, x, 0.36 + rim / 2, z);
     b.box(W + 0.32, 0.08, W + 0.32, accent, 0, 0.05, 0);
-    // radiadores
+    // radiators
     for (let i = 0; i < 3; i++) b.box(0.08, 0.9, 2.2, 0xe4ecf2, W / 2 - 1.0 - i * 0.35, 0.81, -W / 4);
     b.box(1.4, 0.8, 1.2, MARS.hab, -W / 2 + 1.4, 0.76, -W / 2 + 1.3);
     b.box(1.42, 0.12, 1.22, MARS.habOrange, -W / 2 + 1.4, 1.1, -W / 2 + 1.3);

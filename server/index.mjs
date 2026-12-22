@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Servidor local: sirve la ciudad (dist/) y el estado de los agentes.
-// Solo escucha en 127.0.0.1: tus sesiones no salen de tu ordenador.
+// Local server: serves the city (dist/) and the state of the agents.
+// Listens only on 127.0.0.1: your sessions do not leave your computer.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ const DIST = path.join(here, '..', 'dist');
 const args = process.argv.slice(2);
 const argVal = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const PORT = Number(argVal('--port', process.env.RSC_CITY_PORT || 4317));
-const HOST = '127.0.0.1'; // sin opción para cambiarlo: quien llega a la ciudad puede dar órdenes a tus agentes
+const HOST = '127.0.0.1'; // no option to change it: whoever reaches the city can give orders to your agents
 
 if (args.includes('--help') || args.includes('-h')) {
   console.log(`rsc-city — ve a tus agentes de Claude Code y Codex trabajando en una ciudad 3D
@@ -58,7 +58,7 @@ async function serve(req, res) {
     return;
   }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
-  pipeline(fs.createReadStream(file), res, () => {}); // cierra el fichero aunque se corte la descarga
+  pipeline(fs.createReadStream(file), res, () => {}); // closes the file even if the download is cut
 }
 
 server.listen(PORT, HOST, () => {

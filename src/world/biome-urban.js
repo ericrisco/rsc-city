@@ -1,6 +1,6 @@
-// «Ciudad» → el campo de alrededor: la isla queda rodeada por un canal de mar con un puente por cada
-// calle; luego colinas con campos de cultivo, bosques, lagos, granjas, gasolineras, pueblos con
-// iglesia, aerogeneradores en las lomas y montañas nevadas a lo lejos.
+// "City" → the countryside around: the island is surrounded by a sea channel with a bridge for each
+// street; then hills with crop fields, forests, lakes, farms, petrol stations, towns with a
+// church, wind turbines on the ridges and snowy mountains in the distance.
 import * as THREE from 'three';
 import { fbm, smooth, lerp, rand, hash2 } from './noise.js';
 import { template, rgb, mix, tintOf } from './geo.js';
@@ -18,7 +18,7 @@ const C = {
 
 export function urbanBiome(seed, bounds) {
   const hills = fbm(seed + 1, 4), mount = fbm(seed + 2, 4), lakes = fbm(seed + 3, 3), forest = fbm(seed + 4, 3), farm = fbm(seed + 5, 3), dry = fbm(seed + 6, 2);
-  const WATER = -2.85; // el mismo nivel que el mar del estilo
+  const WATER = -2.85; // the same level as the sea of the style
 
   function natural(x, z, d) {
     const amp = smooth(60, 650, d);
@@ -42,18 +42,18 @@ export function urbanBiome(seed, bounds) {
     if (h > 22) return mix(C.grassDeep, C.rock, smooth(22, 40, h) * 0.6);
     const fk = farmK(x, z);
     if (fk > 0.52 && f < 0.5 && d > 50) {
-      // mosaico de parcelas (rejilla girada por zonas)
+      // patchwork of plots (grid turned by areas)
       const a = hash2(Math.floor(x / 300), Math.floor(z / 300), seed) * Math.PI;
       const u = x * Math.cos(a) + z * Math.sin(a), v = -x * Math.sin(a) + z * Math.cos(a);
       const fu = Math.floor(u / 44), fv = Math.floor(v / 30);
-      // lindes: una franja de hierba entre parcelas
+      // boundaries: a strip of grass between plots
       if (u - fu * 44 < 3 || v - fv * 30 < 3) return C.grassDeep;
       return C.crops[Math.floor(hash2(fu, fv, seed + 9) * C.crops.length)];
     }
     return mix(C.grass, C.grassDry, dry(x * 0.01, z * 0.01) * 0.8);
   }
 
-  // ---------- plantillas ----------
+  // ---------- templates ----------
   const LEAF = [0x79bd66, 0x67ad5b, 0x8fcb70, 0x5a9e55];
   const tRound = (v) => template('u-tree-' + v, (b) => {
     b.cyl(0.18, 0.26, 1.6, 5, 0x8a6243, 0, 0.8, 0);
@@ -73,18 +73,18 @@ export function urbanBiome(seed, bounds) {
   const ROOFS = [0xc0674a, 0x9f5a45, 0x5b6573, 0x6f4f3f, 0x4f6f78, 0xb5543c];
   const tHouse = (v) => template('u-house-' + v, (b) => {
     const w = 6, d = 5, h = 3.1;
-    b.box(w + 0.3, 2, d + 0.3, 0xa39b8e, 0, -0.9, 0); // zócalo (tapa la pendiente)
+    b.box(w + 0.3, 2, d + 0.3, 0xa39b8e, 0, -0.9, 0); // plinth (covers the slope)
     b.box(w, h, d, WALLS[v], 0, h / 2, 0);
     b.add(roofGeo(), ROOFS[v], 0, h, 0, 0, Math.PI / 2, 0, d + 0.8, 2.2, w + 0.6);
     const DOOR = [0x2f5d62, 0x8c2f39, 0x355070, 0x6b4f3a, 0x2a6f4e, 0x4a4e69][v];
     const TRIM = 0xfbf8f1, GLASS = 0x3d5566;
-    // puerta con marco, escalón y tejadillo
+    // door with a frame, a step and a small roof
     b.box(1.3, 2.15, 0.08, TRIM, 0.8, 1.05, d / 2 + 0.01);
     b.box(1, 1.9, 0.1, DOOR, 0.8, 0.95, d / 2 + 0.03);
     b.box(0.08, 0.08, 0.06, 0xd9b44a, 1.12, 0.95, d / 2 + 0.1);
     b.box(1.6, 0.18, 0.7, 0xb9b1a4, 0.8, 0.09, d / 2 + 0.35);
     b.box(1.7, 0.12, 0.9, ROOFS[v], 0.8, 2.25, d / 2 + 0.42, -0.18);
-    // ventanas con marco blanco y alféizar (delante, a los lados y detrás)
+    // windows with a white frame and a sill (front, sides and back)
     const win = (x, y, z, ry) => {
       const c = Math.cos(ry), sn = Math.sin(ry);
       const at = (dx, dz) => [x + dx * c + dz * sn, z - dx * sn + dz * c];
@@ -99,7 +99,7 @@ export function urbanBiome(seed, bounds) {
     win(-1.2, 1.75, -d / 2, Math.PI);
     win(1.4, 1.75, -d / 2, Math.PI);
     for (const sz of [-1, 1]) { win(w / 2, 1.75, sz * 1.1, Math.PI / 2); win(-w / 2, 1.75, sz * 1.1, -Math.PI / 2); }
-    // chimenea con remate
+    // chimney with a cap
     b.box(0.6, 1.4, 0.6, 0x8c7f73, -1.6, h + 1.4, -0.6);
     b.box(0.75, 0.15, 0.75, 0x6f655c, -1.6, h + 2.15, -0.6);
   });
@@ -136,12 +136,12 @@ export function urbanBiome(seed, bounds) {
     for (const y of [2, 5, 8]) b.cyl(2.05, 2.05, 0.2, 10, 0x9aa4ae, 0, y, 0);
   });
   const tPetrol = () => template('u-petrol', (b) => {
-    b.box(22, 0.2, 16, 0xc9c4ba, 0, 0.05, 0); // explanada
+    b.box(22, 0.2, 16, 0xc9c4ba, 0, 0.05, 0); // forecourt
     for (const [x, z] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) b.cyl(0.25, 0.25, 4.8, 6, 0xf4f1e8, x, 2.4, z);
     b.box(11, 0.7, 9, 0xf4f1e8, 0, 5.1, 0);
     b.box(11.1, 0.35, 9.1, 0xe63946, 0, 5.0, 0);
     for (const x of [-2.2, 2.2]) { b.box(0.8, 1.5, 1.6, 0xe9ecef, x, 0.85, 0); b.box(0.82, 0.3, 1.62, 0xe63946, x, 1.4, 0); }
-    b.box(8, 3.6, 5, 0xf2ece1, 0, 1.8, -7.5); // tienda
+    b.box(8, 3.6, 5, 0xf2ece1, 0, 1.8, -7.5); // shop
     b.box(8.2, 0.6, 5.2, 0xe63946, 0, 3.6, -7.5);
     b.box(7, 1.8, 0.08, 0x4a6a80, 0, 1.6, -4.96);
     b.cyl(0.18, 0.18, 7, 6, 0x8d99ae, 9, 3.5, 6);
@@ -167,7 +167,7 @@ export function urbanBiome(seed, bounds) {
     return rotorGeo;
   };
 
-  // ---------- rasgos por macro-celda ----------
+  // ---------- features per macro-cell ----------
   const feats = macroFeatures(170, 31, seed, (mi, mj, x, z, r) => {
     const d = rectDist(bounds, x, z);
     if (d < 90) return null;
@@ -187,14 +187,14 @@ export function urbanBiome(seed, bounds) {
   function* populate(ctx) {
     const { props, r, x0, z0, size } = ctx;
     const zones = feats.near(x0, z0, x0 + size, z0 + size, 10).filter((f) => ctx.gap(f.x, f.z) > f.r * 0.5 + 6);
-    // pueblos (nodos cercanos con casas) bloquean bosque
+    // towns (nearby nodes with houses) block the forest
     const townZones = [];
     for (let i = Math.floor(x0 / 230) - 1; i <= Math.floor((x0 + size) / 230) + 1; i++) for (let j = Math.floor(z0 / 230) - 1; j <= Math.floor((z0 + size) / 230) + 1; j++) {
       const n = ctx.net.node(i, j);
       if (n.ok && n.r < 0.42 && Math.abs(n.x - (x0 + size / 2)) < 300 && Math.abs(n.z - (z0 + size / 2)) < 300) townZones.push({ x: n.x, z: n.z, r: 80 + n.r * 140, n });
     }
     yield;
-    // --- pueblos ---
+    // --- towns ---
     for (const tz of townZones) {
       const blds = town(ctx, tz.n);
       for (const bl of blds) {
@@ -206,13 +206,13 @@ export function urbanBiome(seed, bounds) {
         else {
           props.stamp(tHouse(Math.floor(bl.k * 6)), bl.x, y, bl.z, bl.ry);
           ctx.obst(bl.x, bl.z, 3.9);
-          // jardín: un árbol detrás
+          // garden: a tree behind
           if (bl.k * 7 % 1 < 0.6) { const bx = bl.x - Math.sin(bl.ry) * 6, bz = bl.z - Math.cos(bl.ry) * 6; if (ctx.gap(bx, bz) > 3) { props.stamp(tRound(Math.floor(bl.k * 40) % 4), bx, ctx.H(bx, bz), bz, bl.k * 9, 0.9); ctx.obst(bx, bz, 0.7); } }
         }
       }
     }
     yield;
-    // --- granjas y parques eólicos ---
+    // --- farms and wind farms ---
     for (const f of zones) {
       const fr = rand(f.seed);
       if (f.type === 'farm' && ctx.inChunk(f.x, f.z)) {
@@ -239,7 +239,7 @@ export function urbanBiome(seed, bounds) {
         }
       }
     }
-    // --- gasolineras junto a las carreteras ---
+    // --- petrol stations next to the roads ---
     for (const road of ctx.roads) {
       if (!road.a || !road.b || road.kind === 'ring') continue;
       if (hash2(road.a.i * 7 + road.b.i, road.a.j * 7 + road.b.j, seed + 41) > 0.28) continue;
@@ -254,7 +254,7 @@ export function urbanBiome(seed, bounds) {
       ctx.obst(x - Math.sin(ry) * 7.5, z - Math.cos(ry) * 7.5, 4.2);
     }
     yield;
-    // --- árboles, arbustos y rocas ---
+    // --- trees, bushes and rocks ---
     const allZones = zones.concat(townZones.map((t) => ({ x: t.x, z: t.z, r: t.r * 0.45 })));
     yield* scatter(ctx, 6.5, (x, z) => {
       const dc = ctx.d(x, z);
@@ -287,7 +287,7 @@ export function urbanBiome(seed, bounds) {
     }
   }
 
-  // ---------- carreteras ----------
+  // ---------- roads ----------
   const road = {
     color: (k) => (k === 'highway' || k === 'ring' ? C.asphaltHw : C.asphalt),
     junction: C.asphaltHw,
@@ -306,7 +306,7 @@ export function urbanBiome(seed, bounds) {
       const ref = [(L0[0] + R1[0]) / 2, L0[1] - 0.4, (L0[2] + R1[2]) / 2];
       skirt(props, L0, L1, 0.9, C.concreteDark, ref);
       skirt(props, R0, R1, 0.9, C.concreteDark, ref);
-      // panza
+      // belly
       props.quadOut([L0[0], L0[1] - 0.9, L0[2]], [L1[0], L1[1] - 0.9, L1[2]], [R1[0], R1[1] - 0.9, R1[2]], [R0[0], R0[1] - 0.9, R0[2]], C.concreteDark, [ref[0], ref[1] + 2, ref[2]]);
       rail(props, L0, L1, 0.75, 0.35, C.concrete);
       rail(props, R0, R1, 0.75, 0.35, C.concrete);
@@ -323,7 +323,7 @@ export function urbanBiome(seed, bounds) {
     fade: { color: 0xbcd9ee, near: 260, far: 445 },
     natural, ground, populate, road,
     ambient: ({ group, mats }) => birdFlocks({ group, mats, color: 0x3a3d44, seed: seed + 1 }),
-    // canal de mar alrededor de la isla: la ciudad sigue siendo una isla, unida por puentes
+    // sea channel around the island: the city is still an island, joined by bridges
     nearCity(h, d) { const c = smooth(0.5, 6, d) * (1 - smooth(19, 28, d)); return lerp(h, -6.5, c); },
   };
 }

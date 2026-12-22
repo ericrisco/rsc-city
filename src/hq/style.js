@@ -1,4 +1,4 @@
-// Aspecto de la sede (suelo, muebles, cancha) en cada estilo de la ciudad.
+// Look of the HQ (floor, furniture, court) in each style of the city.
 import * as THREE from 'three';
 import { T } from '../theme.js';
 import { rng } from '../kit.js';
@@ -36,7 +36,7 @@ const STYLES = {
 
 export const hqStyle = () => STYLES[T.id] || STYLES.urban;
 
-// suelo de la nave: tarima (madera) o planchas (metal), una textura que se repite cada 6 m
+// floor of the hall: boards (wood) or plates (metal), a texture that repeats every 6 m
 export function floorMaterial(w, d) {
   const S = hqStyle();
   const c = document.createElement('canvas');
@@ -63,7 +63,7 @@ export function floorMaterial(w, d) {
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, metalness: 0.05 });
 }
 
-// rótulo: texto sobre un lienzo → { mat, ratio }. fg/bg son CSS; bg null = transparente (texto en el suelo)
+// sign: text on a canvas → { mat, ratio }. fg/bg are CSS; bg null = transparent (text on the floor)
 export function textMaterial(text, { fg = '#fff', bg = null, bar = null, px = 96, pad = 40, max = 1400, weight = 800 } = {}) {
   const c = document.createElement('canvas');
   const g = c.getContext('2d');

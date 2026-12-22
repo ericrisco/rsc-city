@@ -1,6 +1,6 @@
-// Personalizador del muñeco del jugador: elige personaje (galería con miniaturas renderizadas),
-// color de la ropa, gafas y maleta, y lo ves en 3D en vivo (se gira arrastrando) con botones
-// para probar posturas. El look se guarda en localStorage («rsc-player-look»).
+// Customizer for the player's character: pick a character (gallery with rendered thumbnails),
+// clothes colour, glasses and briefcase, and see it live in 3D (drag to rotate) with buttons
+// to try poses. The look is saved in localStorage ("rsc-player-look").
 import * as THREE from 'three';
 import { createPerson, LOOK_OPTIONS, DEFAULT_PLAYER_LOOK, randomLook, normLook, loadPeople, peopleReady, KIND_LABELS } from './person.js';
 import { MODELS } from './people/families.js';
@@ -12,7 +12,7 @@ export function loadPlayerLook() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) { const l = JSON.parse(raw); if (l && typeof l === 'object') return normLook(l, 'jugador'); }
-  } catch { /* look guardado roto: el de serie */ }
+  } catch { /* broken saved look: the default one */ }
   return { ...DEFAULT_PLAYER_LOOK };
 }
 
@@ -24,7 +24,7 @@ const KINDS = [['all', 'Todos'], ...Object.entries(KIND_LABELS)];
 const ic = (name, o) => { try { return icon(name, o); } catch { return ''; } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const thumbs = new Map(); // miniaturas de cada personaje (dataURL), se hacen una vez
+const thumbs = new Map(); // thumbnail of each character (dataURL), made once
 let openOne = null;
 
 export function openCustomizer({ onSave, onClose } = {}) {
@@ -71,7 +71,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
   const stage = back.querySelector('.cz-stage');
   const nameEl = back.querySelector('.cz-name');
 
-  // ---------- vista 3D ----------
+  // ---------- 3D view ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.shadowMap.enabled = true;
@@ -125,7 +125,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     nameEl.querySelector('span').textContent = KINDS.find(([k]) => k === m?.kind)?.[1] || '';
   }
 
-  // miniaturas: cada personaje de frente, renderizado una vez con esta misma escena
+  // thumbnails: each character from the front, rendered once with this same scene
   function makeThumbs() {
     const ids = Object.keys(MODELS).filter((id) => !thumbs.has(id));
     if (!ids.length) return;
@@ -156,7 +156,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     rt.forceContextLoss();
   }
 
-  // girar arrastrando (con inercia)
+  // drag to rotate (with inertia)
   let yaw = 0.35, vel = 0, drag = null;
   const onDown = (e) => { drag = { x: e.clientX }; canvas.setPointerCapture(e.pointerId); vel = 0; };
   const onMove = (e) => { if (!drag) return; const d = (e.clientX - drag.x) * 0.012; drag.x = e.clientX; yaw += d; vel = d * 30; };
@@ -185,7 +185,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     if (!drag) { yaw += vel * dt; vel *= Math.pow(0.04, dt); }
     turn.rotation.y = yaw;
     if (person) {
-      person.update(dt, t); // quieto en el sitio: andar y correr van a su ritmo natural
+      person.update(dt, t); // standing still: walking and running keep their natural pace
       if (pose === 'attack' && t > nextHit) { person.attack(); nextHit = t + 1.0; }
       if (pose === 'shoot' && t > nextHit) { person.shoot(); nextHit = t + 0.45; }
       if (pose === 'dance' && t > nextHit) { nextHit = t + person.playOnce('dance', { speed: 1.15 }) + 0.05; }
@@ -193,7 +193,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     renderer.render(scene, cam);
   });
 
-  // ---------- controles ----------
+  // ---------- controls ----------
   function renderGrid() {
     const ids = Object.keys(MODELS).filter((id) => kind === 'all' || MODELS[id].kind === kind);
     gridEl.innerHTML = ids.map((id) => `<button class="cz-card ${id === look.model ? 'on' : ''}" data-model="${id}" title="${esc(MODELS[id].label)}">
@@ -249,14 +249,14 @@ export function openCustomizer({ onSave, onClose } = {}) {
   });
   back.querySelector('.cz-rand').addEventListener('click', () => { look = randomLook(); rebuild(); renderOpts(); renderGrid(); });
   back.querySelector('.cz-save').addEventListener('click', () => {
-    try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* sin almacenamiento: solo esta sesión */ }
+    try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* no storage: this session only */ }
     onSave?.({ ...look });
     close();
   });
   back.querySelector('.x').addEventListener('click', () => close());
   back.addEventListener('pointerdown', (e) => { if (e.target === back) close(); });
 
-  // el modo juego escucha WASD/F/G/Esc en window: mientras esté abierto, el teclado es nuestro
+  // play mode listens to WASD/F/G/Esc on window: while this is open, the keyboard is ours
   const onKey = (e) => {
     if (e.type === 'keydown' && e.key === 'Escape') { e.preventDefault(); close(); }
     e.stopPropagation();
@@ -274,7 +274,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     rebuild();
     renderGrid();
     renderOpts();
-    // las miniaturas, sin bloquear la apertura
+    // the thumbnails, without blocking the opening
     setTimeout(() => { if (!closed) { makeThumbs(); renderGrid(); } }, 30);
   });
   renderGrid();
@@ -288,7 +288,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     window.removeEventListener('keyup', onKey, true);
     ro.disconnect();
     renderer.setAnimationLoop(null);
-    // las geometrías y materiales de las personas son compartidos: solo se suelta lo propio de esta vista
+    // people's geometries and materials are shared: only what belongs to this view is released
     discGeo.dispose(); discMat.dispose(); ringGeo.dispose(); ringMat.dispose();
     renderer.dispose();
     renderer.forceContextLoss();

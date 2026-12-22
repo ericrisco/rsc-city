@@ -1,4 +1,4 @@
-// Endpoints compartidos por el servidor de producción y el de desarrollo (Vite).
+// Endpoints shared by the production server and the development one (Vite).
 import path from 'node:path';
 import { collect, knownProject } from './collect.mjs';
 import { brainGraph, noteDetail } from './brain.mjs';
@@ -9,26 +9,26 @@ import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTask
 
 export { TOKEN };
 
-// Solo el navegador de este ordenador: conexión desde él (el Host lo puede inventar un programa de otro),
-// Host local (evita DNS rebinding) + token del index.html (evita CSRF).
+// Only the browser on this computer: a connection from it (a program on another machine can fake the Host),
+// a local Host (prevents DNS rebinding) + the token in index.html (prevents CSRF).
 const LOOPBACK = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
 export const isLocal = (req) => LOOPBACK.test(req.socket?.remoteAddress || '')
   && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(String(req.headers.host || ''));
 const trusted = (req) => isLocal(req) && req.headers['x-rsc-token'] === TOKEN;
 
-// Lo comparten el servidor de producción y el de desarrollo.
+// Shared by the production server and the development one.
 export function plain(res, code, text) {
   if (res.headersSent) { res.destroy(); return; }
   res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end(text);
 }
-// Lo primero de cada petición. La página lleva dentro el token: tampoco ella se entrega a otro ordenador. true = puede pasar
+// First step of every request. The page carries the token, so it is not handed to another computer either. true = may go on
 export function admit(req, res) {
   if (!isLocal(req)) { plain(res, 403, 'Solo desde este ordenador'); return false; }
   try { decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { plain(res, 400, 'Dirección mal formada'); return false; }
   return true;
 }
-// Un fallo al atender una petición es de esa petición: nunca cierra el servidor, que tiene agentes en marcha.
+// A failure while serving a request belongs to that request: it never closes the server, which has agents running.
 export function failed(res, err) {
   console.error('[rsc-city] error en una petición:', err);
   plain(res, 500, 'Error del servidor');
@@ -43,11 +43,11 @@ function body(req) {
   return new Promise((resolve) => {
     let b = '';
     req.on('data', (c) => { b += c; if (b.length > 1e6) req.destroy(); });
-    req.on('end', () => { let v; try { v = JSON.parse(b); } catch { /* vacío o roto */ } resolve(v && typeof v === 'object' ? v : {}); });
+    req.on('end', () => { let v; try { v = JSON.parse(b); } catch { /* empty or broken */ } resolve(v && typeof v === 'object' ? v : {}); });
   });
 }
 
-// el agente tiene que estar en la ciudad: de ahí sale su carpeta, nunca del navegador
+// the agent has to be in the city: its folder comes from there, never from the browser
 function findAgent(provider, id) {
   for (const p of last?.projects || []) for (const a of p.agents) if (a.id === id && a.provider === provider) return { agent: a, project: p };
   return null;
@@ -65,7 +65,7 @@ function withTasks(state) {
   for (const p of state.projects) { p.agents.forEach(markStopped); settleTasks(p.path, p.agents); runQueues(p.path, p.agents, pushTasks); p.tasks = tasksOf(p.path); }
   return state;
 }
-// tras tocar el tablón: se ve al momento, sin esperar a la siguiente lectura
+// after touching the board: it shows at once, without waiting for the next read
 function pushTasks() {
   if (!last) return;
   for (const p of last.projects) p.tasks = tasksOf(p.path);
@@ -89,7 +89,7 @@ function ensureLoop() {
   timer = setInterval(refresh, Number(process.env.RSC_CITY_INTERVAL_MS || 2000));
 }
 
-// devuelve true si ha atendido la petición
+// returns true if it handled the request
 export async function handleApi(req, res) {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.startsWith('/api/') && !isLocal(req)) { json(res, 403, { error: 'Solo desde este ordenador' }); return true; }
@@ -102,7 +102,7 @@ export async function handleApi(req, res) {
   }
   if (url.pathname === '/api/brain') {
     const project = url.searchParams.get('project') || '';
-    // solo proyectos que la ciudad ya conoce: nunca rutas arbitrarias
+    // only projects the city already knows: never arbitrary paths
     const graph = knownProject(project) ? await brainGraph(project) : null;
     res.writeHead(graph ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(graph || { error: 'Este proyecto no tiene cerebro RSC' }));
@@ -110,12 +110,12 @@ export async function handleApi(req, res) {
   }
   if (url.pathname.startsWith('/api/') && !['/api/state', '/api/events', '/api/brain'].includes(url.pathname)) {
     if (!trusted(req)) { json(res, 403, { error: 'Petición no autorizada' }); return true; }
-    // memoria: lo que ocupa este servidor y lo que le queda libre al ordenador (panel «Memoria»)
+    // memory: what this server takes and what the computer has left ("Memory" panel)
     if (url.pathname === '/api/mem') {
       const os = await import('node:os');
       let free = os.freemem();
-      // en macOS freemem() no cuenta la caché que el sistema suelta en cuanto hace falta: lo disponible
-      // es libre + inactiva + especulativa + purgable (como «Memoria disponible» del Monitor de Actividad)
+      // on macOS freemem() leaves out the cache the system releases as soon as it is needed: what is available
+      // is free + inactive + speculative + purgeable (as in Activity Monitor)
       if (process.platform === 'darwin') {
         try {
           const { execFileSync } = await import('node:child_process');
@@ -123,7 +123,7 @@ export async function handleApi(req, res) {
           const page = +(vm.match(/page size of (\d+)/)?.[1] || 4096);
           const n = (k) => +(vm.match(new RegExp(k + ':\\s+(\\d+)'))?.[1] || 0);
           free = (n('Pages free') + n('Pages inactive') + n('Pages speculative') + n('Pages purgeable')) * page;
-        } catch { /* nos quedamos con freemem */ }
+        } catch { /* we keep freemem */ }
       }
       json(res, 200, { server: process.memoryUsage().rss, free, total: os.totalmem() });
       return true;
@@ -158,7 +158,7 @@ export async function handleApi(req, res) {
       const provider = data.provider === 'codex' ? 'codex' : 'claude';
       let cwd = null;
       if (data.id) cwd = findAgent(provider, data.id)?.agent.cwd;
-      // agente nuevo, o sesión recién creada que la ciudad aún no ha leído
+      // new agent, or a session just created that the city has not read yet
       if (!cwd && knownProject(data.project)) {
         const c = data.cwd ? path.resolve(String(data.cwd)) : '';
         cwd = c && (c === data.project || c.startsWith(data.project + path.sep)) ? c : data.project;
@@ -167,7 +167,7 @@ export async function handleApi(req, res) {
       const model = MODELS[provider].some((m) => m.id === data.model) ? data.model : '';
       const mode = MODES[provider].some((m) => m.id === data.mode) ? data.mode : '';
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
-      // Si cierras la ventana, el agente sigue trabajando: solo se para con el botón de parar.
+      // If you close the window the agent keeps working: only the stop button stops it.
       const rid = typeof data.rid === 'string' ? data.rid.slice(0, 64) : '';
       send({ provider, id: data.id, cwd, text: String(data.text), model, mode, fresh: !!data.fresh || !data.id, fork: !!data.fork, rid, tag: typeof data.tag === 'string' ? data.tag : '' },
         (ev) => { if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify(ev) + '\n'); },
@@ -191,7 +191,7 @@ export async function handleApi(req, res) {
         else if (data.action === 'move') moveTask(project, data.id, data.state);
         else if (data.action === 'delete') deleteTask(project, data.id);
         else if (data.action === 'start') {
-          // el agente, de lo que la ciudad ya sabe: tiene que ser de este proyecto
+          // the agent, from what the city already knows: it has to belong to this project
           const found = data.agentId ? findAgent(data.provider, data.agentId) : null;
           if (data.agentId && found?.project.path !== project) throw new Error('Ese agente no es de este proyecto');
           state = startTask(project, data.id, { ...data, agent: found?.agent }, pushTasks);

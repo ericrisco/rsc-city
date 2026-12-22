@@ -1,5 +1,5 @@
-// Pruebas del servidor. Arrancan el de verdad con carpetas temporales y un `claude` falso:
-// nunca leen ni tocan tus agentes. Necesitan dist/ (npm test compila antes).
+// Server tests. They start the real one with temporary folders and a fake `claude`:
+// they never read or touch your agents. They need dist/ (npm test builds first).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -13,18 +13,18 @@ import { fileURLToPath } from 'node:url';
 const ENTRY = fileURLToPath(new URL('../server/index.mjs', import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rsc-city-test-'));
 const dir = (name) => { const d = path.join(tmp, name); fs.mkdirSync(d, { recursive: true }); return d; };
-// el proyecto va fuera de la carpeta temporal del sistema: la ciudad ignora lo que hay en ella
+// the project goes outside the system's temporary folder: the city ignores what is in there
 const project = fs.mkdtempSync(path.join(path.dirname(ENTRY), '..', '.test-proyecto-'));
-fs.mkdirSync(path.join(project, '.git')); // que cuente como proyecto propio
+fs.mkdirSync(path.join(project, '.git')); // so that it counts as a project of yours
 const env = {
   ...process.env,
   RSC_CITY_CLAUDE_DIR: dir('claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'),
-  PATH: dir('bin'), // nada más: ni por error se lanza tu claude o tu codex
+  PATH: dir('bin'), // nothing else: your claude or your codex is never launched, not even by mistake
 };
 
 const freePort = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 
-// petición sin pasar por fetch, que arregla las direcciones raras antes de mandarlas
+// a request without going through fetch, which fixes odd addresses before sending them
 function ask(port, url, { host = '127.0.0.1', method = 'GET', headers = {}, body } = {}) {
   return new Promise((ok, ko) => {
     const req = http.request({ host, port, path: url, method, headers }, (res) => {
@@ -39,13 +39,13 @@ function ask(port, url, { host = '127.0.0.1', method = 'GET', headers = {}, body
 
 let child, port, token;
 
-const says = path.join(tmp, 'dice.jsonl'); // lo que contesta el `claude` falso
-const later = path.join(tmp, 'dice-despues.jsonl'); // y lo que añade un instante después
+const says = path.join(tmp, 'dice.jsonl'); // what the fake `claude` answers
+const later = path.join(tmp, 'dice-despues.jsonl'); // and what it adds a moment later
 const sibling = fs.mkdtempSync(path.join(path.dirname(ENTRY), '..', 'dist-prueba-'));
-Object.assign(process.env, env); // lo que se importa aquí tampoco mira tus carpetas
+Object.assign(process.env, env); // what is imported here does not look at your folders either
 
 before(async () => {
-  // no lee el mensaje: dice lo suyo y se cierra
+  // does not read the message: says its thing and closes
   fs.writeFileSync(path.join(tmp, 'bin', 'claude'), `#!/bin/sh\n[ -f '${says}' ] && /bin/cat '${says}'\n[ -f '${later}' ] && /bin/sleep 0.2 && /bin/cat '${later}'\nexit 1\n`, { mode: 0o755 });
   fs.mkdirSync(path.join(env.RSC_CITY_CLAUDE_DIR, 'p'));
   fs.writeFileSync(path.join(env.RSC_CITY_CLAUDE_DIR, 'p', 'sesion-1.jsonl'), JSON.stringify({
@@ -78,7 +78,7 @@ for (const url of ['/%', '/%E0%A4%A', '//', '/api/%']) {
 }
 
 test('no se sale de dist/', async () => {
-  fs.writeFileSync(path.join(sibling, 'secreto.txt'), 'SECRETO'); // empieza igual que dist
+  fs.writeFileSync(path.join(sibling, 'secreto.txt'), 'SECRETO'); // starts the same as dist
   assert.doesNotMatch((await ask(port, `/..%2f${path.basename(sibling)}%2fsecreto.txt`)).text, /SECRETO/);
   for (const url of ['/..%2fpackage.json', '/..%2fserver%2findex.mjs']) {
     assert.doesNotMatch((await ask(port, url)).text, /rsc-city"|createServer/);
@@ -86,7 +86,7 @@ test('no se sale de dist/', async () => {
 });
 
 async function sendTo(text, provider = 'claude') {
-  // la carpeta que ve la ciudad: dentro de un worktree, el proyecto es el repo del que cuelga
+  // the folder the city sees: inside a worktree, the project is the repo it hangs from
   const known = JSON.parse((await ask(port, '/api/state')).text).projects[0].path;
   const body = JSON.stringify({ provider, project: known, text });
   return ask(port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': token }, body });
@@ -95,7 +95,7 @@ async function sendTo(text, provider = 'claude') {
 test('un fallo con la respuesta ya empezada, o un fichero que no se puede leer, no tumban el servidor', async (t) => {
   const known = JSON.parse((await ask(port, '/api/state')).text).projects[0].path;
   const body = JSON.stringify({ provider: 'claude', id: 'a\u0000b', project: known, text: 'hola' });
-  await ask(port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': token }, body }).catch(() => {}); // se corta
+  await ask(port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': token }, body }).catch(() => {}); // it is cut off
   await alive();
   if (process.getuid?.() === 0) { t.diagnostic('root lo lee todo: sin probar el fichero ilegible'); return; }
   const file = path.join(path.dirname(ENTRY), '..', 'dist', `ilegible-${process.pid}.txt`);
@@ -133,7 +133,7 @@ test('una respuesta rara del agente, o no poder guardar, no tumban el servidor',
   fs.writeFileSync(says, [null, { type: 'assistant', message: { content: [{ type: 'text' }] } }, { type: 'assistant', message: { content: [null] } },
     { ...init, mcp_servers: [null] }, init, { type: 'assistant', message: { content: [{ type: 'text', text: 'hola' }] } }].map((x) => JSON.stringify(x)).join('\n') + '\n');
   fs.rmSync(env.RSC_CITY_HOME, { recursive: true });
-  fs.writeFileSync(env.RSC_CITY_HOME, ''); // un fichero donde va la carpeta: no se puede guardar
+  fs.writeFileSync(env.RSC_CITY_HOME, ''); // a file where the folder should go: it cannot be saved
   try {
     const { text } = await sendTo('hola');
     assert.match(text, /"text":"hola"/, 'lo que sí se entiende, llega');
@@ -151,7 +151,7 @@ test('si el programa no está instalado, lo dice y sigue', async () => {
 
 test('una letra partida entre dos trozos llega entera', async () => {
   const bytes = Buffer.from(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'mañana' }] } }) + '\n');
-  const cut = bytes.indexOf(0xc3) + 1; // en mitad de la ñ
+  const cut = bytes.indexOf(0xc3) + 1; // in the middle of the ñ
   fs.writeFileSync(says, bytes.subarray(0, cut)); fs.writeFileSync(later, bytes.subarray(cut));
   try { assert.match((await sendTo('hola')).text, /mañana/); } finally { fs.rmSync(says); fs.rmSync(later); }
 });
@@ -223,7 +223,7 @@ test('en desarrollo (npm run dev) valen las mismas protecciones', async () => {
     assert.equal((await ask(at, '/', { headers: { host: 'evil.example' } })).status, 403);
     if (ip) assert.equal((await ask(at, '/', { host: ip, headers: { host: 'localhost' } })).status, 403, 'ni abriéndolo a la red se entrega la página');
     assert.equal((await ask(at, '/')).status, 200);
-    const live = (host) => new Promise((ok) => { // la recarga en vivo
+    const live = (host) => new Promise((ok) => { // live reload
       const req = http.request({ host, port: at, headers: { host: 'localhost', connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'AAAAAAAAAAAAAAAAAAAAAA==', 'sec-websocket-protocol': 'vite-hmr' } });
       req.on('upgrade', (res, socket) => { socket.destroy(); ok('abierta'); });
       req.on('response', (res) => { res.resume(); ok('rechazada'); });

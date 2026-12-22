@@ -1,7 +1,7 @@
-// El mundo de fuera: al salir de la ciudad en modo juego, un terreno infinito y procedural que
-// encaja con cada estilo (campo con pueblos, villas medievales, Marte, autopistas de neón en el vacío).
-// Se genera por trozos alrededor del jugador (cerca se carga, lejos se descarga), repartiendo el
-// trabajo entre fotogramas. Todo es determinista: misma semilla y mismo sitio, mismo mundo.
+// The outside world: when you leave the city in play mode, an endless procedural terrain that
+// matches each style (countryside with towns, medieval villages, Mars, neon motorways in the void).
+// It is generated in chunks around the player (near ones load, far ones unload), spreading the
+// work over frames. Everything is deterministic: same seed and same place, same world.
 //
 //   const world = createWorld({ scene, theme: 'urban', bounds, exits, seed });
 //   scene.add(world.group);  world.update(x, z, dt);  world.heightAt(x, z) …
@@ -11,18 +11,18 @@ import { Buf, fadeMaterial, rgb } from './world/geo.js';
 import { smooth, lerp, hash2, rand, seedOf } from './world/noise.js';
 import { getBiome } from './world/biomes.js';
 
-export const CHUNK = 96; // lado de un trozo (m)
-const GS = 4; // paso de la malla del terreno
+export const CHUNK = 96; // side of a chunk (m)
+const GS = 4; // step of the terrain mesh
 const NV = CHUNK / GS + 1;
 const R_LOAD = 450, R_UNLOAD = 560;
-export const CITY_Y = 0; // la hierba / cubierta de la ciudad está en y = 0 (las calles, de 0 a 0,1)
-export const LIFT = 0.1; // la calzada va 10 cm sobre el terreno, como las calles de la ciudad
-const BLEND = 70; // metros para pasar de la cota de la ciudad al terreno natural
-const FLAT_IN = 5, FLAT_OUT = 15; // explanación a los lados de la calzada
+export const CITY_Y = 0; // the grass / deck of the city is at y = 0 (the streets, from 0 to 0.1)
+export const LIFT = 0.1; // the roadway goes 10 cm above the terrain, like the streets of the city
+const BLEND = 70; // metres to go from the level of the city to the natural terrain
+const FLAT_IN = 5, FLAT_OUT = 15; // levelled ground at the sides of the roadway
 const VOID_Y = -60;
 const KIND_Y = { ring: 0.014, highway: 0.01, road: 0.005, exit: 0 };
 
-// salidas de la ciudad a partir de lo que devuelve createCity(): un punto por cada calle del borde
+// exits of the city from what createCity() returns: one point per street on the edge
 export function cityExits(city) {
   const bounds = { minX: -city.sw / 2, maxX: city.sw / 2, minZ: -city.sd / 2, maxZ: city.sd / 2 };
   const exits = [];
@@ -37,20 +37,20 @@ export function cityExits(city) {
   return { bounds, exits };
 }
 
-// Oculta lo que el estilo dibuja fuera de la ciudad (mar, prado, bosque, terreno de Marte, anillo
-// orbital…) para que no se cruce con el mundo. Devuelve una función que lo vuelve a mostrar.
+// Hides what the style draws outside the city (sea, meadow, forest, Mars terrain, orbital
+// ring…) so that it does not cross with the world. Returns a function that shows it again.
 export function hideCitySurroundings(cityGroup, bounds, margin = 4.5) {
   const hidden = [];
   const box = new THREE.Box3();
   cityGroup.updateMatrixWorld(true);
   for (const o of cityGroup.children) {
     if (!o.visible) continue;
-    // tramos del borde que cruzan una salida (bordillo, almenas…): fuera, que se pueda salir
+    // stretches of the edge that cross an exit (kerb, battlements…): out, so you can leave
     if (o.userData.exitGate) { o.visible = false; hidden.push(o); continue; }
     box.setFromObject(o);
     if (box.isEmpty()) continue;
     const out = box.min.x < bounds.minX - margin || box.max.x > bounds.maxX + margin || box.min.z < bounds.minZ - margin || box.max.z > bounds.maxZ + margin;
-    // lo que flota muy alto (naves, pájaros) se queda
+    // what floats very high (ships, birds) stays
     if (out && box.min.y < 20) { o.visible = false; hidden.push(o); }
   }
   return () => { for (const o of hidden) o.visible = true; };
@@ -61,14 +61,14 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
   const group = new THREE.Group();
   group.name = 'world';
 
-  // ---------- materiales compartidos (con «niebla» propia) ----------
+  // ---------- shared materials (with their own "fog") ----------
   const fade = { color: { value: new THREE.Color(B.fade.color) }, near: { value: B.fade.near }, far: { value: B.fade.far } };
   const terrainMat = fadeMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }), fade);
   const propMat = fadeMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.04, ...(B.propMat || {}) }), fade);
-  const glowMat = fadeMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), B.glowFade ? fade : { color: { value: new THREE.Color(B.fade.color) }, near: { value: B.fade.near + 80 }, far: { value: Math.min(B.fade.far + 200, R_LOAD - 8) } }); // el neón llega más lejos, pero se apaga antes del borde de carga (sin «pop-in»)
+  const glowMat = fadeMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), B.glowFade ? fade : { color: { value: new THREE.Color(B.fade.color) }, near: { value: B.fade.near + 80 }, far: { value: Math.min(B.fade.far + 200, R_LOAD - 8) } }); // neon reaches further, but fades out before the loading edge (no pop-in)
   const mats = [terrainMat, propMat, glowMat];
 
-  // ---------- terreno ----------
+  // ---------- terrain ----------
   const blended = (x, z) => {
     const d = rectDist(bounds, x, z);
     if (d <= 0) return CITY_Y;
@@ -91,7 +91,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     });
     if (tmpRoads.length === 2) h = lerp(h, tmpRoads[1], 1 - smooth(FLAT_IN, FLAT_IN + FLAT_OUT, tmpRoads[0]));
     else if (tmpRoads.length) {
-      // de la más lejana a la más cercana: manda la más próxima
+      // from the farthest to the nearest: the closest one wins
       const idx = [];
       for (let i = 0; i < tmpRoads.length; i += 2) idx.push(i);
       idx.sort((a, b) => tmpRoads[b] - tmpRoads[a]);
@@ -100,7 +100,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     return h;
   }
 
-  // islas del espacio (en los nodos)
+  // space islands (on the nodes)
   function islandAt(x, z) {
     const ci = Math.floor(x / 230), cj = Math.floor(z / 230);
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
@@ -111,13 +111,13 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     }
     return null;
   }
-  // contorno irregular de una isla (radio relativo según el ángulo)
+  // irregular outline of an island (relative radius depending on the angle)
   function islandShape(n, a) { return 0.92 + 0.08 * Math.sin(a * 3 + n.r * 20) + 0.04 * Math.sin(a * 7 + n.r * 9); }
 
-  // ---------- trozos ----------
+  // ---------- chunks ----------
   const chunks = new Map(); // key → chunk
   const queue = [];
-  let gen = null; // generador en curso { key, it }
+  let gen = null; // generator in progress { key, it }
   const stats = { chunks: 0, genMs: 0, genCount: 0, lastGenMs: 0, pending: 0, maxStepMs: 0, frameMs: 0 };
   const keyOf = (cx, cz) => cx + ',' + cz;
 
@@ -129,7 +129,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     const terrain = new Buf(B.space ? 16 : NV * NV * 6 + 2048);
     const props = new Buf(4096), glow = new Buf(1024);
 
-    // --- alturas ---
+    // --- heights ---
     if (!B.space) {
       const H = new Float32Array(NV * NV);
       const X = new Float32Array(NV * NV), Z = new Float32Array(NV * NV);
@@ -142,7 +142,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
             inside[k] = 1;
             if (B.coverCity) { H[k] = CITY_Y - 0.12; }
             else {
-              // se pega al borde de la ciudad
+              // it sticks to the edge of the city
               const dl = x - bounds.minX, dr = bounds.maxX - x, dn = z - bounds.minZ, df = bounds.maxZ - z;
               const m = Math.min(dl, dr, dn, df);
               if (m === dl) x = bounds.minX; else if (m === dr) x = bounds.maxX; else if (m === dn) z = bounds.minZ; else z = bounds.maxZ;
@@ -154,13 +154,13 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
         if (j % 6 === 5) yield 'heights';
       }
       ch.H = H;
-      // --- malla con color por cara ---
+      // --- mesh with a colour per face ---
       const tri = (a, b, c) => {
         const ax = X[a], ay = H[a], az = Z[a], bx = X[b], by = H[b], bz = Z[b], cx2 = X[c], cy = H[c], cz2 = Z[c];
         const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx2 - ax, vy = cy - ay, vz = cz2 - az;
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
         const l = Math.hypot(nx, ny, nz);
-        if (l < 1e-6) return; // degenerado (pegado al borde)
+        if (l < 1e-6) return; // degenerate (stuck to the edge)
         const mx = (ax + bx + cx2) / 3, mz = (az + bz + cz2) / 3, mh = (ay + by + cy) / 3;
         const col = B.ground(mx, mz, mh, Math.abs(ny / l), rectDist(bounds, mx, mz));
         const jit = 0.95 + hash2(Math.floor(mx * 3), Math.floor(mz * 3), seed) * 0.08;
@@ -169,14 +169,14 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
       for (let j = 0; j < NV - 1; j++) for (let i = 0; i < NV - 1; i++) {
         const a = j * NV + i, b = a + 1, c = a + NV, d = c + 1;
         if (!B.coverCity && inside[a] && inside[b] && inside[c] && inside[d]) continue;
-        // diagonal fija a-d (heightAt usa la misma)
+        // fixed a-d diagonal (heightAt uses the same one)
         tri(a, b, d);
         tri(a, d, c);
       }
       yield 'mesh';
     }
 
-    // --- carreteras del trozo ---
+    // --- roads of the chunk ---
     const roads = new Set();
     for (let bx = Math.floor(x0 / BS); bx <= Math.floor((x0 + CHUNK - 0.01) / BS); bx++) for (let bz = Math.floor(z0 / BS); bz <= Math.floor((z0 + CHUNK - 0.01) / BS); bz++) {
       const a = net.buckets.get(bx * 73856093 ^ bz * 19349663);
@@ -184,8 +184,8 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     }
     const inChunk = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
     for (const road of roads) emitRoad(road, inChunk, B.space ? props : terrain, props, glow);
-    // cruces: discos en los nodos y donde las salidas tocan el anillo
-    // un solo disco por cruce (el de la vía más ancha): varios discos coplanarios parpadean
+    // crossings: discs on the nodes and where the exits touch the ring
+    // a single disc per crossing (that of the widest road): several coplanar discs flicker
     const discs = new Map();
     for (const road of roads) {
       for (const end of [0, road.n - 1]) {
@@ -200,7 +200,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     for (const d of discs.values()) disc(B.space ? props : terrain, d.x, d.y + LIFT + 0.018, d.z, d.rad, d.col);
     yield 'roads';
 
-    // --- lo que hay encima: el estilo decide ---
+    // --- what goes on top: the style decides ---
     const r = rand(seedOf(cx, cz, seed, 3));
     const ctx = {
       x0, z0, size: CHUNK, r, seed, net, bounds, props, glow, chunk: ch, B,
@@ -229,7 +229,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
       if (it && it.next) for (;;) { const s = it.next(); if (s.done) break; yield 'props'; }
     }
 
-    // --- mallas ---
+    // --- meshes ---
     const tg = terrain.geometry();
     if (tg) { const m = new THREE.Mesh(tg, terrainMat); m.receiveShadow = true; m.matrixAutoUpdate = false; ch.group.add(m); ch.geos.push(tg); }
     const pg = props.geometry();
@@ -239,7 +239,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     return ch;
   }
 
-  // una carretera dentro del trozo: calzada, marcas y (si toca) puente
+  // a road inside the chunk: roadway, markings and (if needed) a bridge
   function emitRoad(road, inChunk, surf, props, glow) {
     const st = B.road;
     const col = st.color(road.kind);
@@ -250,8 +250,8 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
       const dx = xs[b] - xs[a], dz = zs[b] - zs[a], l = Math.hypot(dx, dz) || 1;
       return [dx / l, dz / l];
     };
-    // las vías principales van un pelo por encima: en los cruces una cinta tapa a la otra limpia,
-    // sin parpadeo (z-fighting) entre calzadas coplanarias de distinto color
+    // the main roads go a hair above: at the crossings one ribbon covers the other cleanly,
+    // without flickering (z-fighting) between coplanar roadways of different colours
     const lift = LIFT + (KIND_Y[road.kind] ?? 0);
     let along = 0;
     for (let i = 0; i < segs; i++) {
@@ -262,12 +262,12 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
       if (!inChunk(mx, mz)) continue;
       const [tx0, tz0] = tan(i), [tx1, tz1] = tan(j);
       const y0 = hs[i] + lift, y1 = hs[j] + lift;
-      // izquierda = (−tz, tx)
+      // left = (−tz, tx)
       const L0 = [xs[i] - tz0 * w, y0, zs[i] + tx0 * w], R0 = [xs[i] + tz0 * w, y0, zs[i] - tx0 * w];
       const L1 = [xs[j] - tz1 * w, y1, zs[j] + tx1 * w], R1 = [xs[j] + tz1 * w, y1, zs[j] - tx1 * w];
       surf.quad(L0, L1, R1, R0, col);
       const nearEnd = !road.closed && (i < 2 || i > segs - 3);
-      // marcas viales
+      // road markings
       const mark = (off, width, c, dash) => {
         if (dash && i % 2) return;
         const e = 0.012;
@@ -302,7 +302,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     chunks.delete(key);
   }
 
-  // ---------- agua (un plano que sigue al jugador) ----------
+  // ---------- water (a plane that follows the player) ----------
   let water = null;
   if (B.water != null) {
     const wm = fadeMaterial(new THREE.MeshStandardMaterial({ color: B.waterColor, roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.88 }), fade);
@@ -315,7 +315,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
   }
   const ambient = B.ambient ? B.ambient({ group, fade, mats }) : null;
 
-  // ---------- bucle ----------
+  // ---------- loop ----------
   let lastCx = null, lastCz = null, time = 0, plan = 0;
   function update(x, z, dt = 0.016) {
     time += dt;
@@ -338,7 +338,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
       for (const w of want) queue.push(w);
       for (const [k, ch] of chunks) if (distToChunk(x, z, ch.cx, ch.cz) > R_UNLOAD) unload(k);
     }
-    // trabajo repartido: ~4 ms por fotograma
+    // spread work: ~4 ms per frame
     const t0 = performance.now();
     while (performance.now() - t0 < 4) {
       if (!gen) {
@@ -377,7 +377,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     return i * CHUNK >= bounds.minX && (i + 1) * CHUNK <= bounds.maxX && j * CHUNK >= bounds.minZ && (j + 1) * CHUNK <= bounds.maxZ;
   }
 
-  // genera ya (sin repartir) los trozos más cercanos: para no ver el mundo vacío al empezar
+  // generates the nearest chunks right now (without spreading): so the world is not empty at the start
   function warm(x, z, ms = 250) {
     update(x, z, 0);
     const t0 = performance.now();
@@ -390,7 +390,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     }
   }
 
-  // ---------- consultas ----------
+  // ---------- queries ----------
   function gridHeight(x, z) {
     const ch = chunks.get(keyOf(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
     if (!ch || !ch.H) return null;
@@ -398,7 +398,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
     const i = Math.min(NV - 2, Math.floor(fx)), j = Math.min(NV - 2, Math.floor(fz));
     const u = fx - i, v = fz - j;
     const H = ch.H, a = H[j * NV + i], b = H[j * NV + i + 1], c = H[(j + 1) * NV + i], d = H[(j + 1) * NV + i + 1];
-    // misma diagonal a-d que la malla
+    // same a-d diagonal as the mesh
     return u >= v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
   }
 
@@ -450,7 +450,7 @@ export function createWorld({ scene, theme = 'urban', bounds, exits = [], seed =
   return {
     group, update, warm, heightAt, surfaceAt, obstacles, roadsNear, dispose,
     stats, theme: B.id, water: B.water,
-    // utilidades para quien lo integra (minimapa, reaparecer en una carretera…)
+    // helpers for whoever integrates it (minimap, respawning on a road…)
     nearestRoad(x, z) { let best = null; net.near(x, z, (road, d, h, br, i, t) => { if (!best || d < best.dist) { const k = (i + 1) % road.n; best = { dist: d, x: road.xs[i] + (road.xs[k] - road.xs[i]) * t, z: road.zs[i] + (road.zs[k] - road.zs[i]) * t, y: h + LIFT, dirX: road.xs[k] - road.xs[i], dirZ: road.zs[k] - road.zs[i] }; } }); return best; },
     get chunkCount() { return chunks.size; },
     _net: net,

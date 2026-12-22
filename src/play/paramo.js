@@ -1,5 +1,5 @@
-// Adaptador del Páramo: un mundo aparte (no es un estilo de la ciudad) al que se viaja desde el modo juego.
-// Envuelve createWasteland() (src/themes/wasteland/world.js) con lo que necesita play.js:
+// Adapter for the Wasteland: a world apart (not a city style) you travel to from play mode.
+// Wraps createWasteland() (src/themes/wasteland/world.js) with what play.js needs:
 //   { T, world, hub, center, parked, spawn(out), applyLook(targets), restoreLook(), update(x, z, dt, sky), dispose() }
 import * as THREE from 'three';
 import { createWasteland } from '../themes/wasteland/world.js';
@@ -7,13 +7,13 @@ import { createWasteland } from '../themes/wasteland/world.js';
 export function openParamo({ scene, seed = 1234 }) {
   const wl = createWasteland({ scene, seed });
   const { T, world, hub } = wl;
-  // coches aparcados del fortín: con la forma de los del tráfico de la ciudad (play.js los puede robar)
+  // parked cars of the fort: shaped like those of the city traffic (play.js can steal them)
   const parked = hub.parked.map((mesh) => ({ mesh, hp: 100, driven: false, wrecked: false, stunned: 0, parked: true }));
 
-  // dónde apareces: al lado de un coche aparcado, en el hueco libre (si no hay coches, un cruce del fortín)
+  // where you appear: next to a parked car, on the free side (if there are no cars, a crossing of the fort)
   const _o = new THREE.Vector3();
   function spawn(out) {
-    // el primer coche aparcado que siga en el fortín, entero y libre (al reaparecer, el tuyo puede estar en el desierto)
+    // the first parked car still in the fort, whole and free (when you respawn, yours may be out in the desert)
     const home = parked.find((c) => !c.driven && !c.wrecked && hub.inside(c.mesh.position.x, c.mesh.position.z));
     if (home) {
       const m = home.mesh, yaw = m.rotation.y;
@@ -36,6 +36,6 @@ export function openParamo({ scene, seed = 1234 }) {
     applyLook: (targets) => wl.applyLook(targets),
     restoreLook: () => wl.restoreLook(),
     update: (x, z, dt, sky) => wl.update(x, z, dt, sky),
-    dispose: () => wl.dispose(), // también deshace el aspecto si sigue puesto
+    dispose: () => wl.dispose(), // also undoes the look if it is still on
   };
 }

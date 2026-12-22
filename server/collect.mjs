@@ -1,6 +1,6 @@
-// Lee los registros que Claude Code y Codex escriben en disco y los convierte
-// en un estado de ciudad: proyectos (zonas de la sede) y agentes (personas).
-// Solo lectura. No toca nada de los agentes.
+// Reads the logs Claude Code and Codex write to disk and turns them
+// into the state of the city: projects (zones of the HQ) and agents (people).
+// Read-only. It touches nothing of the agents.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -19,18 +19,18 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
 export const RULES = {
-  // a casa solo los mandas tú (botón «A casa»): el servidor ya no los manda por inactividad
-  showWindowMs: 3 * DAY,        // agentes visibles: los de los últimos 3 días
-  importanceWindowMs: 30 * DAY, // proyectos que salen: los que han tenido actividad en 30 días
-  stalledWorkMs: 20 * MIN,      // "trabajando" sin escribir nada en 20 min → se da por parado
-  pendingToolMs: 3 * HOUR,      // pero si espera a que acabe una herramienta (un comando largo, un subagente), aguanta más
-  subagentLiveMs: 20 * MIN,     // un subagente cuenta como vivo mientras trabaja (aunque tarde en escribir)
+  // only you send them home ("Send home" button): the server no longer does it for inactivity
+  showWindowMs: 3 * DAY,        // visible agents: those of the last 3 days
+  importanceWindowMs: 30 * DAY, // projects shown: those with activity in the last 30 days
+  stalledWorkMs: 20 * MIN,      // "working" without writing anything for 20 min → taken as stopped
+  pendingToolMs: 3 * HOUR,      // but if it is waiting for a tool to finish (a long command, a subagent), it holds longer
+  subagentLiveMs: 20 * MIN,     // a subagent counts as alive while it works (even if it is slow to write)
 };
 
 const IGNORED_PREFIXES = ['/private/tmp', '/tmp', '/private/var', '/var/folders',
   path.join(HOME, '.claude'), path.join(HOME, '.codex')];
 
-// ---------- utilidades de fichero ----------
+// ---------- file helpers ----------
 
 async function readTail(file, bytes = 384 * 1024) {
   const fh = await fsp.open(file, 'r');
@@ -65,7 +65,7 @@ function parseLines(text) {
   const out = [];
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
-    try { const e = JSON.parse(line); if (e && typeof e === 'object') out.push(e); } catch { /* línea a medias */ }
+    try { const e = JSON.parse(line); if (e && typeof e === 'object') out.push(e); } catch { /* half-written line */ }
   }
   return out;
 }
@@ -78,7 +78,7 @@ async function safeStat(p) {
   try { return await fsp.stat(p); } catch { return null; }
 }
 
-// ---------- carpeta → proyecto ----------
+// ---------- folder → project ----------
 
 const rootCache = new Map();
 
@@ -106,7 +106,7 @@ function ignoredCwd(cwd) {
   return IGNORED_PREFIXES.some((p) => cwd.startsWith(p));
 }
 
-// ---------- descripción de lo que hace ----------
+// ---------- description of what it is doing ----------
 
 const base = (p) => (p ? path.basename(String(p)) : '');
 const clip = (s, n = 70) => {
@@ -137,7 +137,7 @@ export function describeTool(name, input = {}) {
 }
 
 export function describeCodexCall(name, args) {
-  // Codex reciente: una sola herramienta «exec» que ejecuta código y llama a tools.X(...)
+  // Recent Codex: a single "exec" tool that runs code and calls tools.X(...)
   if (name === 'exec' && typeof args === 'string' && /tools\./.test(args)) return describeCodexCode(args);
   let a = {};
   try { a = typeof args === 'string' ? JSON.parse(args) : args || {}; } catch { a = {}; }
@@ -180,7 +180,7 @@ function lastText(content) {
   return t.join('\n');
 }
 
-// Un mensaje que acaba preguntando algo = está esperando a la persona.
+// A message that ends with a question = it is waiting for the person.
 function endsAsking(text) {
   const lines = String(text || '').trim().split('\n').map((l) => l.trim()).filter(Boolean);
   const last = lines.at(-1) || '';
@@ -218,7 +218,7 @@ function claudeState(entries) {
       } else if (m.stop_reason === 'max_tokens' || m.stop_reason === 'refusal') {
         status = 'help'; activity = 'Se ha quedado a medias';
       } else {
-        // fragmento de un mensaje en curso (thinking o texto)
+        // piece of a message in progress (thinking or text)
         status = 'working'; activity = 'Pensando…';
       }
     } else {
@@ -268,7 +268,7 @@ async function scanClaude(now, fileCache) {
         if (ss.status !== 'working') continue;
         subagents.push({ id: sf.name.replace(/\.jsonl$/, ''), activity: ss.activity, lastActivity: sst.mtimeMs });
       }
-      // si un subagente suyo trabaja, el agente también: nunca sale como libre
+      // if one of its subagents works, so does the agent: it never shows as free
       let rawStatus = s.status, activity = s.activity;
       const subLast = Math.max(0, ...subagents.map((x) => x.lastActivity));
       if (subagents.length && rawStatus !== 'help') {
@@ -322,7 +322,7 @@ function codexState(entries) {
     if (e.type === 'response_item') {
       if (t === 'message' && p.role === 'user') {
         const text = lastText(p.content);
-        if (!text.trim() || /^\s*(<(?!send_user_message_question_reply)|# AGENTS\.md)/.test(text)) continue; // contexto del sistema
+        if (!text.trim() || /^\s*(<(?!send_user_message_question_reply)|# AGENTS\.md)/.test(text)) continue; // system context
         status = 'working'; activity = /send_user_message_question_reply/.test(text) ? 'Leyendo tu respuesta' : 'Leyendo tu mensaje'; break;
       }
       if (t === 'message' && p.role === 'assistant') {
@@ -355,8 +355,8 @@ async function listCodexFiles(now) {
   return files;
 }
 
-// cabecera de una sesión de Codex. La primera línea lleva todas las instrucciones del sistema y
-// puede ser enorme: se leen los campos con expresiones regulares si el JSON llega cortado.
+// header of a Codex session. The first line carries all the system instructions and
+// can be huge: if the JSON arrives cut, the fields are read with regular expressions.
 async function codexMeta(file) {
   const fh = await fsp.open(file, 'r');
   try {
@@ -366,7 +366,7 @@ async function codexMeta(file) {
     const nl = text.indexOf('\n');
     const line = nl >= 0 ? text.slice(0, nl) : text;
     let p = null;
-    try { p = JSON.parse(line).payload; } catch { /* cortada */ }
+    try { p = JSON.parse(line).payload; } catch { /* cut */ }
     const head = line.slice(0, 6000);
     const field = (k) => head.match(new RegExp(`"${k}":"([^"]*)"`))?.[1];
     const meta = p ? {
@@ -374,7 +374,7 @@ async function codexMeta(file) {
       parent: p.parent_thread_id || p.source?.subagent?.thread_spawn?.parent_thread_id,
       nick: p.agent_nickname || p.source?.subagent?.thread_spawn?.agent_nickname,
     } : { id: field('id'), cwd: field('cwd'), timestamp: field('timestamp'), parent: field('parent_thread_id'), nick: field('agent_nickname') };
-    // título: el primer mensaje real de la persona
+    // title: the first real message from the person
     for (const l of text.slice(nl + 1).split('\n')) {
       if (!l.includes('"role":"user"') && !l.includes('"user_message"')) continue;
       let e; try { e = JSON.parse(l); } catch { continue; }
@@ -406,7 +406,7 @@ async function scanCodex(now, fileCache) {
     const s = codexState(await readTail(file));
     const id = cached.id || path.basename(file, '.jsonl').slice(-36);
     if (cached.parent) {
-      // subagente: no es un agente más, es una pantalla en la mesa de su padre
+      // subagent: not one more agent, but a screen on its parent's desk
       if (now - st.mtimeMs <= RULES.subagentLiveMs && s.status === 'working') subs.push({ parent: cached.parent, id, activity: `${cached.nick ? cached.nick + ': ' : ''}${s.activity}`, lastActivity: st.mtimeMs });
       continue;
     }
@@ -417,7 +417,7 @@ async function scanCodex(now, fileCache) {
       activity: s.activity, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
     });
   }
-  // si un subagente suyo trabaja, el agente también
+  // if one of its subagents works, so does the agent
   for (const sub of subs) {
     const p = sessions.find((x) => x.id === sub.parent);
     if (!p) continue;
@@ -432,7 +432,7 @@ async function scanCodex(now, fileCache) {
   return { sessions, projectsActivity };
 }
 
-// ---------- commits (opcional, con caché) ----------
+// ---------- commits (optional, cached) ----------
 
 const commitCache = new Map();
 function commitsLast30d(root) {
@@ -445,11 +445,11 @@ function commitsLast30d(root) {
   return hit?.n ?? 0;
 }
 
-// ---------- estado final ----------
+// ---------- final state ----------
 
 function finalStatus(raw, age, pending) {
   if (raw === 'working') {
-    // trabajando (él o un subagente suyo): nunca sale como libre mientras siga vivo
+    // working (it or one of its subagents): it never shows as free while still alive
     if (age <= (pending ? RULES.pendingToolMs : RULES.stalledWorkMs)) return 'working';
     return 'idle';
   }
@@ -479,7 +479,7 @@ export async function collect() {
     p.bytes += a.bytes; p.sessions += 1; p.lastActivity = Math.max(p.lastActivity, a.lastTs);
   }
   for (const s of [...c.sessions, ...x.sessions]) {
-    if (isHidden(s.id)) continue; // borrado o sustituido al limpiar contexto
+    if (isHidden(s.id)) continue; // deleted, or replaced when the context was cleared
     const p = touch(s.cwd);
     if (!p) continue;
     const age = now - s.lastActivity;
@@ -488,17 +488,17 @@ export async function collect() {
   const list = [...projects.values()].map((p) => {
     p.commits = commitsLast30d(p.path);
     const code = linesOfCode(p.path);
-    p.loc = code.loc; // null mientras se cuenta la primera vez
+    p.loc = code.loc; // null while it is being counted for the first time
     p.locTracked = code.tracked;
     p.locIgnored = code.ignored;
     p.codeFiles = code.files;
-    p.brain = brainSummary(p.path); // null si no es un proyecto RSC
+    p.brain = brainSummary(p.path); // null if it is not an RSC project
     p.score = (p.loc || 0) + p.sessions;
     p.agents.sort((a, b) => a.startedAt - b.startedAt);
     delete p.bytes;
     return p;
   }).sort((a, b) => b.score - a.score || b.sessions - a.sessions);
-  // tamaño de 1 a 5 para la lista (escala logarítmica: 0,5k → 1 · 64k → 4 · 500k → 5). La zona la calcula src/hq/layout.js
+  // size from 1 to 5 for the list (log scale: 0.5k → 1 · 64k → 4 · 500k → 5). src/hq/layout.js works out the zone
   for (const p of list) p.tier = p.loc ? Math.max(1, Math.min(5, Math.ceil((Math.log2(p.loc / 500) + 1) / 2.4))) : 1;
   lastProjects = new Set(list.map((p) => p.path));
   return { now, rules: RULES, projects: list.slice(0, 24) };

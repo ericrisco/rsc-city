@@ -1,10 +1,10 @@
-// Ambiente del «Páramo» que acompaña al jugador: motas de polvo que arrastra el viento (con
-// rachas), un frente de tormenta de arena que rueda por el horizonte y remolinos de polvo.
-// Todo sigue a un punto (el jugador) para servir en un mundo sin fin.
+// Ambience of the "Wasteland" that goes along with the player: dust motes carried by the wind (with
+// gusts), a sandstorm front rolling along the horizon and dust devils.
+// Everything follows a point (the player) so it works in an endless world.
 import * as THREE from 'three';
 import { dustTex, glowTex } from './textures.js';
 
-// motas de polvo en una caja de W × H × W alrededor del punto (se recolocan al salirse)
+// dust motes in a W × H × W box around the point (moved back in when they leave it)
 export function dustMotes({ N = 1400, W = 160, H = 26, color = 0xe9c497, seed = 1 } = {}) {
   let s = seed * 9301 + 49297;
   const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
@@ -32,7 +32,7 @@ export function dustMotes({ N = 1400, W = 160, H = 26, color = 0xe9c497, seed = 
   return { points, update, dispose() { geo.dispose(); points.material.dispose(); } };
 }
 
-// frente de tormenta de arena: un muro de nubes de polvo a ~R del punto, que va girando despacio
+// sandstorm front: a wall of dust clouds at ~R from the point, turning slowly
 export function sandStorm({ R = 300, seed = 3 } = {}) {
   let s = seed * 7919 + 13;
   const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
@@ -62,7 +62,7 @@ export function sandStorm({ R = 300, seed = 3 } = {}) {
   return { group, update, dispose() { group.traverse((o) => o.material?.dispose?.()); } };
 }
 
-// remolino de polvo que pasea alrededor del punto
+// dust devil that wanders around the point
 export function dustDevil({ heightAt = () => 0, orbit = 70, phase = 0, seed = 5 } = {}) {
   let s = seed * 3571 + 7;
   const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
@@ -90,7 +90,7 @@ export function dustDevil({ heightAt = () => 0, orbit = 70, phase = 0, seed = 5 
   g.traverse((o) => { o.raycast = () => {}; });
   let cx0 = null, cz0 = null;
   const update = (dt, t, cx = 0, cz = 0) => {
-    // el centro de la órbita sigue al jugador sin prisa
+    // the centre of the orbit follows the player unhurriedly
     if (cx0 == null) { cx0 = cx; cz0 = cz; }
     cx0 += (cx - cx0) * Math.min(1, dt * 0.08); cz0 += (cz - cz0) * Math.min(1, dt * 0.08);
     const a = phase + t * 0.03;

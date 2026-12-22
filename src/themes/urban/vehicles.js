@@ -1,6 +1,6 @@
-// Tráfico de la ciudad: berlinas, compactos, todoterrenos, taxis, furgonetas y autobuses.
-// La carrocería es UNA malla horneada (colores por vértice); los faros y pilotos van aparte para que brillen.
-// Mira a +z, origen en el suelo.
+// City traffic: saloons, compacts, SUVs, taxis, vans and buses.
+// The bodywork is ONE baked mesh (vertex colours); the headlights and tail lights are separate so they glow.
+// Faces +z, origin on the ground.
 import * as THREE from 'three';
 import { pick } from '../../kit.js';
 import { Baker, bakedMat, cylGeo, boxGeo, icoGeo, U } from './parts.js';
@@ -19,7 +19,7 @@ function wheel(b, x, z, rad = 0.36, w = 0.28) {
   for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; b.box(0.02, rad * 0.9, 0.06, HUB, x + s * (w / 2 + 0.012), rad, z, a, 0, 0); }
 }
 function arch(b, x, z, rad = 0.36) {
-  // paso de rueda oscuro que recorta la carrocería
+  // dark wheel arch that cuts into the bodywork
   b.box(0.04, rad * 0.55, rad * 2.4, TRIM, x, rad + rad * 0.62, z);
 }
 function lights(g, W, L, yF, yR, { wide = 0.34 } = {}) {
@@ -39,34 +39,34 @@ function plates(b, W, L, y) {
   b.box(0.5, 0.13, 0.02, PLATE, 0, y + 0.12, -L / 2 - 0.03);
 }
 
-// berlina, compacto, todoterreno o taxi (misma base, distintas proporciones)
+// saloon, compact, SUV or taxi (same base, different proportions)
 function car(b, g, color, r, kind) {
   const suv = kind === 'suv', hatch = kind === 'hatch', taxi = kind === 'taxi';
   const L = hatch ? 3.3 : suv ? 3.8 : 3.7, W = suv ? 1.78 : 1.66;
   const rad = suv ? 0.4 : 0.34, base = suv ? 0.72 : 0.6, bodyH = suv ? 0.5 : 0.42;
   const wz = L / 2 - (hatch ? 0.62 : 0.72);
   for (const z of [wz, -wz]) for (const s of [-1, 1]) wheel(b, s * (W / 2 - 0.1), z, rad, suv ? 0.32 : 0.28);
-  // carrocería baja, capó y maletero
+  // lower body, bonnet and boot
   b.box(W, bodyH, L, color, 0, base, 0);
   b.box(W - 0.04, 0.1, 1.05, color, 0, base + bodyH / 2 + 0.03, L / 2 - 0.55, 0.07);
   if (!hatch) b.box(W - 0.04, 0.1, 0.72, color, 0, base + bodyH / 2 + 0.03, -L / 2 + 0.38, -0.05);
   for (const z of [wz, -wz]) for (const s of [-1, 1]) arch(b, s * (W / 2 + 0.005), z, rad);
-  // habitáculo: cristal, techo, pilares y lunas inclinadas
+  // cabin: glass, roof, pillars and slanted windows
   const cabZ = hatch ? -0.35 : -0.2, cabL = hatch ? 1.95 : 1.7, cabH = suv ? 0.58 : 0.48, y0 = base + bodyH / 2;
   b.box(W - 0.14, cabH, cabL, GLASS, 0, y0 + cabH / 2, cabZ);
   b.box(W - 0.16, 0.08, cabL - 0.34, color, 0, y0 + cabH + 0.02, cabZ - 0.05);
-  b.box(W - 0.1, cabH, 0.08, color, 0, y0 + cabH / 2, cabZ + 0.05); // pilar central
-  b.box(W - 0.16, cabH + 0.16, 0.05, GLASS, 0, y0 + cabH / 2 + 0.02, cabZ + cabL / 2 + 0.12, -0.62); // parabrisas
-  if (!hatch) b.box(W - 0.16, cabH + 0.12, 0.05, GLASS, 0, y0 + cabH / 2, cabZ - cabL / 2 - 0.1, 0.62); // luna trasera
+  b.box(W - 0.1, cabH, 0.08, color, 0, y0 + cabH / 2, cabZ + 0.05); // middle pillar
+  b.box(W - 0.16, cabH + 0.16, 0.05, GLASS, 0, y0 + cabH / 2 + 0.02, cabZ + cabL / 2 + 0.12, -0.62); // windscreen
+  if (!hatch) b.box(W - 0.16, cabH + 0.12, 0.05, GLASS, 0, y0 + cabH / 2, cabZ - cabL / 2 - 0.1, 0.62); // rear window
   else b.box(W - 0.16, cabH + 0.02, 0.05, GLASS, 0, y0 + cabH / 2, cabZ - cabL / 2 - 0.02, 0.15);
   for (const s of [-1, 1]) {
-    b.box(0.06, cabH + 0.1, 0.08, color, s * (W / 2 - 0.08), y0 + cabH / 2 + 0.02, cabZ + cabL / 2 + 0.08, -0.62); // pilar A
-    b.box(0.08, 0.1, 0.16, color, s * (W / 2 + 0.04), y0 + 0.12, cabZ + cabL / 2 - 0.05); // retrovisor
-    b.box(0.02, 0.035, 0.14, TRIM, s * (W / 2 + 0.005), base + 0.12, cabZ + 0.35); // tiradores
+    b.box(0.06, cabH + 0.1, 0.08, color, s * (W / 2 - 0.08), y0 + cabH / 2 + 0.02, cabZ + cabL / 2 + 0.08, -0.62); // A-pillar
+    b.box(0.08, 0.1, 0.16, color, s * (W / 2 + 0.04), y0 + 0.12, cabZ + cabL / 2 - 0.05); // wing mirror
+    b.box(0.02, 0.035, 0.14, TRIM, s * (W / 2 + 0.005), base + 0.12, cabZ + 0.35); // handles
     b.box(0.02, 0.035, 0.14, TRIM, s * (W / 2 + 0.005), base + 0.12, cabZ - 0.45);
-    b.box(0.015, bodyH * 0.8, 0.02, TRIM, s * (W / 2 + 0.003), base, cabZ + 0.05); // línea de puerta
+    b.box(0.015, bodyH * 0.8, 0.02, TRIM, s * (W / 2 + 0.003), base, cabZ + 0.05); // door line
   }
-  // parachoques, rejilla y matrículas
+  // bumpers, grille and number plates
   b.box(W + 0.04, 0.2, 0.2, BUMPER, 0, base - bodyH / 2 + 0.06, L / 2 + 0.02);
   b.box(W + 0.04, 0.2, 0.2, BUMPER, 0, base - bodyH / 2 + 0.06, -L / 2 - 0.02);
   b.box(W - 0.8, 0.16, 0.04, TRIM, 0, base + 0.06, L / 2 + 0.01);
@@ -85,20 +85,20 @@ function car(b, g, color, r, kind) {
 function van(b, g, color, r) {
   const L = 4.2, Wd = 1.8;
   for (const z of [1.35, -1.3]) for (const s of [-1, 1]) wheel(b, s * (Wd / 2 - 0.1), z, 0.38, 0.3);
-  b.box(Wd, 1.7, 2.9, color, 0, 1.33, -0.6); // caja
-  b.box(Wd, 0.8, 1.3, color, 0, 0.85, 1.45); // morro
-  b.box(Wd - 0.1, 0.62, 0.05, GLASS, 0, 1.5, 1.05, -0.45); // parabrisas
+  b.box(Wd, 1.7, 2.9, color, 0, 1.33, -0.6); // box
+  b.box(Wd, 0.8, 1.3, color, 0, 0.85, 1.45); // nose
+  b.box(Wd - 0.1, 0.62, 0.05, GLASS, 0, 1.5, 1.05, -0.45); // windscreen
   b.box(Wd - 0.06, 0.1, 0.6, color, 0, 1.92, 0.86);
   for (const s of [-1, 1]) {
-    b.box(0.03, 0.5, 0.7, GLASS, s * (Wd / 2 + 0.005), 1.5, 0.95); // ventanilla
-    b.box(0.03, 0.3, 2.7, pick([0x457b9d, 0xe76f51, 0x2a9d8f], r), s * (Wd / 2 + 0.006), 1.45, -0.6); // franja
-    b.box(0.015, 1.4, 0.02, TRIM, s * (Wd / 2 + 0.004), 1.2, -0.2); // puerta corredera
+    b.box(0.03, 0.5, 0.7, GLASS, s * (Wd / 2 + 0.005), 1.5, 0.95); // side window
+    b.box(0.03, 0.3, 2.7, pick([0x457b9d, 0xe76f51, 0x2a9d8f], r), s * (Wd / 2 + 0.006), 1.45, -0.6); // stripe
+    b.box(0.015, 1.4, 0.02, TRIM, s * (Wd / 2 + 0.004), 1.2, -0.2); // sliding door
     b.box(0.1, 0.12, 0.18, color, s * (Wd / 2 + 0.05), 1.55, 1.25);
   }
   b.box(Wd + 0.04, 0.22, 0.2, BUMPER, 0, 0.5, L / 2 + 0.02);
   b.box(Wd + 0.04, 0.22, 0.2, BUMPER, 0, 0.5, -2.07);
   b.box(Wd - 0.6, 0.2, 0.04, TRIM, 0, 0.86, L / 2 + 0.01);
-  b.box(0.02, 1.5, 0.02, TRIM, 0, 1.3, -2.06); // puertas traseras
+  b.box(0.02, 1.5, 0.02, TRIM, 0, 1.3, -2.06); // rear doors
   plates(b, Wd, L, 0.5);
   for (const s of [-1, 1]) {
     const h = new THREE.Mesh(boxGeo(0.34, 0.14, 0.05), headMat); h.position.set(s * 0.62, 1.0, L / 2 + 0.01); g.add(h);
@@ -110,13 +110,13 @@ function van(b, g, color, r) {
 function bus(b, g, color, r) {
   const L = 6.4, Wd = 2.05;
   for (const z of [2.1, -2.0]) for (const s of [-1, 1]) wheel(b, s * (Wd / 2 - 0.12), z, 0.46, 0.34);
-  b.box(Wd, 0.95, L, color, 0, 1.0, 0); // faldón
-  b.box(Wd - 0.02, 0.9, L - 0.1, GLASS, 0, 1.9, 0); // ventanas corridas
-  b.box(Wd, 0.3, L, 0xf4f1e8, 0, 2.48, 0); // techo
-  b.box(1.3, 0.24, 2.2, 0xdfe3e6, 0, 2.74, -1.4); // aire acondicionado
-  for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) b.box(0.05, 0.9, 0.12, color, s * (Wd / 2), 1.9, i * 1.25); // montantes
+  b.box(Wd, 0.95, L, color, 0, 1.0, 0); // skirt
+  b.box(Wd - 0.02, 0.9, L - 0.1, GLASS, 0, 1.9, 0); // continuous windows
+  b.box(Wd, 0.3, L, 0xf4f1e8, 0, 2.48, 0); // roof
+  b.box(1.3, 0.24, 2.2, 0xdfe3e6, 0, 2.74, -1.4); // air conditioning
+  for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) b.box(0.05, 0.9, 0.12, color, s * (Wd / 2), 1.9, i * 1.25); // pillars
   for (const s of [-1, 1]) { b.box(0.03, 0.08, L - 0.3, 0xf4f1e8, s * (Wd / 2 + 0.005), 1.42, 0); b.box(0.02, 1.7, 0.9, GLASS, s * (Wd / 2 + 0.01), 1.4, 2.3); }
-  b.box(Wd - 0.3, 0.28, 0.05, 0x111111, 0, 2.25, L / 2 + 0.01); // letrero de línea
+  b.box(Wd - 0.3, 0.28, 0.05, 0x111111, 0, 2.25, L / 2 + 0.01); // route sign
   b.box(Wd + 0.04, 0.24, 0.16, BUMPER, 0, 0.56, L / 2);
   b.box(Wd + 0.04, 0.24, 0.16, BUMPER, 0, 0.56, -L / 2);
   plates(b, Wd, L, 0.56);
@@ -128,7 +128,7 @@ function bus(b, g, color, r) {
   driver(b, -0.5, 1.75, 2.6, r);
 }
 
-// kind: 'sedan' | 'hatch' | 'suv' | 'taxi' | 'van' | 'bus'; si no se da, se sortea
+// kind: 'sedan' | 'hatch' | 'suv' | 'taxi' | 'van' | 'bus'; if not given, it is drawn at random
 export function makeVehicle(r, kind) {
   if (!kind) {
     const k = r();

@@ -1,5 +1,5 @@
-// Panel «Memoria»: cuánto ocupa la ciudad ahora (JavaScript, tarjeta gráfica y servidor) y el
-// selector de vecinos (pocos · medio · muchos), que rehace la ciudad con menos o más gente.
+// "Memory" panel: how much the city takes now (JavaScript, graphics card and server) and the
+// neighbours selector (few · medium · many), which rebuilds the city with fewer or more people.
 import { gpuBytes } from './gpu.js';
 import { LIFE_LEVELS, lifeLevel } from './life.js';
 import './mem.css';

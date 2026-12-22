@@ -1,14 +1,14 @@
-// Red de carreteras infinita y determinista: un anillo alrededor de la ciudad, una salida recta por
-// cada calle del borde, radios hasta los primeros nodos y una rejilla gruesa de nodos con jitter
-// unidos por curvas (autovías cada 3 filas/columnas, carreteras secundarias con probabilidad).
-// Cada tramo es una polilínea con alturas (perfil suavizado, puentes sobre el agua) y se indexa
-// en cubos de 32 m para responder rápido «¿qué carretera tengo cerca?».
+// Endless, deterministic road network: a ring around the city, a straight exit for each
+// street on the edge, spokes to the first nodes and a coarse grid of jittered nodes
+// joined by curves (motorways every 3 rows/columns, secondary roads by probability).
+// Each stretch is a polyline with heights (smoothed profile, bridges over water) and is indexed
+// in 32 m buckets to answer "which road is near me?" quickly.
 import { hash2, smooth } from './noise.js';
 
-export const CELL = 230; // separación media de nodos
-export const STEP = 5; // muestreo de las polilíneas (m)
-export const BS = 32; // tamaño de cubo del índice espacial
-export const MAXR = 28; // alcance máximo de una carretera (calzada + explanación)
+export const CELL = 230; // average distance between nodes
+export const STEP = 5; // sampling of the polylines (m)
+export const BS = 32; // bucket size of the spatial index
+export const MAXR = 28; // maximum reach of a road (roadway + levelled ground)
 
 export function rectDist(b, x, z) {
   const dx = Math.max(b.minX - x, 0, x - b.maxX), dz = Math.max(b.minZ - z, 0, z - b.maxZ);
@@ -16,7 +16,7 @@ export function rectDist(b, x, z) {
 }
 
 function bezier(ax, az, c1x, c1z, c2x, c2z, bx, bz) {
-  // muestreo fino y luego remuestreo a paso constante
+  // fine sampling and then resampling at a constant step
   const fine = [];
   const N = 96;
   for (let i = 0; i <= N; i++) {
@@ -28,7 +28,7 @@ function bezier(ax, az, c1x, c1z, c2x, c2z, bx, bz) {
 }
 function resample(pts, closed = false) {
   const out = [pts[0].slice()];
-  let acc = 0; // recorrido desde el último punto emitido
+  let acc = 0; // distance covered since the last point emitted
   for (let i = 1; i < pts.length; i++) {
     let px = pts[i - 1][0], pz = pts[i - 1][1];
     const qx = pts[i][0], qz = pts[i][1];
@@ -71,7 +71,7 @@ function smoothArr(h, rad, iters, closed, fixEnds) {
   return a;
 }
 
-// recorta la pendiente entre muestras a `g` (subida/bajada por metro) sin mover los extremos
+// limits the slope between samples to `g` (rise/fall per metre) without moving the ends
 function limitGrade(h, xs, zs, g, closed) {
   const n = h.length;
   const lim = (i, j) => Math.hypot(xs[i] - xs[j], zs[i] - zs[j]) * g;
@@ -104,11 +104,11 @@ export class Network {
     this.roads = [];
     this.nodeRoads = new Map();
     this.nextId = 1;
-    this.keep = (o.ring ?? 36) + 80; // sin nodos tan cerca de la ciudad
+    this.keep = (o.ring ?? 36) + 80; // no nodes this close to the city
     this.buildStatic();
   }
 
-  // ---------- nodos ----------
+  // ---------- nodes ----------
   node(i, j) {
     const k = i + ',' + j;
     let n = this.nodes.get(k);
@@ -121,11 +121,11 @@ export class Network {
     let h;
     if (this.space) {
       h = (hash2(i, j, s + 13) - 0.5) * 34 * smooth(this.keep, this.keep + 400, d);
-      // algunos nodos faltan: huecos en el vacío
+      // some nodes are missing: gaps in the void
       if (hash2(i, j, s + 14) < 0.12) ok = false;
     } else {
-      // cota del cruce: media del terreno alrededor (un nodo al pie de un acantilado no deja una
-      // carretera colgada de la pared), y fuera si cae en un sitio muy abrupto
+      // level of the crossing: average of the terrain around (a node at the foot of a cliff does not leave a
+      // road hanging from the wall), and dropped if it falls on very steep ground
       const h0 = this.terrain(x, z);
       let sum = h0, lo = h0, hi = h0;
       for (let k = 0; k < 8; k++) {
@@ -141,7 +141,7 @@ export class Network {
     return n;
   }
 
-  // ---------- carreteras fijas: anillo, salidas y radios ----------
+  // ---------- fixed roads: ring, exits and spokes ----------
   buildStatic() {
     const b = this.bounds, R = this.ring ?? 36;
     const pts = [];
@@ -158,7 +158,7 @@ export class Network {
     const ring = this.addRoad(resample(pts, true), { kind: 'ring', halfW: this.widths.ring, closed: true });
     this.ringRoad = ring;
 
-    // salidas: rectas desde dentro de la ciudad (4 m) hasta el anillo
+    // exits: straight from inside the city (4 m) to the ring
     for (const e of this.exits) {
       const sx = e.x - e.dx * 4, sz = e.z - e.dz * 4;
       const ex = e.x + e.dx * R, ez = e.z + e.dz * R;
@@ -169,7 +169,7 @@ export class Network {
       this.addRoad(line, { kind: 'exit', halfW: this.widths.exit, hA: this.cityY - 0.08, hB: hEnd, cityStart: 4, straight: true });
     }
 
-    // radios: del anillo a los nodos de la primera corona
+    // spokes: from the ring to the nodes of the first crown
     const ci0 = Math.floor((b.minX - this.keep - CELL * 2) / CELL), ci1 = Math.floor((b.maxX + this.keep + CELL * 2) / CELL);
     const cj0 = Math.floor((b.minZ - this.keep - CELL * 2) / CELL), cj1 = Math.floor((b.maxZ + this.keep + CELL * 2) / CELL);
     for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) {
@@ -177,11 +177,11 @@ export class Network {
       if (!n.ok) continue;
       const nb = [this.node(i + 1, j), this.node(i - 1, j), this.node(i, j + 1), this.node(i, j - 1)];
       if (!nb.some((m) => m.d <= this.keep)) continue;
-      // punto del anillo más cercano
+      // nearest point of the ring
       let bi = 0, bd = Infinity;
       for (let k = 0; k < ring.n; k++) { const d = Math.hypot(ring.xs[k] - n.x, ring.zs[k] - n.z); if (d < bd) { bd = d; bi = k; } }
       const px = ring.xs[bi], pz = ring.zs[bi];
-      // normal hacia fuera del anillo en ese punto
+      // outward normal of the ring at that point
       const cx = Math.max(b.minX, Math.min(px, b.maxX)), cz = Math.max(b.minZ, Math.min(pz, b.maxZ));
       let nx = px - cx, nz = pz - cz;
       const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
@@ -205,7 +205,7 @@ export class Network {
     this.nodeRoads.get(n.key).push(road);
   }
 
-  // ---------- perfil de alturas ----------
+  // ---------- height profile ----------
   addRoad(pts, opt) {
     const n = pts.length;
     const xs = new Float32Array(n), zs = new Float32Array(n);
@@ -216,7 +216,7 @@ export class Network {
     if (this.space) {
       const hA = opt.hA ?? 0, hB = opt.hB ?? 0;
       hs = new Float32Array(n);
-      // sobre la cubierta de una isla la calzada va plana (a su cota) y la rampa empieza al salir
+      // over the deck of an island the roadway is flat (at its level) and the ramp starts on leaving it
       const acc = new Float32Array(n);
       for (let i = 1; i < n; i++) acc[i] = acc[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
       const L = acc[n - 1] || 1;
@@ -235,8 +235,8 @@ export class Network {
       if (opt.hA != null) hs[0] = opt.hA;
       if (opt.hB != null) hs[n - 1] = opt.hB;
       hs = smoothArr(hs, 4, 3, road.closed, true);
-      // pendiente máxima: la calzada no trepa paredes (el terreno se explana a su cota: trinchera o
-      // terraplén) y un suavizado corto redondea los cambios de rasante
+      // maximum slope: the roadway does not climb walls (the terrain is levelled to it: cutting or
+      // embankment) and a short smoothing rounds the changes of grade
       limitGrade(hs, xs, zs, this.maxGrade ?? 0.11, road.closed);
       hs = smoothArr(hs, 2, 2, road.closed, true);
       if (this.water != null) {
@@ -248,11 +248,11 @@ export class Network {
           hs = smoothArr(hs, 2, 1, road.closed, true);
         }
         for (let i = 0; i < n; i++) if (wet[i] && hs[i] < top) hs[i] = top;
-        // puente: sobre agua, y un tramo de estribo a cada lado
+        // bridge: over water, and a stretch of abutment on each side
         for (let i = 0; i < n; i++) if (wet[i]) for (let k = -1; k <= 1; k++) { const j = i + k; if (j >= 0 && j < n) road.br[j] = 1; }
       }
     }
-    // dentro de la ciudad, la calzada queda justo bajo la calle de la ciudad
+    // inside the city, the roadway stays just below the city street
     if (opt.cityStart) for (let i = 0; i < n; i++) { if (rectDist(this.bounds, xs[i], zs[i]) <= 0.01) { hs[i] = this.cityY - 0.08 * Math.min(1, this.insideDepth(xs[i], zs[i]) / 2); road.br[i] = 0; } }
     road.hs = hs;
     let len = 0;
@@ -284,7 +284,7 @@ export class Network {
     }
   }
 
-  // ---------- rejilla de nodos (se genera a demanda) ----------
+  // ---------- grid of nodes (generated on demand) ----------
   ensureCell(i, j) {
     const k = i + ',' + j;
     if (this.cells.has(k)) return;
@@ -322,22 +322,22 @@ export class Network {
     for (let bx = Math.floor(x0 / BS); bx <= Math.floor(x1 / BS); bx++) for (let bz = Math.floor(z0 / BS); bz <= Math.floor(z1 / BS); bz++) this.ensureBucket(bx, bz);
   }
 
-  // los nodos cuyos caminos ya están generados (para pueblos, islas…)
+  // the nodes whose paths are already generated (for towns, islands…)
   nodeRoadsOf(n) {
     for (let i = n.i - 1; i <= n.i; i++) for (let j = n.j - 1; j <= n.j; j++) this.ensureCell(i, j);
     return this.nodeRoads.get(n.key) || [];
   }
 
-  // cada carretera cercana una vez, con su punto más próximo: cb(road, dist, h, bridge, segIndex, t)
+  // each nearby road once, with its closest point: cb(road, dist, h, bridge, segIndex, t)
   near(x, z, cb) {
     const bx = Math.floor(x / BS), bz = Math.floor(z / BS);
     this.ensureBucket(bx, bz);
     const a = this.buckets.get(bx * 73856093 ^ bz * 19349663);
     if (!a) return;
-    // mejor punto por carretera
+    // best point per road
     let curRoad = null, best = Infinity, bh = 0, bb = 0, bi = 0, bt = 0;
     const flush = () => { if (curRoad) cb(curRoad, best, bh, bb, bi, bt); };
-    // los segmentos de una misma carretera están seguidos en el cubo
+    // the segments of one road are consecutive in the bucket
     for (let q = 0; q < a.length; q += 2) {
       const road = a[q], i = a[q + 1];
       if (road !== curRoad) { flush(); curRoad = road; best = Infinity; }
@@ -353,7 +353,7 @@ export class Network {
     flush();
   }
 
-  // la carretera bajo un punto (o null): { road, h, bridge, dist, dir }
+  // the road under a point (or null): { road, h, bridge, dist, dir }
   on(x, z, pad = 0) {
     let res = null;
     this.near(x, z, (road, d, h, br, i, t) => {
@@ -362,21 +362,21 @@ export class Network {
     return res;
   }
 
-  // distancia al borde de la calzada más cercana (Infinity si no hay ninguna a < MAXR)
+  // distance to the edge of the nearest roadway (Infinity if there is none within MAXR)
   gap(x, z) {
     let g = Infinity;
     this.near(x, z, (road, d) => { const v = d - road.halfW; if (v < g) g = v; });
     return g;
   }
 
-  // segmentos para el minimapa
+  // segments for the minimap
   segmentsNear(x, z, radius) {
     const out = [];
     const seen = new Set();
     const r2 = radius * radius;
     for (let bx = Math.floor((x - radius) / BS); bx <= Math.floor((x + radius) / BS); bx++) for (let bz = Math.floor((z - radius) / BS); bz <= Math.floor((z + radius) / BS); bz++) {
       const k = bx * 73856093 ^ bz * 19349663;
-      if (!this.ready.has(k)) continue; // solo lo ya generado (no forzar trabajo por el minimapa)
+      if (!this.ready.has(k)) continue; // only what is already generated (do not force work for the minimap)
       const a = this.buckets.get(k);
       if (!a) continue;
       for (let q = 0; q < a.length; q += 2) {

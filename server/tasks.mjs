@@ -1,6 +1,6 @@
-// El tablón de cada proyecto: tarjetas que escribes tú y que puedes encargar a un agente.
-// Una tarjeta está por hacer ('todo'), en la cola de un agente ocupado ('queued'), en sus manos
-// ('doing') o hecha ('done').
+// The board of each project: cards you write and can assign to an agent.
+// A card is to do ('todo'), in the queue of a busy agent ('queued'), in its hands
+// ('doing') or done ('done').
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,8 +9,8 @@ import { boards, saveState, hiddenInfo } from './state.mjs';
 import { send, isRunning, MODELS, MODES } from './agents.mjs';
 
 const MAX_TEXT = 2000, MAX_CARDS = 200, KEEP_DONE = 40;
-const QUEUE_PAUSE_MS = 8000; // entre que un agente acaba y coge la siguiente: por si le contestas tú
-const GONE_MS = 30_000;      // sin ver a un agente este rato, se da por ido
+const QUEUE_PAUSE_MS = 8000; // between an agent finishing and taking the next one: in case you answer it
+const GONE_MS = 30_000;      // after this long without seeing an agent, it is taken as gone
 const clean = (s, n) => String(s ?? '').trim().slice(0, n);
 export const tasksOf = (project) => boards()[project] || [];
 
@@ -36,7 +36,7 @@ export function editTask(project, id, { text, tag }) {
   saveState();
 }
 
-// a mano solo se mueve entre «por hacer» y «hecho»: a «en marcha» se llega encargándola
+// by hand it only moves between "to do" and "done": you reach "in progress" by assigning it
 export function moveTask(project, id, state) {
   const c = find(project, id);
   if (!c || !['todo', 'done'].includes(state)) throw new Error('No se puede mover ahí');
@@ -60,11 +60,11 @@ function prune(project) {
 const isBusy = (a) => a.status === 'working' || a.status === 'help' || isRunning(a.id);
 const queueOf = (project, agentId) => tasksOf(project).filter((t) => t.state === 'queued' && t.agentId === agentId).sort((a, b) => a.queuedAt - b.queuedAt);
 const doingOf = (project, agentId) => tasksOf(project).filter((t) => t.state === 'doing' && t.agentId === agentId);
-// la cola de un agente no sigue sola: espera a que tú digas «Empezar ya»
+// an agent's queue does not go on by itself: it waits for you to say "Start now"
 function hold(project, agentId, why) { for (const t of queueOf(project, agentId)) t.held = why; }
 
-// encargar la tarjeta: a uno nuevo, a uno libre (sigue su sesión) o a la cola de uno ocupado.
-// Si ya estaba en su cola y él está libre, es «Empezar ya»: se salta el turno.
+// assign the card: to a new agent, to a free one (keeps its session) or to the queue of a busy one.
+// If it was already in its queue and the agent is free, this is "Start now": it jumps the queue.
 export function startTask(project, id, { agent, provider, model, mode }, onChange) {
   const c = find(project, id);
   if (!c) throw new Error('Esa tarjeta ya no está');
@@ -82,7 +82,7 @@ export function startTask(project, id, { agent, provider, model, mode }, onChang
       saveState();
       return 'queued';
     }
-    // se paró con otra a medias: esa vuelve a «por hacer», que no se dé por hecha con esta
+    // it stopped halfway through another: that one goes back to "to do", so this one does not mark it as done
     for (const t of doingOf(project, agent.id)) { t.state = 'todo'; t.error = 'Se quedó a medias'; delete t.agentId; }
   }
   launch(project, c, { agent, provider, model, mode }, onChange);
@@ -97,11 +97,11 @@ function launch(project, c, { agent, provider, model, mode }, onChange) {
   let error = '';
   send({ provider, id: agent?.id, cwd: agent?.cwd || project, text: c.text, model, mode, fresh: !agent, tag: agent ? '' : c.tag }, (ev) => {
     if (ev.type === 'init' && ev.sessionId) {
-      if (agent && ev.sessionId !== agent.id) for (const t of queueOf(project, agent.id)) t.agentId = ev.sessionId; // sigue en otra sesión: la cola va con él
+      if (agent && ev.sessionId !== agent.id) for (const t of queueOf(project, agent.id)) t.agentId = ev.sessionId; // it goes on in another session: the queue goes with it
       c.agentId = ev.sessionId; saveState(); onChange();
     }
     if (ev.type === 'error') error = ev.text;
-    // no ha podido con ella: vuelve a «por hacer» con el motivo
+    // it could not do it: back to "to do" with the reason
     if (ev.type === 'end' && c.state === 'doing' && ev.code !== 0) {
       c.state = 'todo'; c.error = clean(error || 'Se ha parado antes de acabar', 200);
       if (c.agentId) hold(project, c.agentId, 'Falló la anterior');
@@ -110,20 +110,20 @@ function launch(project, c, { agent, provider, model, mode }, onChange) {
   }, () => {});
 }
 
-// si hay dos ciudades abiertas (la normal y la de desarrollo), solo una lanza la tarjeta.
-// → 0 si la lanza esta; si no, cuándo la lanzó la otra
+// if two cities are open (the normal one and the development one), only one launches the card.
+// → 0 if this one launches it; otherwise, when the other one did
 function launchedElsewhere(c) {
   const f = path.join(os.tmpdir(), `rsc-city-${c.id}-${c.queuedAt}`);
   try { fs.closeSync(fs.openSync(f, 'wx')); return 0; } catch (e) { return e.code === 'EEXIST' ? fs.statSync(f).mtimeMs : 0; }
 }
 
-// cada agente que ha acabado coge la siguiente de su cola
-const goneSince = new Map(); // agente que no aparece → desde cuándo
+// each agent that has finished takes the next one in its queue
+const goneSince = new Map(); // agent that does not show up → since when
 export function runQueues(project, agents, onChange) {
   let changed = false;
   for (const id of new Set(tasksOf(project).filter((t) => t.state === 'queued').map((t) => t.agentId))) {
     const queue = queueOf(project, id), a = agents.find((x) => x.id === id), hidden = hiddenInfo(id);
-    if (hidden?.replacedBy) { for (const t of queue) t.agentId = hidden.replacedBy; changed = true; continue; } // le limpiaste el contexto: sigue siendo él
+    if (hidden?.replacedBy) { for (const t of queue) t.agentId = hidden.replacedBy; changed = true; continue; } // you cleared its context: it is still the same agent
     if (!a) {
       if (!goneSince.has(id)) goneSince.set(id, Date.now());
       if (!hidden && Date.now() - goneSince.get(id) < GONE_MS) continue;
@@ -132,7 +132,7 @@ export function runQueues(project, agents, onChange) {
       continue;
     }
     goneSince.delete(id);
-    // solo si ha terminado de verdad: ni preguntando, ni interrumpido, ni con otra tarjeta a medias
+    // only if it has really finished: not asking, not interrupted, not halfway through another card
     if (a.status !== 'done' || isRunning(id) || queue[0].held || doingOf(project, id).length || Date.now() - a.lastActivity < QUEUE_PAUSE_MS) continue;
     const c = queue[0], { provider, model, mode } = c;
     const other = launchedElsewhere(c);
@@ -143,12 +143,12 @@ export function runQueues(project, agents, onChange) {
   if (changed) saveState();
 }
 
-// las que están en marcha pasan a hechas cuando su agente termina
+// those in progress become done when their agent finishes
 export function settleTasks(project, agents) {
   let changed = false;
   for (const c of tasksOf(project)) {
     if (c.state !== 'doing' || !c.agentId) {
-      // el servidor se reinició antes de saber quién la llevaba
+      // the server restarted before knowing who had it
       if (c.state === 'doing' && Date.now() - c.startedAt > 120_000) { c.state = 'todo'; c.error = 'No llegó a empezar'; changed = true; }
       continue;
     }

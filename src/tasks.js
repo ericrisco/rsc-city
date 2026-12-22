@@ -1,4 +1,4 @@
-// El tablón de un proyecto en columnas: lo que hace cada agente (sale solo) y tus tarjetas.
+// The board of a project in columns: what each agent does (shows up by itself) and your cards.
 import { agentName } from './ui.js';
 
 export const COLUMNS = [
@@ -9,31 +9,31 @@ export const COLUMNS = [
 ];
 
 const HOLD = { help: 'Espera a que le respondas', idle: 'Se ha parado: no sigue solo', working: 'Empieza cuando acabe' };
-// las tarjetas que esperan a un agente, por orden
+// the cards waiting for an agent, in order
 export const queueOf = (project, agentId) => (project.tasks || []).filter((t) => t.state === 'queued' && t.agentId === agentId).sort((a, b) => a.queuedAt - b.queuedAt);
 
-// → { todo, doing, help, done }: listas de { id, text, tag, agent, note, auto, at, error }
+// → { todo, doing, help, done }: lists of { id, text, tag, agent, note, auto, at, error }
 export function boardOf(project) {
   const cols = { todo: [], doing: [], help: [], done: [] };
   const tasks = project.tasks || [];
-  const busy = new Set(); // agentes que ya salen con una tarjeta tuya
+  const busy = new Set(); // agents that already show up with one of your cards
   for (const t of tasks) {
     const agent = t.agentId ? project.agents.find((a) => a.id === t.agentId) : null;
     const card = { id: t.id, text: t.text, tag: t.tag, agent, error: t.error, at: t.doneAt || t.startedAt || t.createdAt, note: '' };
     if (t.state === 'doing') {
       if (agent) busy.add(agent.id);
       const stuck = agent && (agent.status === 'help' || agent.status === 'idle' || agent.status === 'home');
-      // recién encargada, el agente aún figura como libre
+      // just assigned, the agent still shows as free
       if (stuck && Date.now() - t.startedAt > 15_000) { card.note = agent.status === 'help' ? agent.activity : 'Se ha parado a medias'; cols.help.push(card); }
       else { card.note = agent?.status === 'working' ? agent.activity : 'Empezando…'; cols.doing.push(card); }
     } else if (t.state === 'done') {
-      // si después no ha hecho nada más, su trabajo de ahora es esta tarjeta
+      // if it has done nothing else since, its current work is this card
       if (agent && agent.status === 'done' && agent.lastActivity <= t.doneAt + 10_000) busy.add(agent.id);
       card.note = t.result || ''; cols.done.push(card);
     } else {
       if (t.state === 'queued') {
         card.queue = queueOf(project, t.agentId).indexOf(t) + 1; card.at = t.queuedAt;
-        card.ready = !!agent && agent.status !== 'working' && agent.status !== 'help'; // se puede adelantar a mano
+        card.ready = !!agent && agent.status !== 'working' && agent.status !== 'help'; // it can be moved ahead by hand
         card.note = t.held ? t.held + ': no sigue sola' : card.queue > 1 ? '' : HOLD[agent?.status] || 'Empieza en unos segundos';
       }
       cols.todo.push(card);
@@ -45,11 +45,11 @@ export function boardOf(project) {
     cols[col].push({ id: 'auto:' + a.id, auto: true, text: a.title || a.prompt || 'Sin título', tag: a.tag, agent: a, at: a.lastActivity, note: String(a.activity || '').replace(/^Ha terminado:?\s*/, '') });
   }
   cols.done.sort((a, b) => b.at - a.at);
-  cols.todo.sort((a, b) => (a.queue || 1e9) - (b.queue || 1e9)); // lo que ya tiene turno, arriba
+  cols.todo.sort((a, b) => (a.queue || 1e9) - (b.queue || 1e9)); // what already has its turn, on top
   return cols;
 }
 
-// el tablón físico de la zona: las mismas columnas, dibujadas en un lienzo
+// the physical board of the zone: the same columns, drawn on a canvas
 export function drawBoard(canvas, project) {
   const cols = boardOf(project), g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, cw = W / 4;
   g.fillStyle = '#e9e5da'; g.fillRect(0, 0, W, H);
@@ -72,7 +72,7 @@ export function drawBoard(canvas, project) {
     });
   });
 }
-// lo que cambia el dibujo: si es igual, no se repinta
+// what changes the drawing: if it is the same, it is not repainted
 export function boardKey(project) {
   const cols = boardOf(project);
   return COLUMNS.map((c) => cols[c.id].length + cols[c.id].slice(0, 5).map((k) => k.id + k.text + (k.queue || '') + (k.agent?.id || '') + (k.agent?.tag || k.tag || '')).join('|')).join('#');

@@ -1,20 +1,20 @@
-// Piezas comunes a todos los estilos del mundo exterior: tejados, rasgos por macro-celda,
-// pueblos a lo largo de las carreteras de un nodo, dispersión con semilla y puentes.
+// Parts common to every outside-world style: roofs, features per macro-cell,
+// towns along the roads of a node, seeded scatter and bridges.
 import * as THREE from 'three';
 import { rand, seedOf, hash2 } from './noise.js';
 import { STEP } from './roads.js';
 import { rgb } from './geo.js';
 
-// prisma de tejado a dos aguas: base en y = 0 (ancho 1 en x, largo 1 en z), cumbrera en y = 1
+// gable roof prism: base at y = 0 (width 1 in x, length 1 in z), ridge at y = 1
 let _roof = null;
 export function roofGeo() {
   if (_roof) return _roof;
   const v = [];
   const A = [-0.5, 0, 0.5], Bp = [0.5, 0, 0.5], C = [0, 1, 0.5], D = [-0.5, 0, -0.5], E = [0.5, 0, -0.5], F = [0, 1, -0.5];
   const t = (a, b, c) => v.push(...a, ...b, ...c);
-  t(A, Bp, C); t(E, D, F); // hastiales
-  t(Bp, E, F); t(Bp, F, C); // faldón derecho
-  t(D, A, C); t(D, C, F); // faldón izquierdo
+  t(A, Bp, C); t(E, D, F); // gable ends
+  t(Bp, E, F); t(Bp, F, C); // right slope
+  t(D, A, C); t(D, C, F); // left slope
   t(A, D, E); t(A, E, Bp); // base
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
@@ -23,15 +23,15 @@ export function roofGeo() {
   return g;
 }
 
-// media esfera (cúpulas)
+// half sphere (domes)
 const _domes = new Map();
 export function domeGeo(seg = 10) {
   if (!_domes.has(seg)) _domes.set(seg, new THREE.SphereGeometry(1, seg, Math.max(3, seg / 2), 0, Math.PI * 2, 0, Math.PI / 2));
   return _domes.get(seg);
 }
 
-// rasgos grandes (granjas, parques eólicos, castillos, cráteres…) anclados en una macro-celda.
-// decide(mi, mj, ax, az, r) → { x, z, r, type, … } o null. Se cachea: cualquier trozo puede preguntar.
+// big features (farms, wind farms, castles, craters…) anchored in a macro-cell.
+// decide(mi, mj, ax, az, r) → { x, z, r, type, … } or null. It is cached: any chunk can ask.
 export function macroFeatures(size, salt, seed, decide) {
   const cache = new Map();
   const get = (mi, mj) => {
@@ -46,7 +46,7 @@ export function macroFeatures(size, salt, seed, decide) {
   };
   return {
     get,
-    // los que tocan un rectángulo
+    // the ones that touch a rectangle
     near(x0, z0, x1, z1, pad = 0) {
       const out = [];
       for (let i = Math.floor((x0 - pad) / size) - 1; i <= Math.floor((x1 + pad) / size) + 1; i++) for (let j = Math.floor((z0 - pad) / size) - 1; j <= Math.floor((z1 + pad) / size) + 1; j++) {
@@ -58,7 +58,7 @@ export function macroFeatures(size, salt, seed, decide) {
   };
 }
 
-// edificios a lo largo de las carreteras que salen de un nodo (calle mayor de un pueblo)
+// buildings along the roads leaving a node (high street of a town)
 export function townLayout(ctx, n, o) {
   const r = rand(seedOf(n.i, n.j, ctx.seed, 77));
   const roads = ctx.net.nodeRoadsOf(n);
@@ -77,13 +77,13 @@ export function townLayout(ctx, n, o) {
         if (r() > o.p) continue;
         const rad = o.rad * (0.85 + r() * 0.3);
         const off = road.halfW + o.setback + rad * 0.5 + r() * 2;
-        // derecha = (tz, -tx)
+        // right = (tz, -tx)
         const x = road.xs[idx] + tz * off * side, z = road.zs[idx] - tx * off * side;
         if (ctx.d(x, z) < 45) continue;
         if (ctx.gap(x, z) < o.setback + rad * 0.4) continue;
         if (ctx.wet(x, z)) continue;
         if (!free(x, z, rad)) continue;
-        // mirando a la carretera
+        // facing the road
         const ry = Math.atan2(-tz * side, tx * side);
         out.push({ x, z, ry, rad, k: r(), main: s < o.len * 0.5 });
       }
@@ -92,7 +92,7 @@ export function townLayout(ctx, n, o) {
   return out;
 }
 
-// dispersión por rejilla con jitter dentro del trozo
+// scatter on a jittered grid inside the chunk
 export function* scatter(ctx, spacing, fn, rowsPerYield = 4) {
   const { x0, z0, size, r } = ctx;
   let rows = 0;
@@ -104,7 +104,7 @@ export function* scatter(ctx, spacing, fn, rowsPerYield = 4) {
 
 export const inZones = (zones, x, z, pad = 0) => zones.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + pad);
 
-// barreras laterales de un tramo (pretil / barandilla / guardarraíl): una caja estirada entre dos puntos
+// side barriers of a stretch (parapet / railing / crash barrier): a box stretched between two points
 export function rail(buf, a, b, h, thick, col, y0 = 0) {
   const dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1;
   const nx = (-dz / L) * thick / 2, nz = (dx / L) * thick / 2;
@@ -121,7 +121,7 @@ export function rail(buf, a, b, h, thick, col, y0 = 0) {
   buf.quadOut(p[3], p[0], q[0], q[3], col, ref);
 }
 
-// pila vertical (caja) de y0 a y1
+// vertical pillar (box) from y0 to y1
 export function post(buf, x, z, y0, y1, w, col) {
   const h = w / 2;
   const c = [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]];
@@ -133,7 +133,7 @@ export function post(buf, x, z, y0, y1, w, col) {
   buf.quadOut([c[0][0], y1, c[0][1]], [c[1][0], y1, c[1][1]], [c[2][0], y1, c[2][1]], [c[3][0], y1, c[3][1]], col, ref);
 }
 
-// canto de un tablero: cara desde el borde hacia abajo, mirando hacia fuera de ref
+// edge of a deck: a face from the edge down, facing away from ref
 export function skirt(buf, a, b, depth, col, ref) {
   const a2 = [a[0], a[1] - depth, a[2]], b2 = [b[0], b[1] - depth, b[2]];
   buf.quadOut(a, a2, b2, b, col, ref);
@@ -141,8 +141,8 @@ export function skirt(buf, a, b, depth, col, ref) {
 
 export { rgb, hash2 };
 
-// vida en el cielo: bandadas que planean en círculos alrededor del jugador (alas que aletean).
-// Dos InstancedMesh (ala izquierda / derecha) y unas pocas matrices por fotograma.
+// life in the sky: flocks gliding in circles around the player (flapping wings).
+// Two InstancedMesh (left / right wing) and a few matrices per frame.
 export function birdFlocks({ group, mats, color = 0x2b2a2e, flocks = 3, per = 7, seed = 1 }) {
   const wing = new THREE.BoxGeometry(0.9, 0.05, 0.32).translate(0.45, 0, 0);
   const body = new THREE.BoxGeometry(0.16, 0.12, 0.5);
@@ -155,7 +155,7 @@ export function birdFlocks({ group, mats, color = 0x2b2a2e, flocks = 3, per = 7,
   for (let f = 0; f < flocks; f++) {
     const birds = [];
     for (let k = 0; k < per; k++) {
-      // en «V»: el primero delante, los demás en dos alas
+      // in a "V": the first one ahead, the others in two wings
       const side = k === 0 ? 0 : k % 2 ? 1 : -1, row = Math.ceil(k / 2);
       birds.push({ dx: side * row * 1.6 + (r() - 0.5) * 0.4, dz: -row * 1.5 + (r() - 0.5) * 0.4, dy: (r() - 0.5) * 0.8, ph: r() * 6 });
     }
@@ -167,7 +167,7 @@ export function birdFlocks({ group, mats, color = 0x2b2a2e, flocks = 3, per = 7,
     update(dt, t, x, z) {
       let i = 0;
       for (const F of fl) {
-        // el centro del círculo sigue al jugador sin prisa (no se pegan a la cámara)
+        // the centre of the circle follows the player unhurriedly (they do not stick to the camera)
         if (first) { F.cx = x; F.cz = z; }
         F.cx += (x - F.cx) * Math.min(1, dt * 0.15); F.cz += (z - F.cz) * Math.min(1, dt * 0.15);
         F.a += F.sp * dt;

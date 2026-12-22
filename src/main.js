@@ -32,13 +32,13 @@ import './style.css';
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
 
-// ---------- escena ----------
+// ---------- scene ----------
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.info.autoReset = false; // se pone a cero en cada fotograma (frame): cuenta también sombras y bloom
+renderer.info.autoReset = false; // reset on every frame (frame): it also counts shadows and bloom
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = T.lights.exposure ?? 1.0;
@@ -53,20 +53,20 @@ const scene = new THREE.Scene();
 let viewSize = 90;
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 6000);
 scene.add(camera);
-// fondo espacial pegado a la cámara: estrellas, nebulosas y planeta
+// space background fixed to the camera: stars, nebulae and planet
 const backdrop = T.backdrop ? T.backdrop() : { group: new THREE.Group(), update() {} };
 document.body.style.setProperty('background', T.css, 'important');
 document.body.dataset.style = T.id;
 camera.add(backdrop.group);
 
-// bloom: todo lo que es neón brilla
+// bloom: everything neon glows
 const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), ...(T.bloom || [0.75, 0.55, 0.92]));
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
-const ELEV = Math.atan(1 / Math.SQRT2); // isométrico de verdad (35,26°)
+const ELEV = Math.atan(1 / Math.SQRT2); // true isometric (35.26°)
 let azIndex = 0;
 let az = Math.PI / 4;
 
@@ -76,7 +76,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.12;
 controls.screenSpacePanning = false;
 controls.minZoom = 0.3;
-controls.maxZoom = 9; // se recalcula con el tamaño de la ciudad (frameHome)
+controls.maxZoom = 9; // recalculated with the size of the city (frameHome)
 controls.zoomToCursor = true;
 
 function resize() {
@@ -105,8 +105,8 @@ function placeCamera() {
   camera.lookAt(t);
 }
 
-// luces
-// luz de estrella cálida + rebote azul del planeta + contraluz cian
+// lights
+// warm starlight + blue bounce from the planet + cyan backlight
 const hemi = new THREE.HemisphereLight(...T.lights.hemi);
 scene.add(hemi);
 const rim = new THREE.DirectionalLight(...T.lights.rim);
@@ -119,10 +119,10 @@ sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-// el sol, alto (las torres de 100 plantas no tapan media ciudad) y lejos (cabe la más alta)
+// the sun, high (100-storey towers do not cover half the city) and far (the tallest one fits)
 const SUN_DIR = new THREE.Vector3(0.35, 1.5, 0.55).normalize();
 const SUN_DIST = 900;
-// la caja de sombras sigue a lo que miras: de lejos, toda la ciudad; de cerca, nítidas
+// the shadow box follows what you look at: from afar, the whole city; up close, sharp ones
 let shadowSpan = 0;
 function aimShadows(center, span) {
   sun.target.position.copy(center).setY(0);
@@ -136,24 +136,24 @@ function aimShadows(center, span) {
   }
 }
 
-// ---------- estado ----------
+// ---------- state ----------
 let city = null;
-let hq = null; // la sede: todos los proyectos en una nave
+let hq = null; // the HQ: every project in one building
 const zones = new Map(); // projectId → { zone, tag, basement, graphData }
-let crew = null; // los agentes: mesa, café, cancha, casa
-const tagsNow = new Map(); // etiquetas recién cambiadas, antes de que las confirme el servidor
+let crew = null; // the agents: desk, café, court, home
+const tagsNow = new Map(); // tags just changed, before the server confirms them
 let lastState = null;
 let lastRaw = null;
-// lo que el usuario acaba de hacer, antes de que lo confirmen los ficheros de sesión
-const summoned = new Map(); // agente → hasta cuándo vuelve a la oficina
-// a casa solo los mandas tú: se recuerda aquí y vuelven solos cuando se ponen a trabajar o los llamas
+// what the user has just done, before the session files confirm it
+const summoned = new Map(); // agent → until when it is back in the office
+// only you send them home: it is remembered here, and they come back when they start working or you call them
 const sentHome = new Set(JSON.parse(localStorage.getItem('rsc-sent-home') || '[]'));
 const saveSentHome = () => localStorage.setItem('rsc-sent-home', JSON.stringify([...sentHome]));
-const talking = new Set(); // agentes con un mensaje tuyo en marcha
-const whipped = new Map(); // agente → hasta cuándo se le ve currando tras un latigazo
-const killing = new Set(); // agentes abatidos esperando que confirmes su eliminación
+const talking = new Set(); // agents with a message of yours in progress
+const whipped = new Map(); // agent → until when it is seen working after a whip crack
+const killing = new Set(); // agents shot down, waiting for you to confirm their removal
 const deleted = new Set();
-// proyectos que has quitado de la sede (se guarda en el navegador)
+// projects you have taken out of the HQ (kept in the browser)
 const hiddenProjects = new Set(JSON.parse(localStorage.getItem('rsc-hidden-projects') || '[]'));
 function setProjectHidden(ids, hide) {
   for (const id of [].concat(ids)) { if (hide) hiddenProjects.add(id); else hiddenProjects.delete(id); }
@@ -189,9 +189,9 @@ const ui = createUI({
   demo: DEMO,
 });
 
-// ---------- modo juego ----------
+// ---------- play mode ----------
 let play = null;
-// botón «Páramo»: entra a jugar directamente en el mundo aparte
+// "Wasteland" button: go straight into the world apart
 const paramoBtn = document.createElement('button');
 paramoBtn.className = 'card paramobtn';
 paramoBtn.title = 'Mundo aparte: desierto, bandas y chatarra (dentro del juego, N va y vuelve)';
@@ -204,9 +204,9 @@ paramoBtn.addEventListener('click', () => {
 });
 document.body.appendChild(paramoBtn);
 
-// panel «Memoria» + selector de vecinos: al cambiarlo se rehace la ciudad (fuera de la oficina y del juego)
+// "Memory" panel + neighbours selector: changing it rebuilds the city (outside the office and the game)
 let forceRebuild = false;
-const PER_NEIGHBOR = 0.27 * 1048576; // medido (22/12): cada vecino animado suma ~0,27 MB de JavaScript; la gráfica comparte su malla
+const PER_NEIGHBOR = 0.27 * 1048576; // measured (22/12): each animated neighbour adds ~0.27 MB of JavaScript; the graphics card shares its mesh
 createMemPanel({
   renderer, scene, api, demo: DEMO,
   info: () => (city?.life ? { count: city.life.count, bytes: city.life.count * PER_NEIGHBOR } : null),
@@ -226,7 +226,7 @@ function togglePlay() {
   play.toggle();
 }
 
-// ---------- acciones sobre agentes ----------
+// ---------- actions on agents ----------
 function applyOverrides(state) {
   const now = Date.now();
   return {
@@ -240,11 +240,11 @@ function applyOverrides(state) {
         if ((whipped.get(a.id) || 0) > now && a.status !== 'working') return { ...a, status: 'working', activity: 'Se pone las pilas tras el latigazo', idleMs: 0 };
         if ((summoned.get(a.id) || 0) > now && a.status === 'home') return { ...a, status: 'idle', activity: 'Le has llamado: vuelve a su mesa' };
         if (sentHome.has(a.id)) {
-          // se ha puesto a trabajar (le has escrito): vuelve. En la demo trabajan solos al azar: ahí solo vuelve si le llamas
+          // it started working (you wrote to it): it comes back. In the demo they work at random, so there it only comes back if you call it
           if (!DEMO && (a.status === 'working' || a.status === 'help')) { sentHome.delete(a.id); saveSentHome(); return a; }
           return { ...a, status: 'home', activity: 'En casa: le mandaste tú' };
         }
-        if (a.status === 'home') return { ...a, status: 'idle' }; // nadie se va a casa por su cuenta
+        if (a.status === 'home') return { ...a, status: 'idle' }; // nobody goes home on their own
         return a;
       }),
     })),
@@ -281,7 +281,7 @@ function openAgent(id) {
   });
 }
 
-// el equipo y el tablón de un proyecto
+// the team and the board of a project
 function openBoard(id) {
   const project = lastState?.projects.find((p) => p.id === id);
   if (!project) return;
@@ -290,7 +290,7 @@ function openBoard(id) {
     onAgent: (aid) => openAgent(aid), onNewAgent: (p) => newAgent(p), onTag: (aid, anchor) => editTag(aid, anchor),
   });
 }
-// los tablones de las zonas: se repintan solo si ha cambiado algo
+// the boards in the zones: repainted only if something changed
 function paintBoards(projects) {
   for (const p of projects) {
     const bd = zones.get(p.id)?.zone.board;
@@ -301,7 +301,7 @@ function paintBoards(projects) {
   refreshBoard(projects);
 }
 
-// a qué se dedica: se guarda en el servidor (en la demo, solo mientras dure la página)
+// what it does: kept on the server (in the demo, only while the page lasts)
 function editTag(id, anchor, done) {
   const f = findAgent(id);
   if (!f) return;
@@ -319,11 +319,11 @@ function editTag(id, anchor, done) {
   });
 }
 
-// ---------- modo látigo ----------
-// Con el látigo (botón o tecla L), un clic en un agente parado
-// le da un latigazo y le manda un mensaje de verdad para que siga con su tarea.
+// ---------- whip mode ----------
+// With the whip (button or L key), a click on an idle agent
+// cracks the whip at it and sends it a real message to go on with its task.
 const whip = createWhip({ scene, camera, onToggle: (on) => { if (on) kill?.setOn(false); ui.toast(on ? 'Modo látigo: haz clic en un agente parado' : 'Látigo guardado', 'done'); } });
-// modo pistola: un disparo a un agente lo mata y pregunta si lo eliminamos de verdad
+// gun mode: a shot at an agent kills it and asks whether we really remove it
 const kill = createKill({ scene, camera, onToggle: (on) => { if (on) whip.setOn(false); ui.toast(on ? 'Modo pistola: haz clic en un agente para eliminarlo' : 'Pistola guardada', on ? 'help' : 'done'); } });
 let whipShown = false;
 const WHIP_TEXT = () => localStorage.getItem('rsc-whip-text') || 'Continúa con lo que estabas haciendo hasta terminarlo.';
@@ -364,10 +364,10 @@ async function killAgent(id) {
   killing.add(rec.id);
   kill.shoot(rec.person);
   rec.person.die?.();
-  await new Promise((r) => setTimeout(r, 1100)); // que se vea caer antes de preguntar
+  await new Promise((r) => setTimeout(r, 1100)); // let it be seen falling before asking
   const gone = await confirmDelete(agent);
   if (!gone) {
-    // perdonado (o no se pudo borrar): se levanta y vuelve a lo suyo
+    // spared (or it could not be deleted): it gets up and goes back to its business
     rec.person.restore?.();
     killing.delete(rec.id);
     refreshView();
@@ -377,7 +377,7 @@ async function killAgent(id) {
   refreshView();
 }
 
-// la ventana de «¿seguro?» y, si dices que sí, el borrado de verdad. Devuelve si se ha ido
+// the "are you sure?" window and, if you say yes, the real deletion. Returns whether it is gone
 async function confirmDelete(agent) {
   const name = agentName(agent.id);
   const yes = await kill.confirmKill({ name, prompt: agent.prompt || agent.title || '', working: agent.status === 'working' });
@@ -394,7 +394,7 @@ async function confirmDelete(agent) {
   }
 }
 
-// los agentes tal como están en la sede, para el modo juego: con ellos hablas, y caen si les disparas
+// the agents as they are in the HQ, for play mode: you talk to them, and they fall if you shoot them
 function playAgents() {
   const out = [];
   for (const rec of crew?.people.values() || []) {
@@ -405,7 +405,7 @@ function playAgents() {
   return out;
 }
 
-// le manda el mensaje en su sesión, como si se lo escribieras tú; la respuesta se deja correr
+// sends the message to its session, as if you had typed it; the answer is left running
 async function sendWhip(agent, project) {
   const provider = agent.provider || 'claude';
   let prefs = {};
@@ -421,7 +421,7 @@ async function sendWhip(agent, project) {
 function newAgent(project) {
   openAgentModal(null, project, {
     demo: DEMO, toast: (t, k) => ui.toast(t, k),
-    // hasta que el servidor lea la sesión nueva, la etiqueta ya está puesta
+    // until the server reads the new session, the tag is already set
     onCreated: (id, tag) => { if (tag) tagsNow.set(id, tag); if (DEMO) window.dispatchEvent(new CustomEvent('rsc-demo-agent', { detail: { project: project.id, id, tag } })); },
   });
 }
@@ -450,8 +450,8 @@ function showProjects() {
   openProjectsModal(lastRaw, { demo: DEMO, hidden: hiddenProjects, onToggle: (ids, hide) => setProjectHidden(ids, hide), onGo: (id) => enterZone(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
 }
 
-// lo que se quita de la ciudad (torres viejas, decorados, la ciudad entera al rehacerla) sale de la
-// tarjeta gráfica en cuanto deja de usarse; se espera un instante por si lo nuevo comparte piezas
+// what is removed from the city (old towers, props, the whole city when rebuilt) leaves the
+// graphics card as soon as it is unused; it waits a moment in case the new things share parts
 const retiring = new Set();
 let retireT = 0;
 function retire(root) {
@@ -460,7 +460,7 @@ function retire(root) {
   if (!retireT) retireT = setTimeout(() => { retireT = 0; disposeResources(retiring, gatherResources(scene)); retiring.clear(); }, 0);
 }
 
-// ---------- levantar la ciudad y la sede ----------
+// ---------- build the city and the HQ ----------
 function buildCity(n, m) {
   if (city) { retire(city.group); scene.remove(city.group); }
   city = createCity(n, m);
@@ -468,13 +468,13 @@ function buildCity(n, m) {
   if (hq) { retire(hq.group); hq.court.dispose?.(); scene.remove(hq.group); disposeLabels(hq.group); hq = null; }
 }
 
-// CSS2DRenderer no borra del DOM las etiquetas de objetos quitados de la escena
+// CSS2DRenderer does not remove from the DOM the labels of objects taken out of the scene
 function disposeLabels(obj) {
   obj.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); });
 }
 
 let signTags = [];
-const areaTags = {}; // carteles del café y de la cancha
+const areaTags = {}; // café and court signs
 function buildHQ(projects) {
   const before = hq;
   if (hq) { retire(hq.group); if (hq.staff) { retire(hq.staff); hq.staff.parent?.remove(hq.staff); } scene.remove(hq.group); disposeLabels(hq.group); }
@@ -496,12 +496,12 @@ function buildHQ(projects) {
   placeTags();
   hq.setCut(azIndex, 0);
   hq.setRoof(!!before && !play?.active, 0);
-  if (!before) setTimeout(() => { if (!play?.active) hq.setRoof(true, 2.2); }, 900); // al entrar, el techo se abre
+  if (!before) setTimeout(() => { if (!play?.active) hq.setRoof(true, 2.2); }, 900); // when you go in, the roof opens
   if (openId && zones.has(openId)) zones.get(openId).zone.halo.visible = true;
   applyDaylight();
 }
 
-// el cartel de cada zona, sobre su borde del fondo (según cómo gires la cámara): no tapa a la gente
+// the sign of each zone, over its back edge (depending on how you turn the camera): it does not cover people
 function placeTags() {
   const fx = -Math.sign(Math.sin(Math.PI / 4 + azIndex * Math.PI / 2)), fz = -Math.sign(Math.cos(Math.PI / 4 + azIndex * Math.PI / 2));
   const put = (t, a, y) => t.position.set(a.x - hq.group.position.x + fx * a.w * 0.1, y, a.z - hq.group.position.z + fz * a.d * 0.5);
@@ -512,14 +512,14 @@ function placeTags() {
 function floatTag(cls, onClick) {
   const el = document.createElement('button');
   el.className = cls;
-  el.addEventListener('pointerdown', (e) => e.stopPropagation()); // que la cámara no se quede con el clic
+  el.addEventListener('pointerdown', (e) => e.stopPropagation()); // so the camera does not keep the click
   el.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
   const obj = new CSS2DObject(el);
   obj.center.set(0.5, 1);
   return obj;
 }
 
-// la sala del cerebro se levanta la primera vez que bajas (o si el cerebro ha crecido mucho)
+// the brain room is built the first time you go down (or if the brain has grown a lot)
 function ensureBasement(entry, project) {
   const W = 14, notes = project.brain.notes || 0;
   if (entry.basement && Math.abs(basementSize(W, notes) - entry.basement.inner) > 4) {
@@ -535,7 +535,7 @@ function ensureBasement(entry, project) {
   return entry.basement;
 }
 
-// encuadre: un rectángulo del suelo (con algo de altura) visto en isométrico
+// framing: a rectangle of the floor (with some height) seen in isometric
 function frameRect({ minX, maxX, minZ, maxZ }, h = 4) {
   const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
   const view = new THREE.Vector3(Math.sin(az) * Math.cos(ELEV), Math.sin(ELEV), Math.cos(az) * Math.cos(ELEV));
@@ -549,7 +549,7 @@ function frameRect({ minX, maxX, minZ, maxZ }, h = 4) {
   c.addScaledVector(view, (1 - c.y) / view.y);
   return { c, w: x1 - x0, h: y1 - y0 };
 }
-// encuadre de inicio: el campus entero, en el hueco que dejan los paneles
+// home framing: the whole campus, in the gap the panels leave
 const homeTarget = new THREE.Vector3();
 function frameHome(force = false) {
   if (!hq) return;
@@ -559,7 +559,7 @@ function frameHome(force = false) {
   viewSize = Math.max((f.h / usableH) * innerHeight, (f.w / usableW) * innerHeight) * 0.94;
   const px = viewSize / innerHeight;
   homeTarget.copy(f.c).addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), (wide ? -125 : 0) * px);
-  homeTarget.addScaledVector(new THREE.Vector3(-Math.sin(az), 0, -Math.cos(az)), (28 * px) / Math.sin(ELEV)); // arriba van los totales
+  homeTarget.addScaledVector(new THREE.Vector3(-Math.sin(az), 0, -Math.cos(az)), (28 * px) / Math.sin(ELEV)); // the totals go at the top
   controls.maxZoom = Math.max(9, viewSize / 6);
   if (force || (!openId && !area && !underground && !play?.active)) {
     controls.target.copy(homeTarget);
@@ -598,12 +598,12 @@ function updateAreaTags(dt) {
 let pendingKey = '', pendingAt = 0;
 function reconcile(state, firstLoad) {
   const projects = state.projects;
-  // el plano: si cambia (proyecto nuevo, más mesas, mucho más código) se rehace la sede. Se espera a que
-  // los datos se asienten, y nunca mientras estás jugando dentro o en la sala de un cerebro
+  // the plan: if it changes (new project, more desks, much more code) the HQ is rebuilt. It waits for
+  // the data to settle, and never does it while you are playing inside or in a brain room
   const key = layoutKey(projects.map((p) => ({ id: p.id, loc: p.loc, agents: p.agents.length, brain: !!p.brain })));
   const now = performance.now();
   if (key !== pendingKey) { pendingKey = key; pendingAt = now; }
-  // recién arrancado, el servidor aún cuenta líneas: se espera a tenerlas todas para no rehacer a cada rato
+  // just started, the server is still counting lines: wait for all of them so as not to rebuild every moment
   if (projects.some((p) => p.loc == null) && now < 60_000) pendingAt = now;
   const settled = firstLoad || state.filterChanged || forceRebuild || !hq || now - pendingAt > 1500;
   if (!hq || forceRebuild || (key !== hq.key && settled && !play?.active && !underground)) {
@@ -617,7 +617,7 @@ function reconcile(state, firstLoad) {
     frameHome(fresh && !openId);
     if (openId) enterZone(openId);
   }
-  // avisos: quién acaba de pedir ayuda o de terminar
+  // notices: who has just asked for help or finished
   for (const p of projects) for (const a of p.agents) {
     const was = crew.people.get(a.id)?.agent.status;
     if (firstLoad || !was || was === a.status) continue;
@@ -625,7 +625,7 @@ function reconcile(state, firstLoad) {
     if (a.status === 'help') ui.toast(`${who}: necesita ayuda`, 'help', null, () => openAgent(a.id));
     else if (a.status === 'done' && was === 'working') ui.toast(`${who}: ha terminado`, 'done', null, () => openAgent(a.id));
   }
-  // los de un proyecto recién llegado esperan a que su zona exista
+  // those of a newly arrived project wait until its zone exists
   crew.sync(projects.filter((p) => zones.has(p.id)), { first: firstLoad, frozen: killing });
   setUsedTags(projects.flatMap((p) => p.agents.map((a) => a.tag)));
   updateTags(projects);
@@ -644,7 +644,7 @@ function highlight(agentId, on) {
   if (rec) rec.person.root.scale.setScalar(1.25 * (on ? 1.2 : 1));
 }
 
-// ---------- cámara: entrar y salir ----------
+// ---------- camera: going in and out ----------
 function moveCamera(target, zoom, dur = 1.1) {
   const t0 = controls.target.clone();
   const z0 = camera.zoom;
@@ -656,7 +656,7 @@ function moveCamera(target, zoom, dur = 1.1) {
   }, { easing: ease.inOut });
 }
 
-let area = null; // 'cafe' | 'court': mirando una zona común
+let area = null; // 'cafe' | 'court': looking at a common area
 function lookAt(rect, { h = 3, pad = 1.25, panel = false } = {}) {
   const f = frameRect(rect, h);
   const side = panel && innerWidth > 900 ? 380 : 0, left = !panel && innerWidth > 900 ? 290 : 0;
@@ -664,7 +664,7 @@ function lookAt(rect, { h = 3, pad = 1.25, panel = false } = {}) {
   const need = Math.max((f.h / usableH) * innerHeight, (f.w / usableW) * innerHeight) * pad;
   const zoom = THREE.MathUtils.clamp(viewSize / need, controls.minZoom, controls.maxZoom);
   const px = viewSize / zoom / innerHeight;
-  // centrado en el hueco que dejan los paneles
+  // centred in the gap the panels leave
   f.c.addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), ((side - left) / 2) * px);
   moveCamera(f.c, zoom);
 }
@@ -680,7 +680,7 @@ function enterZone(id) {
   if (lastState) { updateTags(lastState.projects); ui.render(lastState, openId); ui.renderPanel(currentProject(), lastState.now); }
 }
 
-// el café o la cancha de cerca
+// the café or the court up close
 function focusArea(k) {
   if (!hq) return;
   if (openId) exitZone(true);
@@ -688,7 +688,7 @@ function focusArea(k) {
   lookAt(k === 'cafe' ? hq.cafe : hq.courtArea, { pad: 1.1 });
 }
 
-// ---------- sótano: el cerebro ----------
+// ---------- basement: the brain ----------
 let underground = false;
 let hoveredNote = null;
 const fader = document.createElement('div');
@@ -761,7 +761,7 @@ function exitBasement(then) {
   });
 }
 
-// grafo inventado para el modo demo
+// made-up graph for demo mode
 function demoBrain(project) {
   const folders = ['producto', 'decisiones', 'arquitectura', 'clientes', 'investigacion'];
   const words = ['Pagos', 'Onboarding', 'API', 'Facturas', 'Roadmap', 'Stripe', 'Seguridad', 'Postgres', 'Precios', 'Soporte', 'Métricas', 'Login', 'Emails', 'Deploy', 'Tests'];
@@ -780,7 +780,7 @@ function demoBrain(project) {
   return { notes, links };
 }
 
-// keep: la cámara no vuelve a la vista general (vas a otra parte)
+// keep: the camera does not go back to the overview (you are going somewhere else)
 function exitZone(keep = false) {
   if (!openId && !area) return;
   if (underground) return exitBasement(() => exitZone(keep));
@@ -814,11 +814,11 @@ addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { if (!closeTagEditor() && !closeModal()) play.stop(); } else if ((e.key === 'g' || e.key === 'G') && !modalOpen()) play.stop();
     return;
   }
-  if (e.metaKey || e.ctrlKey || e.altKey) return; // atajos del navegador
+  if (e.metaKey || e.ctrlKey || e.altKey) return; // browser shortcuts
   if ((e.key === 'g' || e.key === 'G') && !modalOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { togglePlay(); return; }
   if (e.key === 'Escape') { if (closeTagEditor() || closeModal()) return; if (underground) exitBasement(); else exitZone(); return; }
   if (modalOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-  if (e.key === 'p' || e.key === 'P') { e.preventDefault(); showProjects(); } // que la letra no acabe en el buscador
+  if (e.key === 'p' || e.key === 'P') { e.preventDefault(); showProjects(); } // so the letter does not end up in the search box
   if ((e.key === 't' || e.key === 'T') && openId && !underground) openBoard(openId);
   if (e.key === 'q' || e.key === 'Q') rotateCamera(-1);
   if (e.key === 'e' || e.key === 'E') rotateCamera(1);
@@ -826,7 +826,7 @@ addEventListener('keydown', (e) => {
   if ((e.key === 'k' || e.key === 'K') && !underground) kill.setOn(!kill.on);
 });
 
-// clic: primero la gente, luego los cerebros, luego la zona del suelo
+// click: people first, then brains, then the zone of the floor
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const _foot = new THREE.Vector3(), _hit = new THREE.Vector3(), _body = new THREE.Box3();
@@ -846,7 +846,7 @@ labels.domElement.addEventListener('pointerup', (e) => {
     return;
   }
   if (!hq) return;
-  // una caja por persona: mirar su malla animada vértice a vértice congelaba el clic
+  // one box per person: checking their animated mesh vertex by vertex froze the click
   let who = null, near = Infinity;
   for (const r of crew.people.values()) {
     if (!r.person.root.visible) continue;
@@ -869,11 +869,11 @@ labels.domElement.addEventListener('pointerup', (e) => {
   for (const [k, r] of [['cafe', hq.cafe], ['court', hq.courtArea]]) if (inRect(r)) { if (area !== k) focusArea(k); return; }
   exitZone();
 });
-// dónde toca el suelo de la sede el rayo del ratón
+// where the mouse ray touches the floor of the HQ
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLOOR_Y);
 const floorPoint = () => ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
 
-// notas del cerebro bajo el ratón
+// brain notes under the mouse
 labels.domElement.addEventListener('pointermove', (e) => {
   if (!underground) return;
   const entry = zones.get(openId);
@@ -884,21 +884,21 @@ labels.domElement.addEventListener('pointermove', (e) => {
   if (note && note.id !== hoveredNote?.id) { hoveredNote = note; renderBrainPanel(); }
 });
 
-// ---------- día y noche ----------
+// ---------- day and night ----------
 function hourNow() {
   if (params.has('hour')) return Number(params.get('hour'));
   const d = new Date();
   return d.getHours() + d.getMinutes() / 60;
 }
 
-// de noche: menos sol, cielo oscuro y ventanas encendidas (la sede, los bloques y las casas). En el espacio
-// la luz es constante. ?hour=22 fuerza una hora.
-let nightGlow = 0; // 0 = día, 1 = noche cerrada
+// at night: less sun, dark sky and lit windows (the HQ, the blocks and the houses). In space
+// the light is constant. ?hour=22 forces an hour.
+let nightGlow = 0; // 0 = day, 1 = deep night
 const baseLights = { sun: sun.intensity, hemi: hemi.intensity, rim: rim.intensity };
 function applyDaylight() {
   if (T.id === 'space') return;
   const h = hourNow();
-  // amanece de 6 a 8, anochece de 19 a 21
+  // dawn from 6 to 8, dusk from 19 to 21
   const day = h < 6 || h > 21 ? 0 : h < 8 ? (h - 6) / 2 : h > 19 ? 1 - (h - 19) / 2 : 1;
   nightGlow = 1 - day;
   sun.intensity = baseLights.sun * (0.12 + 0.88 * day);
@@ -920,7 +920,7 @@ function applyWindows() {
   }
 }
 
-// ---------- bucle ----------
+// ---------- loop ----------
 const timer = new THREE.Timer();
 function frame() {
   renderer.info.reset();
@@ -933,7 +933,7 @@ function frame() {
     city.updateCars(dt);
     city.life?.update(dt, t, { zoom: camera.zoom, playing: !!play?.active, cam: play?.active ? play.camera.position : null });
   }
-  // sombras: siguen a lo que miras (en el modo juego, las mueve play.js)
+  // shadows: they follow what you look at (in play mode, play.js moves them)
   if (!play?.active && city) aimShadows(controls.target, THREE.MathUtils.clamp((viewSize / camera.zoom) * 0.8, 40, city.size * 0.75));
   tickScreens(dt);
   if (hq) {
@@ -955,7 +955,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-// ---------- datos ----------
+// ---------- data ----------
 let first = true;
 function onState(state) {
   lastRaw = state;
@@ -981,7 +981,7 @@ function connect() {
 crew = createCrew({ scene, getHQ: () => hq, getCity: () => city, onAgent: (id) => openAgent(id), called: (id) => (summoned.get(id) || 0) > Date.now(), demo: DEMO });
 play = createPlay({
   scene, renderPass, labels: labels.domElement, backdrop, orthoCamera: camera, T,
-  renderer, bloom, hemi, rim, sun, // el Páramo cambia exposición, bloom y luces (y las devuelve al volver)
+  renderer, bloom, hemi, rim, sun, // the Wasteland changes exposure, bloom and lights (and gives them back on return)
   getCity: () => city, getHQ: () => hq, isBlocked: () => modalOpen() || !!document.querySelector('.tagpop'),
   onStart: () => { controls.enabled = false; city?.life?.setPlay(true); hq?.setCut(null); hq?.setRoof(false); if (lastState) updateTags(lastState.projects); },
   onStop: () => { controls.enabled = true; city?.life?.setPlay(false); hq?.setCut(azIndex); hq?.setRoof(true); placeCamera(); if (lastState) updateTags(lastState.projects); },
@@ -1001,7 +1001,7 @@ play = createPlay({
   },
 });
 resize();
-loadPeople().then(connect, (e) => console.error('No se han podido cargar los personajes', e)); // los muñecos 3D, antes que nadie
+loadPeople().then(connect, (e) => console.error('No se han podido cargar los personajes', e)); // the 3D characters, before anyone else
 frame();
 
 function fmtLoc(n) {

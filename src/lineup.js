@@ -1,9 +1,9 @@
-// Galería de desarrollo: personas en sus posturas y los vehículos de cada estilo, de cerca.
-// Abre /lineup.html con el servidor de desarrollo (npx vite).
-//   ?focus=space|urban|medieval|mars|wasteland  vehículos de un estilo (wasteland = el páramo, mundo aparte)
-//   ?crowd                            multitud de 120 personas (rendimiento)
-//   ?iso                              cámara lejana, como en la ciudad
-//   ?custom | ?custom=open            botón (o abierto) del personalizador
+// Development gallery: people in their poses and the vehicles of each style, up close.
+// Opens at /lineup.html with the development server (npx vite).
+//   ?focus=space|urban|medieval|mars|wasteland  vehicles of one style (wasteland = the world apart)
+//   ?crowd                            crowd of 120 people (performance)
+//   ?iso                              far camera, as in the city
+//   ?custom | ?custom=open            customizer button (or already open)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createPerson, randomLook, loadPeople, LOOK_OPTIONS } from './person.js';
@@ -48,7 +48,7 @@ scene.add(floor);
 
 const people = [];
 const vehicles = [];
-const loops = []; // animaciones de la galería (ataque, corte, caída…)
+const loops = []; // gallery animations (attack, slash, fall…)
 const seed = Number(q.get('seed') || 0);
 const label = (text, x, z) => {
   const c = document.createElement('canvas');
@@ -70,7 +70,7 @@ function katana() {
   g.add(blade, guard, grip);
   return g;
 }
-// mesa y silla con las medidas de building.js (escala de las personas de las torres: 1,25)
+// desk and chair with the HQ measures (scale of the people inside: 1.25)
 function desk(x, z) {
   const g = new THREE.Group();
   const m = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 });
@@ -78,14 +78,14 @@ function desk(x, z) {
   box(1.5, 0.08, 0.8, 0x2b3240, 0, 0.75, 0);
   box(0.06, 0.72, 0.06, 0x444b5a, -0.7, 0.36, 0.35); box(0.06, 0.72, 0.06, 0x444b5a, 0.7, 0.36, 0.35);
   box(0.06, 0.72, 0.06, 0x444b5a, -0.7, 0.36, -0.35); box(0.06, 0.72, 0.06, 0x444b5a, 0.7, 0.36, -0.35);
-  box(0.6, 0.38, 0.04, 0x111827, 0, 1.05, 0.2); // pantalla
-  box(0.5, 0.02, 0.16, 0x1f2937, 0, 0.8, -0.1); // teclado
-  box(0.55, 0.08, 0.5, 0x374151, 0, 0.45, -0.85); // silla
+  box(0.6, 0.38, 0.04, 0x111827, 0, 1.05, 0.2); // screen
+  box(0.5, 0.02, 0.16, 0x1f2937, 0, 0.8, -0.1); // keyboard
+  box(0.55, 0.08, 0.5, 0x374151, 0, 0.45, -0.85); // chair
   box(0.55, 0.6, 0.08, 0x374151, 0, 0.8, -1.12);
   g.position.set(x, 0, z + 0.8);
   g.rotation.y = 0;
   scene.add(g);
-  return new THREE.Vector3(x, 0, z); // asiento
+  return new THREE.Vector3(x, 0, z); // seat
 }
 function addPerson(p, x, z = 0) {
   p.root.position.set(x, 0, z);
@@ -96,7 +96,7 @@ function addPerson(p, x, z = 0) {
 
 function build() {
   if (focus === 'people' && q.has('crowd')) {
-    // multitud: 120 personas andando por un círculo, para medir rendimiento
+    // crowd: 120 people walking in a circle, to measure performance
     const r = rng(seed + 3);
     const n = Number(q.get('crowd')) || 120;
     for (let i = 0; i < n; i++) {
@@ -115,7 +115,7 @@ function build() {
     return;
   }
   if (q.has('solo')) {
-    // una sola persona de cerca: ?solo=typing|hand|sit|ride|stand|walk|run&model=m-suit
+    // a single person up close: ?solo=typing|hand|sit|ride|stand|walk|run&model=m-suit
     const pose = q.get('solo') || 'typing';
     const p = addPerson(createPerson('solo', q.get('codex') != null ? 'codex' : 'claude', q.get('model') ? { look: { model: q.get('model'), tint: q.get('tint') || null } } : {}), 0);
     if (['typing', 'hand', 'sit'].includes(pose)) { p.root.position.copy(desk(0, 0)); p.setPose('sit', pose === 'sit' ? 'idle' : pose); }
@@ -137,7 +137,7 @@ function build() {
     }
     return;
   }
-  // fila 1: posturas y acciones
+  // row 1: poses and actions
   const poses = ['stand', 'walk', 'run', 'typing', 'hand', 'sit', 'ride', 'katana', 'sword', 'gun', 'jump', 'die', 'split'];
   const gap = 2.6;
   poses.forEach((pose, i) => {
@@ -196,7 +196,7 @@ function build() {
       });
     } else p.setPose(pose);
   });
-  // fila 2: todos los personajes, con el color del agente y sin teñir
+  // row 2: every character, with the agent's colour and untinted
   const models = LOOK_OPTIONS.model.choices;
   models.forEach((m, i) => {
     const x = (i - (models.length - 1) / 2) * 1.8;
@@ -207,7 +207,7 @@ function build() {
     p2.setPose('stand');
   });
   if (q.has('iso')) {
-    // vista de la ciudad: cámara isométrica lejana
+    // city view: far isometric camera
     cam.fov = 14; cam.position.set(30, 30, 30); controls.target.set(0, 0.8, -1); cam.updateProjectionMatrix();
   }
   if (q.has('custom')) {
@@ -242,7 +242,7 @@ renderer.setAnimationLoop(() => {
 });
 loadPeople().then(build);
 window.__people = people;
-window.__peopleLib = peopleLib; // depuración: medidas de cada modelo
+window.__peopleLib = peopleLib; // debugging: measures of each model
 window.__shot = () => { controls.update(); renderer.render(scene, cam); return renderer.domElement.toDataURL('image/jpeg', 0.85); };
 window.__view = (x, y, z, tx, ty, tz) => { cam.position.set(x, y, z); controls.target.set(tx, ty, tz); };
 window.__stats = () => ({ people: people.length, fps: Math.round(fps), updateMs: +upd.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries });

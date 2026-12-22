@@ -1,9 +1,9 @@
-// El texto de un agente o de una nota no puede ejecutar nada en la página: ahí está el token.
+// The text of an agent or a note cannot run anything in the page: the token is there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { markdown } from '../src/markdown.js';
 
-// las únicas etiquetas que puede escribir, con sus únicos atributos
+// the only tags it may write, with their only attributes
 const ALLOWED = /<\/?(?:p|b|i|code|pre|ul|ol|li|h[2-5]|blockquote|br|hr|table|tr|td|th|div|a)>|<div class="tbl">|<a class="wl" data-wl="[^"]*">|<a href="https?:\/\/[^"]*" target="_blank" rel="noopener noreferrer">/g;
 const safe = (src) => assert.doesNotMatch(markdown(src).replace(ALLOWED, ''), /</, JSON.stringify(src));
 
@@ -24,7 +24,7 @@ test('ni con miles de mezclas', () => {
 });
 
 test('una nota enorme hecha a mala idea no congela la pestaña', () => {
-  // sin cerrar nunca lo que abren: con una regla que vuelva a leer hasta el final desde cada uno, tardan minutos
+  // never closing what they open: with a rule that reads on to the end from each one, they take minutes
   for (const bit of ['[[a#', '[[a|', '[[a', '[a](', '[a', '`a', '**a', '*a ', '```', '| a ']) {
     const t = performance.now();
     markdown(bit.repeat(100_000));

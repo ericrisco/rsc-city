@@ -1,5 +1,5 @@
-// Texturas del «Páramo» pintadas en canvas una sola vez (cacheadas): tierra cuarteada, asfalto
-// roto con arena acumulada, chapa ondulada oxidada, tablones y planchas remachadas.
+// Textures of the "Wasteland" painted on canvas only once (cached): cracked earth, broken
+// asphalt with piled-up sand, rusty corrugated sheet, planks and riveted plates.
 import * as THREE from 'three';
 import { rng } from '../../kit.js';
 
@@ -29,13 +29,13 @@ function speckle(g, w, h, r, n, cols, size = [1, 3]) {
     g.fillRect(r() * w, r() * h, s, s);
   }
 }
-// red de grietas (polígonos de barro seco): rejilla con jitter, cada punto unido a sus vecinos
+// network of cracks (polygons of dry mud): a grid with jitter, each point joined to its neighbours
 function cracks(g, w, h, r, cell, color, width) {
   const nx = Math.round(w / cell), ny = Math.round(h / cell);
   const P = [];
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     const edge = i === 0 || j === 0 || i === nx || j === ny;
-    // los bordes repiten los del lado opuesto: la textura se puede repetir sin costuras
+    // the edges repeat those of the opposite side: the texture can be repeated without seams
     const ii = i % nx, jj = j % ny;
     const rr = rng(1000 + ii * 31 + jj * 977 + cell);
     const jx = (rr() - 0.5) * cell * 0.7, jy = (rr() - 0.5) * cell * 0.7;
@@ -59,7 +59,7 @@ function cracks(g, w, h, r, cell, color, width) {
   }
 }
 
-// grano neutro con grietas suaves (multiplica el color del vértice del terreno)
+// neutral grain with soft cracks (multiplies the vertex colour of the terrain)
 export function groundTex() {
   return canvasTex('wl-ground', 512, 512, (g, w, h) => {
     const r = rng(17);
@@ -71,14 +71,14 @@ export function groundTex() {
   }, { srgb: false });
 }
 
-// barro cuarteado (solares y salinas)
+// cracked mud (lots and salt flats)
 export function crackedTex(base = '#c9976a', line = 'rgba(70,40,22,.55)', key = 'mud') {
   return canvasTex('wl-cracked-' + key, 512, 512, (g, w, h) => {
     const r = rng(23);
     g.fillStyle = base;
     g.fillRect(0, 0, w, h);
     speckle(g, w, h, r, 3000, ['rgba(0,0,0,.06)', 'rgba(255,240,210,.12)'], [1, 4]);
-    // placas algo más claras en el centro
+    // slightly lighter plates in the middle
     for (let i = 0; i < 40; i++) {
       const x = r() * w, y = r() * h, rad = 20 + r() * 50;
       const grd = g.createRadialGradient(x, y, 0, x, y, rad);
@@ -90,8 +90,8 @@ export function crackedTex(base = '#c9976a', line = 'rgba(70,40,22,.55)', key = 
   });
 }
 
-// asfalto viejo: gris tostado, grietas, parches, línea amarilla desteñida y arena en los bordes
-// (v = largo de la calle; 6 m de ancho, 24 m por tesela)
+// old asphalt: toasted grey, cracks, patches, a faded yellow line and sand on the edges
+// (v = length of the street; 6 m wide, 24 m per tile)
 export function roadTex() {
   return canvasTex('wl-road', 128, 512, (g, w, h) => {
     const r = rng(41);
@@ -99,9 +99,9 @@ export function roadTex() {
     g.fillRect(0, 0, w, h);
     speckle(g, w, h, r, 4200, ['rgba(0,0,0,.18)', 'rgba(255,240,220,.10)', 'rgba(120,100,80,.25)'], [1, 2.5]);
     const S = w / 6;
-    // parches de bacheo más oscuros
+    // darker repair patches
     for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(30,28,26,${0.25 + r() * 0.2})`; g.fillRect(r() * w * 0.7, r() * h, 12 + r() * 30, 18 + r() * 50); }
-    // grietas longitudinales y en piel de cocodrilo
+    // lengthwise and crocodile-skin cracks
     g.strokeStyle = 'rgba(25,20,16,.55)';
     for (let i = 0; i < 9; i++) {
       g.lineWidth = 1 + r() * 1.5;
@@ -110,13 +110,13 @@ export function roadTex() {
       for (let k = 0; k < 8; k++) { x += (r() - 0.5) * 18; y += 8 + r() * 16; g.lineTo(x, y); }
       g.stroke();
     }
-    // línea central amarilla discontinua, desteñida y comida
+    // dashed yellow centre line, faded and worn away
     for (let y = 0; y < h; y += 64) {
       if (r() < 0.2) continue;
       g.fillStyle = `rgba(214,170,70,${0.45 + r() * 0.3})`;
       g.fillRect(w / 2 - 2, y + 4, 4, 34 - r() * 10);
     }
-    // arena acumulada a los lados (borde irregular)
+    // sand piled up on the sides (irregular edge)
     for (const side of [0, 1]) {
       for (let y = 0; y < h; y += 2) {
         const amp = 0.55 + 0.45 * Math.sin(y * 0.021 + side * 2) * Math.sin(y * 0.007 + 1 + side);
@@ -129,13 +129,13 @@ export function roadTex() {
         g.fillRect(side ? w - wd : 0, y, wd, 2);
       }
     }
-    // rodadas en la arena
+    // wheel tracks in the sand
     g.fillStyle = 'rgba(40,30,22,.12)';
     for (const lane of [-1.4, 1.4]) for (const wh of [-0.75, 0.75]) g.fillRect(w / 2 + (lane + wh) * S - 3, 0, 6, h);
   });
 }
 
-// cruce: asfalto roto con lenguas de arena que entran desde una esquina
+// crossing: broken asphalt with tongues of sand coming in from a corner
 export function crossTex() {
   return canvasTex('wl-cross', 256, 256, (g, w, h) => {
     const r = rng(43);
@@ -149,14 +149,14 @@ export function crossTex() {
       grd.addColorStop(0, 'rgba(214,168,110,.95)'); grd.addColorStop(0.6, 'rgba(214,168,110,.55)'); grd.addColorStop(1, 'rgba(214,168,110,0)');
       g.fillStyle = grd; g.fillRect(0, 0, w, h);
     }
-    // tapa de alcantarilla oxidada
+    // rusty manhole cover
     g.fillStyle = '#5e3a24';
     g.beginPath(); g.arc(w * 0.62, h * 0.4, 14, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.stroke();
   });
 }
 
-// chapa ondulada: ondas verticales, chorretones de óxido y remaches (blanco = se tiñe con color)
+// corrugated sheet: vertical waves, rust streaks and rivets (white = tinted with a colour)
 export function corrugatedTex() {
   return canvasTex('wl-corr', 256, 256, (g, w, h) => {
     const r = rng(61);
@@ -165,11 +165,11 @@ export function corrugatedTex() {
       g.fillStyle = `rgb(${v},${v},${v})`;
       g.fillRect(x, 0, 1, h);
     }
-    // planchas solapadas (dos por tesela) con juntas
+    // overlapping plates (two per tile) with joints
     g.fillStyle = 'rgba(0,0,0,.35)';
     g.fillRect(0, h / 2 - 2, w, 3);
     g.fillRect(0, 0, w, 2);
-    // óxido en manchas y chorretones
+    // rust in stains and streaks
     for (let i = 0; i < 26; i++) {
       const x = r() * w, y = r() * h, rad = 6 + r() * 26;
       const grd = g.createRadialGradient(x, y, 0, x, y, rad);
@@ -187,7 +187,7 @@ export function corrugatedTex() {
   });
 }
 
-// contenedor: costillas verticales anchas, marco y pintura desconchada (blanco = se tiñe)
+// container: wide vertical ribs, frame and flaking paint (white = tinted)
 export function containerTex() {
   return canvasTex('wl-cont', 256, 128, (g, w, h) => {
     const r = rng(67);
@@ -211,7 +211,7 @@ export function containerTex() {
   });
 }
 
-// tablones de madera gastada (aceras de pasarela)
+// worn wooden planks (boardwalk pavements)
 export function plankTex() {
   return canvasTex('wl-plank', 256, 256, (g, w, h) => {
     const r = rng(71);
@@ -233,7 +233,7 @@ export function plankTex() {
   });
 }
 
-// planchas de chatarra remachadas de distintos tonos (aceras y explanadas)
+// riveted scrap plates in different shades (pavements and yards)
 export function plateTex() {
   return canvasTex('wl-plate', 256, 256, (g, w, h) => {
     const r = rng(73);
@@ -244,7 +244,7 @@ export function plateTex() {
       const ox = (r() - 0.5) * 6, oy = (r() - 0.5) * 6;
       g.fillStyle = tones[Math.floor(r() * tones.length)];
       g.fillRect(x * 64 + 2 + ox, y * 64 + 2 + oy, 62, 62);
-      // dibujo antideslizante en algunas
+      // anti-slip pattern on some
       if (r() < 0.35) { g.fillStyle = 'rgba(0,0,0,.18)'; for (let k = 0; k < 8; k++) for (let q = 0; q < 8; q++) g.fillRect(x * 64 + 6 + k * 7 + ox, y * 64 + 6 + q * 7 + oy + (k % 2) * 3, 4, 1.5); }
       const grd = g.createRadialGradient(x * 64 + 32, y * 64 + 32, 4, x * 64 + 32, y * 64 + 32, 46);
       grd.addColorStop(0, 'rgba(150,62,20,0)'); grd.addColorStop(1, `rgba(150,62,20,${0.15 + r() * 0.35})`);
@@ -256,7 +256,7 @@ export function plateTex() {
   });
 }
 
-// halo radial (sol, fuego, columnas de polvo)
+// radial halo (sun, fire, dust columns)
 export function glowTex(key, stops, size = 256) {
   return canvasTex('wl-glow:' + key, size, size, (g, w) => {
     const grd = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
@@ -266,7 +266,7 @@ export function glowTex(key, stops, size = 256) {
   }, { wrap: false });
 }
 
-// nube de polvo irregular y alargada
+// irregular, elongated dust cloud
 export function dustTex() {
   return canvasTex('wl-dust', 256, 128, (g, w, h) => {
     const r = rng(79);

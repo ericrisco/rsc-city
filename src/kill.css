@@ -1,4 +1,4 @@
-/* ---- modo pistola: matar agentes ---- */
+/* ---- gun mode: killing agents ---- */
 .killbtn { position: absolute; right: 512px; bottom: 70px; z-index: 5; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px 0 11px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 600 13px/1 'Inter', system-ui, sans-serif; cursor: pointer; backdrop-filter: blur(14px); box-shadow: 0 8px 20px -10px rgba(30, 40, 70, .4); opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .3s, transform .3s, background .2s, color .2s; }
 .killbtn.show { opacity: 1; transform: none; pointer-events: auto; }
 .killbtn:hover { transform: translateY(-1px); }
@@ -26,7 +26,7 @@ body.killmode .labels, body.killmode canvas { cursor: var(--kill-cursor), crossh
 .killyes { background: #d92d36; border-color: #ff5a62 !important; color: #fff; }
 .killyes:hover { background: #ef3a44; }
 
-/* nombre de los agentes que pasean por la calle en el modo juego */
+/* name of the agents walking in the street in play mode */
 .agentname {
   font: 600 12px/1 ui-sans-serif, system-ui, sans-serif;
   color: #fff; background: rgba(20, 20, 28, .72);

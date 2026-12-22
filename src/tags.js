@@ -1,11 +1,11 @@
-// Etiquetas de los agentes: a qué se dedica cada uno. Se ponen al crearlo y se cambian con un clic.
+// Agent tags: what each one works on. Set when creating it and changed with a click.
 import { icon } from './icons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const TAG_MAX = 28;
 const IDEAS = ['Frontend', 'Backend', 'Tests', 'Diseño', 'Datos', 'Infra', 'Revisión', 'Docs'];
 
-// el mismo texto, siempre el mismo color
+// the same text always gets the same colour
 export function tagHue(tag) {
   let h = 7;
   for (const c of String(tag).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -13,12 +13,12 @@ export function tagHue(tag) {
 }
 export const tagChip = (tag) => (tag ? `<span class="tagc" style="--h:${tagHue(tag)}">${esc(tag)}</span>` : '');
 
-// las que ya usas primero; luego, ideas
+// the ones you already use first; then, ideas
 let used = [];
 export function setUsedTags(list) { used = [...new Set(list.filter(Boolean))]; }
 export const tagIdeas = () => [...new Set([...used, ...IDEAS])].slice(0, 12);
 
-// campo + sugerencias (se usa en la ventana de agente nuevo y en la de editar)
+// field + suggestions (used in the new agent window and in the edit one)
 export function tagField(value = '') {
   return `<input class="taginput" maxlength="${TAG_MAX}" value="${esc(value)}" placeholder="Ej.: Frontend, Tests, Documentación…" aria-label="Etiqueta">
     <div class="tagideas">${tagIdeas().map((t) => `<button type="button" data-tag="${esc(t)}">${tagChip(t)}</button>`).join('')}</div>`;
@@ -29,7 +29,7 @@ export function wireTagField(root, onPick) {
   return input;
 }
 
-// ventanita junto al botón que la abre. onSave(tag) guarda ('' la quita)
+// small window next to the button that opens it. onSave(tag) saves ('' removes it)
 let open = null;
 export function closeTagEditor() { if (!open) return false; open(); return true; }
 export function openTagEditor(anchor, { name, value = '', onSave }) {

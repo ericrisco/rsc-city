@@ -1,7 +1,7 @@
-// Paleta de la colonia marciana: regolito oxidado, módulos de composite blanco/beige,
-// bandas naranja y gris oscuro, luces cálidas y balizas naranjas.
+// Palette of the Martian colony: rusty regolith, white/beige composite modules,
+// orange and dark grey bands, warm lights and orange beacons.
 export const MARS = {
-  // terreno
+  // terrain
   regolith: 0xb0532e,
   regolithLight: 0xc9713f,
   regolithPale: 0xd99263,
@@ -11,7 +11,7 @@ export const MARS = {
   compacted: 0xa65a3a,
   rock: 0x6a2f1d,
   rockDark: 0x4a2014,
-  // colonia
+  // colony
   hab: 0xebe5d8,
   habBeige: 0xd8ccb4,
   habOrange: 0xe0622a,
@@ -21,7 +21,7 @@ export const MARS = {
   metalDark: 0x55585e,
   glassDark: 0x1a1412,
   solar: 0x1b2742,
-  // luces
+  // lights
   warm: 0xffb56b,
   beacon: 0xff7424,
   red: 0xff3a24,

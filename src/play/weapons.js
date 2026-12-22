@@ -1,6 +1,6 @@
-// Armas del vehículo que conduces: torreta con ametralladora doble y cañón.
-// La torreta apunta hacia donde mira la cámara (arrastra el ratón para apuntar a los lados).
-// Ametralladora: disparos instantáneos con trazadoras. Cañón: proyectil que explota y lo lanza todo por los aires.
+// Weapons of the vehicle you drive: a turret with a twin machine gun and a cannon.
+// The turret aims where the camera looks (drag the mouse to aim sideways).
+// Machine gun: instant shots with tracers. Cannon: a shell that explodes and throws everything into the air.
 import * as THREE from 'three';
 import { neon } from '../kit.js';
 
@@ -17,7 +17,7 @@ const smokeGeo = new THREE.IcosahedronGeometry(1, 0);
 const flashGeo = new THREE.ConeGeometry(0.16, 0.6, 6);
 
 function makeTurret() {
-  const t = new THREE.Group(); // gira en Y (apuntar)
+  const t = new THREE.Group(); // turns on Y (aiming)
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.16, 10), dark);
   t.add(base);
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.3, 0.7), olive);
@@ -27,7 +27,7 @@ function makeTurret() {
   shield.position.set(0, 0.3, 0.38);
   shield.rotation.x = -0.25;
   t.add(shield);
-  // cañón (centro)
+  // cannon (centre)
   const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 1.3, 10), steel);
   cannon.rotation.x = Math.PI / 2;
   cannon.position.set(0, 0.26, 0.95);
@@ -36,7 +36,7 @@ function makeTurret() {
   brake.rotation.x = Math.PI / 2;
   brake.position.set(0, 0.26, 1.62);
   t.add(brake);
-  // ametralladoras a los lados
+  // machine guns on the sides
   const mgTips = [];
   for (const s of [-1, 1]) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.34), dark);
@@ -74,7 +74,7 @@ function makeTurret() {
 export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }) {
   let turret = null, host = null;
   let mgCd = 0, cannonCd = 0, recoil = 0, side = 0;
-  const vfx = []; // trazadoras, proyectiles, fuego, humo
+  const vfx = []; // tracers, shells, fire, smoke
   const _o = new THREE.Vector3(), _d = new THREE.Vector3();
 
   function mount(mesh) {
@@ -96,7 +96,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     turret = null; host = null;
   }
 
-  // apunta la torreta (yaw del mundo)
+  // aims the turret (world yaw)
   function aim(worldYaw, dt) {
     if (!turret || !host) return;
     const parentYaw = host.rotation.y;
@@ -106,10 +106,10 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     turret.t.rotation.y = cur + d * Math.min(1, dt * 10);
   }
   function muzzle(obj, out) { obj.getWorldPosition(out); return out; }
-  // si hay punto de mira (el puntero del ratón), se dispara justo hacia él
+  // if there is a crosshair (the mouse pointer), it shoots right at it
   let aimPoint = null;
   const _tp = new THREE.Vector3();
-  // con punto de mira, la dirección es 3D (también hacia abajo) y aimDist dice dónde acaba el disparo
+  // with a crosshair, the direction is 3D (downwards too) and aimDist says where the shot ends
   let aimDist = 0;
   function forward(out, from) {
     if (aimPoint && from) {
@@ -126,7 +126,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     muzzle(m.tip, _o);
     forward(_d, _o);
     const aimed = aimDist > 0;
-    // dispersión pequeña (y menor cuanto más cerca apuntas): las balas acaban en el puntero
+    // small spread (smaller the closer you aim): bullets end at the pointer
     const spread = aimed ? Math.min(MG_SPREAD, 0.35 / Math.max(aimDist, 1)) : MG_SPREAD;
     _d.x += (r() - 0.5) * spread * 2; _d.z += (r() - 0.5) * spread * 2;
     if (!aimed) _d.y = (r() - 0.5) * 0.02;
@@ -134,7 +134,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     const range = aimed ? aimDist + 0.2 : MG_RANGE;
     const hit = hitRay(_o, _d, range);
     const dist = hit ? hit.dist : range;
-    // trazadora
+    // tracer
     const tr = new THREE.Mesh(tracerGeo, neon(0xffd27a, 3.2));
     tr.position.copy(_o).addScaledVector(_d, 1.3);
     tr.lookAt(tr.position.clone().add(_d));
@@ -143,7 +143,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     m.fl.visible = true; m.fl.rotation.z = r() * 6; m.fl.scale.setScalar(0.7 + r() * 0.6);
     vfx.push({ kind: 'flash', m: m.fl, life: 0.04 });
     if (hit) hit.apply(_d.clone());
-    if (hit || aimed) spark(_o.clone().addScaledVector(_d, dist)); // impacto donde acaba: algo tocado o el suelo del puntero
+    if (hit || aimed) spark(_o.clone().addScaledVector(_d, dist)); // impact where it ends: something hit or the ground at the pointer
     sfx.noise(0.06, 0.16, 1500 + r() * 600);
   }
 
@@ -154,7 +154,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     s.position.copy(_o);
     scene.add(s);
     if (aimDist > 0) {
-      // recto hasta el puntero y estalla justo allí (o antes si choca con algo)
+      // straight to the pointer and it bursts right there (or earlier if it hits something)
       vfx.push({ kind: 'shell', m: s, v: _d.clone().multiplyScalar(SHELL_SPEED), life: 3, left: aimDist, target: aimPoint.clone() });
     } else vfx.push({ kind: 'shell', m: s, v: _d.clone().multiplyScalar(SHELL_SPEED).add(new THREE.Vector3(0, 2.5, 0)), life: 2.4 });
     turret.cFlash.visible = true;
@@ -185,10 +185,10 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     }
   }
 
-  // explosión: bola de fuego, núcleo, humo, metralla, destello de luz y onda que lo lanza todo
-  // luces de explosión: un grupo fijo que vive siempre en la escena (intensidad 0 en reposo).
-  // Añadir/quitar luces cambia el número de luces y obliga a recompilar todos los
-  // materiales: eso era el tirón de las explosiones en cadena.
+  // explosion: fireball, core, smoke, shrapnel, flash of light and a wave that throws everything
+  // explosion lights: a fixed group that always lives in the scene (intensity 0 at rest).
+  // Adding/removing lights changes the number of lights and forces recompiling all the
+  // materials: that was the stutter of chained explosions.
   const blastLights = Array.from({ length: 4 }, () => {
     const l = new THREE.PointLight(0xff9a40, 0, 1, 2);
     scene.add(l);
@@ -209,7 +209,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     light.distance = R * 5;
     light.position.copy(ball.position).add(new THREE.Vector3(0, 1.5, 0));
     light.intensity = 80 * power;
-    for (let j = vfx.length - 1; j >= 0; j--) if (vfx[j].m === light) vfx.splice(j, 1); // la luz reutilizada deja su efecto anterior
+    for (let j = vfx.length - 1; j >= 0; j--) if (vfx[j].m === light) vfx.splice(j, 1); // the reused light drops its previous effect
     vfx.push({ kind: 'light', m: light, life: 0.5, max: 0.5, base: 80 * power });
     for (let i = 0; i < 14; i++) {
       const m = new THREE.Mesh(smokeGeo, neon(pick2(r), 2.5));
@@ -250,7 +250,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
         if (f.left <= 0) f.life = 0;
       } else if (f.kind === 'shell') {
         if (f.target) {
-          // proyectil apuntado: va recto y estalla al llegar al punto del puntero
+          // aimed shell: it goes straight and bursts on reaching the pointer's spot
           const step = Math.min(f.left, f.v.length() * dt);
           _d.copy(f.v).normalize();
           const hit = hitRay(f.m.position, _d, step + 0.6);

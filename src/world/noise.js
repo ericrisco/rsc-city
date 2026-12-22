@@ -1,5 +1,5 @@
-// Ruido determinista sin dependencias: hash entero, ruido de valor 2D, fbm y aleatorio con semilla.
-// Todo sale de (semilla, coordenadas): el mismo sitio da siempre lo mismo, cargues los trozos en el orden que sea.
+// Deterministic noise without dependencies: integer hash, 2D value noise, fbm and seeded random.
+// Everything comes from (seed, coordinates): the same place always gives the same, whatever order the chunks load in.
 
 export function hash2(x, z, seed = 0) {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(seed | 0, 1442695041);
@@ -8,7 +8,7 @@ export function hash2(x, z, seed = 0) {
   return (h >>> 0) / 4294967296;
 }
 
-// aleatorio con semilla (mulberry32), para lo que va dentro de un trozo o de un nodo
+// seeded random (mulberry32), for what goes inside a chunk or a node
 export function rand(seed) {
   let a = seed >>> 0;
   return () => {
@@ -29,7 +29,7 @@ export function valueNoise(seed) {
   };
 }
 
-// fbm normalizado a [0, 1]
+// fbm normalised to [0, 1]
 export function fbm(seed, oct = 4, lac = 2.03, gain = 0.5) {
   const ns = [];
   for (let i = 0; i < oct; i++) ns.push(valueNoise(seed + i * 101));

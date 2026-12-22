@@ -1,8 +1,8 @@
-// «Páramo» → el desierto sin fin alrededor del fortín de chatarra: dunas en media luna, mesetas
-// rojas con estratos, salinas blancas, cauces secos, campamentos de contenedores con valla y
-// hogueras en los cruces, cementerios de coches, campos de petróleo con balancines que cabecean,
-// bombas de viento, calaveras de res, cactus y árboles secos. Carreteras de asfalto viejo con la
-// línea amarilla comida por la arena. Buitres en círculo, polvo y una tormenta en el horizonte.
+// "Wasteland" → the endless desert around the scrap fort: crescent dunes, red
+// layered mesas, white salt flats, dry riverbeds, container camps with a fence and
+// bonfires at the crossings, car graveyards, oil fields with nodding pumpjacks,
+// wind pumps, cattle skulls, cacti and dead trees. Roads of old asphalt with the
+// yellow line eaten away by the sand. Circling vultures, dust and a storm on the horizon.
 import * as THREE from 'three';
 import { fbm, smooth, lerp, rand, hash2, seedOf } from './noise.js';
 import { template, rgb, mix, tintOf } from './geo.js';
@@ -27,7 +27,7 @@ const P = {
 export function wastelandBiome(seed, bounds) {
   const hills = fbm(seed + 1, 4), warp = fbm(seed + 2, 3), dunesN = fbm(seed + 5, 2), tint = fbm(seed + 4, 2);
   const saltN = fbm(seed + 6, 3), riverN = fbm(seed + 7, 3), scrubN = fbm(seed + 8, 2);
-  const CR = 220; // macro-celda de mesetas
+  const CR = 220; // macro-cell of mesas
   const mesaAt = (mi, mj) => {
     const r = rand(seedOf(mi, mj, seed, 52));
     if (r() > 0.32) return null;
@@ -52,21 +52,21 @@ export function wastelandBiome(seed, bounds) {
       if (rr > 1.35) continue;
       const k = smooth(1.12, 0.92, rr);
       const H = m.butte ? m.H * 1.5 : m.H;
-      const hh = H * k + smooth(1.35, 1.0, rr) * 2.2; // talud de derrubios al pie
+      const hh = H * k + smooth(1.35, 1.0, rr) * 2.2; // slope of debris at the foot
       const terr = Math.floor(hh / 3.2) * 3.2 + smooth(0.6, 1, (hh / 3.2) % 1) * 3.2;
       const val = lerp(hh, terr, 0.65 * (1 - smooth(0.95, 1, k)));
       if (val > best) best = val;
     }
     return best;
   }
-  // salinas: zonas planas y bajas; cauces secos: surcos donde el ruido cruza 0,5
+  // salt flats: flat, low areas; dry riverbeds: grooves where the noise crosses 0.5
   const saltK = (x, z, d) => smooth(0.64, 0.7, saltN(x * 0.0022 + 9, z * 0.0022)) * smooth(140, 260, d);
   const bedK = (x, z, d) => { const v = Math.abs(riverN(x * 0.0026, z * 0.0026) - 0.5); return smooth(0.022, 0.006, v) * smooth(90, 180, d); };
 
   function natural(x, z, d) {
     const amp = smooth(40, 500, d);
     let h = (hills(x * 0.0035, z * 0.0035) - 0.42) * (2 + 9 * amp);
-    // dunas en media luna: suben despacio y caen de golpe, deformadas por el ruido
+    // crescent dunes: they rise slowly and drop sharply, warped by the noise
     const w = warp(x * 0.004, z * 0.004) * 8;
     const ph = (x * 0.62 + z * 0.42) * 0.028 + w;
     const saw = ph - Math.floor(ph);
@@ -94,18 +94,18 @@ export function wastelandBiome(seed, bounds) {
     if (dn > 0.5 && d > 70) return mix(P.light, P.pale, smooth(0.5, 0.7, dn) * 0.8);
     const t = tint(x * 0.006, z * 0.006);
     let c = t < 0.45 ? mix(P.dark, P.sand, t / 0.45) : mix(P.sand, P.light, (t - 0.45) / 0.55);
-    // manchas de arena rojiza y de tierra oscura con matojos (rompen el ocre uniforme)
+    // patches of reddish sand and dark earth with scrub (they break the even ochre)
     const rs = tint(x * 0.0021 + 20, z * 0.0021);
     if (rs > 0.55) c = mix(c, P.rust, smooth(0.55, 0.75, rs) * 0.55);
     const sc = scrubN(x * 0.01, z * 0.01);
     if (sc > 0.55) c = mix(c, P.scrubSoil, smooth(0.55, 0.75, sc) * 0.6);
-    // ladera de sotavento de las dunas, un poco más oscura
+    // lee slope of the dunes, a bit darker
     if (ny < 0.97 && dn > 0.45) c = mix(c, P.dark, 0.35);
     if (s > 0) c = mix(c, P.saltDark, s);
     return c;
   }
 
-  // ---------- plantillas ----------
+  // ---------- templates ----------
   const tRock = (v) => template('w-rock-' + v, (b) => {
     const r = rand(80 + v);
     b.add(icoGeo(1, 0), [WL.rock, WL.rockDark, WL.rockPale][v], 0, 0.25, 0, r(), r() * 3, r(), 1.2, 0.7 + r() * 0.4, 1);
@@ -129,7 +129,7 @@ export function wastelandBiome(seed, bounds) {
     bakeContainer(b, 0.3, 2.6, 0.4, 0.15, WL.containers[(v + 3) % 8]);
     if (v % 2) bakeContainer(b, -2.6, 0, 0, 0, WL.containers[(v + 5) % 8]);
   });
-  // chabola de chapa con tejado a un agua y porche
+  // sheet-metal shack with a single-pitch roof and a porch
   const tShack = (v) => template('w-shack-' + v, (b) => {
     const r = rand(500 + v);
     const cols = [WL.rust, WL.galv, WL.iron, WL.rustLight];
@@ -152,7 +152,7 @@ export function wastelandBiome(seed, bounds) {
     b.add(coneGeo(R + 0.1, 0.6, 16), WL.iron, 0, H + 0.3, 0);
     for (let i = 0; i < 7; i++) b.box(0.05, H * 0.7, 0.25, WL.rust, Math.cos(i * 0.9) * R, H * 0.55, Math.sin(i * 0.9) * R, 0, -i * 0.9);
   });
-  // torre de perforación de celosía
+  // lattice drilling tower
   const tDerrick = () => template('w-derrick', (b) => {
     const H = 16;
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add(boxGeo(0.3, H, 0.3), WL.rust, sx * 1.2, H / 2, sz * 1.2, sz * 0.09, 0, -sx * 0.09);
@@ -161,7 +161,7 @@ export function wastelandBiome(seed, bounds) {
     b.box(4, 0.4, 4, WL.ironDark, 0, 0.2, 0);
     b.box(3, 2.4, 2.4, WL.galv, 4, 1.2, 0);
   });
-  // balancín: base fija (plantilla) + viga que cabecea (malla aparte)
+  // pumpjack: fixed base (template) + nodding beam (separate mesh)
   const tPumpBase = () => template('w-pump', (b) => {
     b.box(6, 0.5, 1.6, WL.ironDark, 0, 0.25, 0);
     for (const s of [-1, 1]) b.box(0.25, 4.4, 0.25, WL.ironDark, 0, 2.4, s * 0.6, s * -0.15);
@@ -181,13 +181,13 @@ export function wastelandBiome(seed, bounds) {
   };
   const tPumpTower = () => template('w-windpump', (b) => bakeWindPump(b, 0, 0, 0, 0, 1.3));
   const tFence = () => template('w-fence', (b) => {
-    // tramo de valla de chapa y estacas (6 m)
+    // stretch of fence made of sheet metal and stakes (6 m)
     const cols = [WL.rust, WL.galv, WL.iron, WL.rustDark];
     for (let i = 0; i < 4; i++) b.box(1.6, 2 + (i % 2) * 0.4, 0.06, cols[i], -2.25 + i * 1.5, 1.1, (i % 2) * 0.08, 0, 0, (i - 1.5) * 0.04);
     for (let i = 0; i < 4; i++) b.add(coneGeo(0.06, 0.5, 4), WL.plank, -2.25 + i * 1.5, 2.6, 0);
     for (const x of [-3, 0, 3]) b.box(0.14, 2.6, 0.14, WL.plankDark, x, 1.3, -0.1);
   });
-  // carguero de hélice estrellado
+  // crashed propeller freighter
   const tPlane = () => template('w-plane', (b) => {
     const f = xf(b, 0, 0, 0, 0, 1);
     f.cyl(2.2, 2.0, 18, 12, 0x9a9488, 0, 1.2, 0, Math.PI / 2 - 0.06, 0, 0.12);
@@ -199,7 +199,7 @@ export function wastelandBiome(seed, bounds) {
     f.add(icoGeo(1, 0), WL.sandLight, 2.5, 0.2, -2, 0, 0.3, 0, 6, 1.6, 5);
   });
 
-  // ---------- rasgos por macro-celda ----------
+  // ---------- features per macro-cell ----------
   const feats = macroFeatures(190, 71, seed, (mi, mj, x, z, r) => {
     const d = rectDist(bounds, x, z);
     if (d < 110) return null;
@@ -227,7 +227,7 @@ export function wastelandBiome(seed, bounds) {
       if (n.ok && n.r < 0.4 && Math.abs(n.x - (x0 + size / 2)) < 300 && Math.abs(n.z - (z0 + size / 2)) < 300) townZones.push({ x: n.x, z: n.z, r: 55 + n.r * 90, n });
     }
     yield;
-    // --- poblados de chatarra en los cruces: chabolas, contenedores, torres y hogueras ---
+    // --- scrap settlements at the crossings: shacks, containers, towers and bonfires ---
     for (const tz of townZones) {
       for (const bl of town(ctx, tz.n)) {
         if (!ctx.inChunk(bl.x, bl.z) || mesaH(bl.x, bl.z) > 0.5) continue;
@@ -241,7 +241,7 @@ export function wastelandBiome(seed, bounds) {
         } else if (bl.k < 0.86) { props.stamp(tTower(), bl.x, y, bl.z, bl.ry); ctx.obst(bl.x, bl.z, 1.8); glow.stamp(tBulb(), bl.x, y + 7.6, bl.z, 0, 1.4, 1.4, 1.4, BULB); }
         else if (bl.k < 0.93) { props.stamp(tTank(Math.floor(bl.k * 30) % 2), bl.x, y, bl.z, bl.ry); ctx.obst(bl.x, bl.z, 3.6); }
         else { props.stamp(tFence(), bl.x, y, bl.z, bl.ry); ctx.obst(bl.x, bl.z, 1.2); }
-        // hoguera en un bidón delante de algunas
+        // barrel bonfire in front of some
         if ((bl.k * 97) % 1 < 0.35) {
           const fx = bl.x + Math.sin(bl.ry) * 5.5, fz = bl.z + Math.cos(bl.ry) * 5.5;
           if (ctx.gap(fx, fz) > 1.5) { const fy = ctx.H(fx, fz); props.stamp(tBarrel(), fx, fy, fz, 0); glow.stamp(tFlame(), fx, fy + 0.9, fz, bl.k * 6, 1, 1, 1, FIRE); ctx.obst(fx, fz, 0.45); }
@@ -295,7 +295,7 @@ export function wastelandBiome(seed, bounds) {
         ctx.spin(m, (dt) => { m.rotation.z -= dt * sp; });
         props.stamp(tSkull(), f.x + 5, ctx.H(f.x + 5, f.z + 3), f.z + 3, fr() * 6);
       } else if (f.type === 'camp') {
-        // campamento: anillo de contenedores y vallas, torre de vigía y hoguera en el centro
+        // camp: a ring of containers and fences, a watchtower and a bonfire in the middle
         for (let k = 0; k < 8; k++) {
           const a = f.ry + (k / 8) * Math.PI * 2, dd = 13;
           const x = f.x + Math.cos(a) * dd, z = f.z + Math.sin(a) * dd;
@@ -321,7 +321,7 @@ export function wastelandBiome(seed, bounds) {
       }
     }
     yield;
-    // --- dispersión: rocas, matojos, cactus, árboles secos, huesos, chatarra ---
+    // --- scatter: rocks, scrub, cacti, dead trees, bones, scrap ---
     const allZones = zones.concat(townZones.map((t) => ({ x: t.x, z: t.z, r: t.r * 0.5 })));
     yield* scatter(ctx, 7.5, (x, z) => {
       const dc = ctx.d(x, z);
@@ -334,7 +334,7 @@ export function wastelandBiome(seed, bounds) {
       if (mh > 1.5) { if (roll < 0.04) props.stamp(tRock(Math.floor(r() * 3)), x, y - 0.2, z, r() * 6, 1 + r(), 0.8, 1 + r()); return; }
       if (sk > 0.5) { if (roll < 0.01) { props.stamp(tSkull(), x, y, z, r() * 6); ctx.obst(x, z, 0.6); } return; }
       if (bk > 0.3) { if (roll < 0.35) { const s = 0.3 + r() * 0.7; props.stamp(tRock(Math.floor(r() * 3)), x, y - 0.1, z, r() * 6, s, s * 0.6, s); } else if (roll < 0.4) props.stamp(tTree(Math.floor(r() * 4)), x, y, z, r() * 6, 1); return; }
-      // cinturón de chatarra alrededor del fortín: coches, montones, neumáticos y hogueras
+      // belt of scrap around the fort: cars, piles, tyres and bonfires
       if (dc < 45) {
         const k = roll * (1 + dc / 20);
         if (k < 0.05) { props.stamp(tWreck(Math.floor(r() * 6)), x, y - 0.05, z, r() * 6); ctx.obst(x, z, 1.9); return; }
@@ -352,7 +352,7 @@ export function wastelandBiome(seed, bounds) {
       else if (roll < 0.14 + sc * 0.15 && dc > 40) { props.stamp(tWreck(Math.floor(r() * 6)), x, y - 0.05, z, r() * 6); ctx.obst(x, z, 1.9); }
       else if (roll < 0.145 + sc * 0.15) { props.stamp(tTyres(Math.floor(r() * 3)), x, y, z, 0); ctx.obst(x, z, 0.7); }
     });
-    // coches abandonados en las cunetas
+    // abandoned cars in the ditches
     for (const road of ctx.roads) {
       if (hash2(Math.floor(road.xs[0]), Math.floor(road.zs[0]), seed + 13) > 0.5) continue;
       const i = Math.floor(road.n * (0.3 + hash2(road.n, 7, seed) * 0.4));
@@ -366,15 +366,15 @@ export function wastelandBiome(seed, bounds) {
     }
   }
 
-  // ---------- carreteras ----------
+  // ---------- roads ----------
   const road = {
     color: (k) => (k === 'highway' || k === 'ring' ? P.asphaltHw : k === 'exit' ? P.asphalt : P.asphalt),
     junction: P.asphaltHw,
     marks(rd, mark, i) {
       const w = rd.halfW;
-      // línea amarilla comida por la arena: falta a trozos
+      // yellow line eaten away by the sand: parts are missing
       if (hash2(i, Math.floor(rd.xs[0]), seed) > 0.3) mark(0, 0.16, P.line, true);
-      // arena acumulada en los bordes
+      // sand piled up on the edges
       mark(-w + 0.35, 0.7, P.drift, false); mark(w - 0.35, 0.7, P.drift, false);
       if (hash2(i, 3, seed + 5) < 0.25) mark(-w + 1.0, 0.6, P.drift, true);
     },
@@ -385,7 +385,7 @@ export function wastelandBiome(seed, bounds) {
     widths: { highway: 5.2, road: 3.6, ring: 4.8, exit: 3 },
     fade: { color: 0xe7b47e, near: 230, far: 440 },
     natural, ground, populate, road,
-    // buitres en círculo, polvo que arrastra el viento, remolinos y tormenta en el horizonte
+    // circling vultures, dust carried by the wind, dust devils and a storm on the horizon
     ambient({ group }) {
       const birds = birdFlocks({ group, color: 0x2e2620, flocks: 2, per: 5, seed: seed + 3 });
       const motes = dustMotes({ seed });

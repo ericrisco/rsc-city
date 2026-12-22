@@ -1,23 +1,23 @@
-// Bandas del páramo (modo juego del estilo «wasteland»; en los demás estilos no existen).
-// Tres bandas rivales se pelean entre sí sin parar: coches que embisten y disparan desde la caja,
-// soldados a pie con pistola o espada… y te cazan a ti cuando te acercas, les disparas o les matas gente.
-// Cada banda lleva su propia «hostilidad» contigo (0-100). Al abatir a alguien puede caer botín
-// (vida, chapa para el vehículo o turbo). La población se mantiene alrededor del jugador: aparecen
-// fuera de la vista y desaparecen lejos. Mismo estilo que police.js: todo por callbacks.
+// Wasteland gangs (play mode of the "wasteland" style; they do not exist in the other styles).
+// Three rival gangs fight each other non-stop: cars that ram and shoot from the truck bed,
+// soldiers on foot with a gun or a sword… and they hunt you when you come close, shoot them or kill their people.
+// Each gang keeps its own "hostility" towards you (0-100). When someone is shot down, loot may drop
+// (health, plating for the vehicle or turbo). The population is kept around the player: they appear
+// out of sight and disappear far away. Same style as police.js: everything through callbacks.
 import * as THREE from 'three';
 import { createPerson } from '../person.js';
 
-// las tres bandas (nombres propios del juego)
+// the three gangs (names made up for the game)
 export const GANGS = [
   { id: 'oxido', name: 'Óxido', color: 0xff6a1a, css: '#ff6a1a', models: ['m-punk', 'f-punk'], sword: 0.35, speed: 1.0, glasses: 'sun', style: 0.7 },
   { id: 'hueso', name: 'Hueso', color: 0xe9e1c8, css: '#e9e1c8', models: ['m-adventurer', 'f-adventurer'], sword: 0.6, speed: 0.95, glasses: 'none', style: 0.45 },
   { id: 'voltio', name: 'Voltio', color: 0x3ab8ff, css: '#3ab8ff', models: ['m-worker', 'f-worker'], sword: 0.2, speed: 1.12, glasses: 'glasses', style: 0.3 },
 ];
 
-const CARS_WANT = 12, MEN_WANT = 18; // población alrededor del jugador
+const CARS_WANT = 12, MEN_WANT = 18; // population around the player
 const SPAWN_MIN = 58, SPAWN_MAX = 90, DESPAWN_CAR = 150, DESPAWN_MAN = 125;
-const SIGHT = 62; // a esta distancia ven a un rival
-const HOSTILE = 30; // a partir de esta hostilidad, una banda va a por ti
+const SIGHT = 62; // at this distance they see a rival
+const HOSTILE = 30; // from this hostility on, a gang goes after you
 const G = 24;
 const TRACERS = 64, LOOT_MAX = 16;
 const LOOT = {
@@ -26,7 +26,7 @@ const LOOT = {
   turbo: { color: 0x22d3ee, label: 'TURBO' },
 };
 
-// geometrías compartidas
+// shared geometries
 const poleGeo = new THREE.CylinderGeometry(0.035, 0.035, 2.2, 5);
 const flagGeo = new THREE.PlaneGeometry(1.25, 0.8);
 const tracerGeo = new THREE.BoxGeometry(0.06, 0.06, 2.4);
@@ -34,21 +34,21 @@ const crateGeo = new THREE.BoxGeometry(0.75, 0.55, 0.75);
 const crossGeo = new THREE.BoxGeometry(0.5, 0.14, 0.14);
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3029, roughness: 0.8, metalness: 0.3 });
 
-// temporales (nada de reservar memoria en los bucles de cada fotograma)
+// temporaries (no memory allocation in the per-frame loops)
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Vector3();
 
 export function createRaiders({
   scene, T, r, getCity, getWorld, collide, getTarget, getTraffic, sfx, burst, sparks, floatText, addScore,
   explode, smoke, carY, footY, blocked, rayWalls, hitPlayer, onLoot, runOverPeds,
-  gates = null, // puertas de un recinto amurallado ({ x, z, heading } mirando hacia fuera): el fortín del Páramo
+  gates = null, // gates of a walled enclosure ({ x, z, heading } facing out): the Wasteland fort
 }) {
   const cars = [], men = [], bodies = [], loot = [];
-  const host = GANGS.map(() => 12 + r() * 22); // hostilidad de cada banda contigo
-  const near = GANGS.map(() => Infinity); // miembro más cercano a ti de cada banda
+  const host = GANGS.map(() => 12 + r() * 22); // hostility of each gang towards you
+  const near = GANGS.map(() => Infinity); // member of each gang nearest to you
   const stats = { npcKills: 0, playerKills: 0, carsBlown: 0, lootTaken: 0, hitsOnPlayer: 0, spawnedCars: 0, spawnedMen: 0, kills: GANGS.map(() => GANGS.map(() => 0)), byPlayer: GANGS.map(() => 0) };
-  const danger = []; // últimos sitios con tiroteo (los civiles huyen de ahí)
-  let t = 0, carCd = 0, squadCd = 0, feedCd = 0, shotSnd = 0, grace = 8, uid = 0; // grace: unos segundos sin ir a por ti al llegar
-  let credit = 'player'; // quién se apunta lo que haga la próxima explosión
+  const danger = []; // latest places with a shoot-out (civilians flee from there)
+  let t = 0, carCd = 0, squadCd = 0, feedCd = 0, shotSnd = 0, grace = 8, uid = 0; // grace: a few seconds without going after you when you arrive
+  let credit = 'player'; // who gets credit for what the next explosion does
   let npcBlast = false;
 
   const gmat = GANGS.map((g) => ({
@@ -65,7 +65,7 @@ export function createRaiders({
   const city = () => getCity();
   function inGrid(x, z) { const c = city(); return Math.abs(x) < c.sw / 2 && Math.abs(z) < c.sd / 2; }
 
-  // ---------- trazadoras (piscina fija) ----------
+  // ---------- tracers (fixed pool) ----------
   const tracers = [];
   for (let i = 0; i < TRACERS; i++) {
     const m = new THREE.Mesh(tracerGeo, gmat[0].tracer);
@@ -84,7 +84,7 @@ export function createRaiders({
     tr.dir.copy(dir); tr.left = Math.max(0, len - 1.2); tr.life = 0.6;
   }
 
-  // ---------- personas de banda (con piscina por banda y arma) ----------
+  // ---------- gang people (with a pool per gang and weapon) ----------
   const pool = GANGS.map(() => ({ gun: [], sword: [] }));
   function getPerson(g, weapon) {
     const p = pool[g][weapon].pop();
@@ -105,20 +105,20 @@ export function createRaiders({
     if (pool[g][weapon].length < 10) pool[g][weapon].push(person);
   }
 
-  // ---------- puntos de aparición: fuera de la vista, en tierra firme y, si se puede, en una calle ----------
+  // ---------- spawn points: out of sight, on dry land and, if possible, on a street ----------
   function spawnPoint(center, minR, maxR, out) {
     const c = city(), world = getWorld?.();
     for (let k = 0; k < 18; k++) {
       const a = r() * Math.PI * 2, d = minR + r() * (maxR - minR);
       let x = center.x + Math.cos(a) * d, z = center.z + Math.sin(a) * d;
       if (inGrid(x, z)) {
-        // dentro de la ciudad: sobre la calle más cercana
+        // inside the city: on the nearest street
         let bx = 0, bdx = Infinity, bz = 0, bdz = Infinity;
         for (let i = 0; i <= c.n; i++) { const dd = Math.abs(c.roadX(i) - x); if (dd < bdx) { bdx = dd; bx = c.roadX(i); } }
         for (let j = 0; j <= c.m; j++) { const dd = Math.abs(c.roadZ(j) - z); if (dd < bdz) { bdz = dd; bz = c.roadZ(j); } }
         if (bdx < bdz) x = bx; else z = bz;
       } else {
-        if (!world) continue; // sin mundo exterior no hay nada fuera de la ciudad
+        if (!world) continue; // without an outside world there is nothing out of the city
         if (blocked?.(x, z)) continue;
         const nr = world.nearestRoad?.(x, z);
         if (nr && nr.dist < 22 && !blocked?.(nr.x, nr.z)) { x = nr.x; z = nr.z; }
@@ -132,14 +132,14 @@ export function createRaiders({
     return false;
   }
 
-  // ---------- vehículos de banda: el del estilo + bandera, franja y artillero en la caja ----------
+  // ---------- gang vehicles: the one of the style + flag, stripe and gunner in the bed ----------
   function makeCar(g) {
     const mesh = T.vehicle(r);
     mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const box = new THREE.Box3().setFromObject(mesh);
     const top = box.max.y - mesh.position.y;
     const sx = box.max.x - box.min.x, sz = box.max.z - box.min.z;
-    // mástil con bandera detrás
+    // pole with a flag at the back
     const pole = new THREE.Mesh(poleGeo, poleMat);
     pole.position.set(sx * 0.36, top + 0.9, -sz * 0.42);
     mesh.add(pole);
@@ -147,7 +147,7 @@ export function createRaiders({
     flag.position.set(0, 0.62, -0.63);
     flag.rotation.y = Math.PI / 2;
     pole.add(flag);
-    // artillero de pie en la caja (si el vehículo no lleva ya jinete)
+    // gunner standing in the bed (if the vehicle does not already carry a rider)
     let gunner = null;
     if (!mesh.userData.seat) {
       gunner = getPerson(g, 'gun');
@@ -164,7 +164,7 @@ export function createRaiders({
     };
   }
   function spawnCar(center, g) {
-    // si estás dentro del recinto, a veces entran por una de sus puertas
+    // if you are inside the enclosure, they sometimes come in through one of its gates
     let viaGate = false;
     if (gates?.length && inGrid(center.x, center.z) && r() < 0.5) {
       const gt = gates[Math.floor(r() * gates.length)];
@@ -188,7 +188,7 @@ export function createRaiders({
     cars.splice(i, 1);
   }
 
-  // ---------- soldados a pie (en cuadrillas) ----------
+  // ---------- soldiers on foot (in squads) ----------
   function spawnSquad(center, g) {
     if (!spawnPoint(center, SPAWN_MIN * 0.8, SPAWN_MAX * 0.85, _b)) return false;
     const n = 3 + Math.floor(r() * 3);
@@ -219,7 +219,7 @@ export function createRaiders({
     men.splice(i, 1);
   }
 
-  // ---------- botín ----------
+  // ---------- loot ----------
   function dropLoot(pos, chance) {
     if (r() > chance || loot.length >= LOOT_MAX) return;
     const x = r();
@@ -236,7 +236,7 @@ export function createRaiders({
     loot.push({ grp, kind, t: 0, base: grp.position.y });
   }
 
-  // ---------- muertes y daños ----------
+  // ---------- deaths and damage ----------
   function gangName(g) { return GANGS[g].name; }
   function feed(victimG, killer, pos) {
     if (!killer || killer === 'player' || killer.g === victimG) return;
@@ -250,7 +250,7 @@ export function createRaiders({
   }
   function byPlayer(g, amount, pos, pts, label) {
     host[g] = Math.min(100, host[g] + amount);
-    // los rivales de esa banda te miran un poco mejor
+    // that gang's rivals like you a little more
     for (let k = 0; k < GANGS.length; k++) if (k !== g) host[k] = Math.max(0, host[k] - amount * 0.15);
     if (pts) addScore(pts, pos, label);
   }
@@ -285,10 +285,10 @@ export function createRaiders({
     m.hp -= dmg;
     if (m.hp <= 0) { killMan(m, killer, dir); return; }
     m.person.hit?.();
-    // quien le ha herido pasa a ser su objetivo
+    // whoever wounded it becomes its target
     if (killer && killer !== 'player' && killer.g !== m.g) m.target = killer;
   }
-  // disparo del jugador a un soldado: cae seguro
+  // the player shoots a soldier: a sure kill
   function hitMan(m, dir) { killMan(m, 'player', dir); }
 
   function damageCar(u, dmg, dir, killer = 'player') {
@@ -298,7 +298,7 @@ export function createRaiders({
     if (killer === 'player') host[u.g] = Math.min(100, host[u.g] + 1.5);
     else if (killer && killer.g !== u.g && !u.wreck && r() < 0.3) u.target = killer;
     if (u.hp > 0) return;
-    // revienta: sale volando en llamas, el artillero sale despedido
+    // blows up: flies off in flames, the gunner is thrown out
     u.wreck = true; u.wt = 0;
     u.wv = new THREE.Vector3((dir?.x || 0) * 5 + (r() - 0.5) * 3, 10 + r() * 4, (dir?.z || 0) * 5 + (r() - 0.5) * 3);
     u.ws = new THREE.Vector3((r() - 0.5) * 6, 0, (r() - 0.5) * 6);
@@ -317,16 +317,16 @@ export function createRaiders({
     noteDanger(u.pos);
     if (killer === 'player') { stats.byPlayer[u.g]++; byPlayer(u.g, 45, u.pos, 450, `BUGA DE ${gangName(u.g).toUpperCase()}`); dropLoot(u.pos, 1); }
     else { feed(u.g, killer, u.pos); dropLoot(u.pos, 0.35); }
-    // la explosión: lo que pille también se lo apunta quien la ha causado
+    // the explosion: whatever it catches is also credited to whoever caused it
     const prev = credit, prevNpc = npcBlast;
     credit = killer; npcBlast = killer !== 'player';
     explode?.(u.pos.clone(), 5.5, 0.85);
     credit = prev; npcBlast = prevNpc;
   }
 
-  // ---------- disparo de un bandido ----------
+  // ---------- a bandit's shot ----------
   function fire(shooter, from, target, g) {
-    // target: actor rival o 'player'
+    // target: a rival actor or 'player'
     const tg = getTarget();
     let tx, ty, tz;
     if (target === 'player') { const p = tg.inCar ? tg.carPos : tg.pos; tx = p.x; ty = p.y + 1.1; tz = p.z; }
@@ -335,7 +335,7 @@ export function createRaiders({
     let L = _d.length();
     if (L < 0.01) return;
     _d.divideScalar(L);
-    // dentro de la ciudad, las torres paran las balas
+    // inside the city, the towers stop bullets
     const wall = rayWalls ? rayWalls(from, _d, L) : L;
     let hit = wall >= L - 0.5;
     const moving = shooter.kind === 'car' ? 0.12 : 0;
@@ -346,7 +346,7 @@ export function createRaiders({
     else hit = hit && r() < 0.3 - moving * 0.6;
     if (!hit) { _d.x += (r() - 0.5) * 0.14; _d.z += (r() - 0.5) * 0.14; _d.normalize(); }
     tracer(from, _d, Math.min(L + (hit ? 0 : 8), wall), g);
-    // sonido (limitado: si no, satura)
+    // sound (limited: otherwise it saturates)
     const dist = Math.hypot(from.x - tg.pos.x, from.z - tg.pos.z);
     if (dist < 50 && shotSnd <= 0) { shotSnd = 0.07; sfx.noise(0.06, 0.13 * (1 - dist / 55), 1700 + r() * 900); }
     if (r() < 0.15) noteDanger(from);
@@ -358,7 +358,7 @@ export function createRaiders({
     else hurtMan(target, 20 + r() * 8, shooter, _d);
   }
 
-  // ---------- elegir objetivo ----------
+  // ---------- choosing a target ----------
   function pickTarget(a, tg, dead) {
     let best = null, bc = Infinity;
     const ax = a.pos.x, az = a.pos.z;
@@ -380,7 +380,7 @@ export function createRaiders({
       const d = Math.hypot(p.x - ax, p.z - az);
       const h = host[a.g];
       if (d < SIGHT + 8 && (h >= HOSTILE || d < 9)) {
-        const cost = d * (1.4 - h * 0.011); // cuanto más te odian, más te prefieren a ti
+        const cost = d * (1.4 - h * 0.011); // the more they hate you, the more they prefer you
         if (cost < bc) { bc = cost; best = 'player'; }
       }
     }
@@ -397,7 +397,7 @@ export function createRaiders({
     return x.kind === 'car' ? !x.wreck && cars.includes(x) : x.state === 'run' && men.includes(x);
   }
 
-  // ---------- rejilla de calles (como la policía) ----------
+  // ---------- grid of streets (like the police) ----------
   function nodeX(a) { return city().roadX(a); }
   function nodeZ(b) { return city().roadZ(b); }
   function nearestNode(x, z, out) {
@@ -417,7 +417,7 @@ export function createRaiders({
     return best;
   }
 
-  // ---------- bucle ----------
+  // ---------- loop ----------
   function update(dt, { dead = false } = {}) {
     t += dt;
     feedCd -= dt; shotSnd -= dt; grace = Math.max(0, grace - dt);
@@ -426,7 +426,7 @@ export function createRaiders({
     const c = city();
     const world = getWorld?.();
 
-    // población: coches y cuadrillas, repartidos entre bandas
+    // population: cars and squads, shared out among gangs
     carCd -= dt; squadCd -= dt;
     const aliveCars = cars.reduce((n, u) => n + (u.wreck ? 0 : 1), 0);
     const aliveMen = men.reduce((n, m) => n + (m.state === 'run' ? 1 : 0), 0);
@@ -442,7 +442,7 @@ export function createRaiders({
 
     for (let k = 0; k < GANGS.length; k++) near[k] = Infinity;
 
-    // --- vehículos ---
+    // --- vehicles ---
     for (let i = cars.length - 1; i >= 0; i--) {
       const u = cars[i];
       u.life += dt;
@@ -463,9 +463,9 @@ export function createRaiders({
       const dme = Math.hypot(me.x - p.x, me.z - p.z);
       if (dme > DESPAWN_CAR) { removeCar(i); continue; }
       near[u.g] = Math.min(near[u.g], dme);
-      u.flag.rotation.y = Math.PI / 2 + Math.sin(t * 9 + u.id) * 0.25; // la bandera ondea
+      u.flag.rotation.y = Math.PI / 2 + Math.sin(t * 9 + u.id) * 0.25; // the flag waves
 
-      // objetivo
+      // target
       u.retarget -= dt;
       if (!targetAlive(u, tg, dead)) u.target = null;
       if (u.retarget <= 0) { u.retarget = 0.8 + r() * 0.6; u.target = pickTarget(u, tg, dead) || null; }
@@ -475,16 +475,16 @@ export function createRaiders({
         const tp = targetPos(u, tg);
         dist = Math.hypot(tp.x - p.x, tp.z - p.z);
         gx = tp.x; gz = tp.z;
-        // se adelanta a donde va el objetivo
+        // it gets ahead of where the target is going
         if (u.target === 'player') { if (tg.inCar) { gx += tg.vel.x * 0.4; gz += tg.vel.z * 0.4; } }
         else if (u.target.kind === 'car') { gx += Math.sin(u.target.heading) * u.target.speed * 0.35; gz += Math.cos(u.target.heading) * u.target.speed * 0.35; }
         if (u.style === 'orbit' && dist < 22) {
-          // da vueltas alrededor para que el artillero dispare
+          // it circles around so that the gunner can shoot
           const ang = Math.atan2(p.x - tp.x, p.z - tp.z) + u.orbitSide * 0.9;
           gx = tp.x + Math.sin(ang) * 11; gz = tp.z + Math.cos(ang) * 11;
         } else ramming = dist < 26;
       } else {
-        // sin enemigo a la vista: patrulla cerca del jugador (ahí está la acción), por carretera si hay
+        // no enemy in sight: patrols near the player (that is where the action is), by road if there is one
         u.wanderT -= dt;
         if (u.wanderT <= 0 || Math.hypot(u.wander.x - p.x, u.wander.z - p.z) < 6) {
           u.wanderT = 7 + r() * 5;
@@ -498,18 +498,18 @@ export function createRaiders({
         gx = u.wander.x; gz = u.wander.z;
         dist = Math.hypot(gx - p.x, gz - p.z);
       }
-      // recinto amurallado: para entrar o salir, pasa por la puerta más cercana
+      // walled enclosure: to go in or out, it goes through the nearest gate
       if (gates?.length && dist > 8) {
         const meIn = inGrid(p.x, p.z), goalIn = inGrid(gx, gz);
         if (meIn !== goalIn) {
           const gt = nearestGate(meIn ? gx : p.x, meIn ? gz : p.z);
-          const ox = gt.x + Math.sin(gt.heading) * 9, oz = gt.z + Math.cos(gt.heading) * 9; // justo fuera de la puerta
+          const ox = gt.x + Math.sin(gt.heading) * 9, oz = gt.z + Math.cos(gt.heading) * 9; // right outside the gate
           if (meIn) { if (Math.hypot(gt.x - p.x, gt.z - p.z) > 4) { gx = gt.x; gz = gt.z; } else { gx = ox; gz = oz; } }
           else if (Math.hypot(ox - p.x, oz - p.z) > 5) { gx = ox; gz = oz; } else { gx = gt.x; gz = gt.z; }
           dist = Math.max(dist, 25);
         }
       }
-      // lejos y en la ciudad: de cruce en cruce
+      // far away and in the city: from crossing to crossing
       if (dist > 24 && inGrid(p.x, p.z) && inGrid(gx, gz)) {
         if (!u.nav) { nearestNode(p.x, p.z, _nn); u.nav = [_nn[0], _nn[1]]; }
         let nx = nodeX(u.nav[0]), nz = nodeZ(u.nav[1]);
@@ -526,7 +526,7 @@ export function createRaiders({
       } else u.nav = null;
 
       let desired = Math.atan2(gx - p.x, gz - p.z);
-      // fuera de la ciudad: si delante hay agua o vacío, busca un lado libre
+      // outside the city: if there is water or void ahead, it looks for a free side
       if (!inGrid(p.x, p.z) && blocked) {
         const look = 6;
         if (blocked(p.x + Math.sin(desired) * look, p.z + Math.cos(desired) * look)) {
@@ -561,7 +561,7 @@ export function createRaiders({
       }
       u.mesh.userData.tick?.(Math.abs(u.speed) * dt, dt);
 
-      // artillero: ráfagas contra el objetivo
+      // gunner: bursts at the target
       if (u.target && dist < 34) {
         const tp = targetPos(u, tg);
         if (u.gunner) {
@@ -579,7 +579,7 @@ export function createRaiders({
         }
       } else if (u.gunner && dme < 70) u.gunner.update(dt, t);
 
-      // atropellos: rivales a pie salen volando (los de su banda se apartan)
+      // running over: rivals on foot fly off (its own gang step aside)
       const spd = Math.abs(u.speed);
       if (spd > 4.5) {
         for (const m of men) {
@@ -594,9 +594,9 @@ export function createRaiders({
         }
         runOverPeds?.(p, Math.sin(u.heading) * u.speed, Math.cos(u.heading) * u.speed, spd);
       }
-      // contra el jugador
+      // against the player
       u.hitMeCd -= dt;
-      if (!dead && grace <= 0) { // al reaparecer o llegar, unos segundos sin atropellos
+      if (!dead && grace <= 0) { // after respawning or arriving, a few seconds without being run over
         if (!tg.inCar) {
           const dx = tg.pos.x - p.x, dz = tg.pos.z - p.z, dd = Math.hypot(dx, dz);
           if (dd < 2.3 && dd > 0.01) {
@@ -618,7 +618,7 @@ export function createRaiders({
           }
         }
       }
-      // tráfico normal: lo apartan a empujones
+      // normal traffic: they shove it aside
       const traffic = getTraffic?.();
       if (traffic) for (const tc of traffic) {
         if (tc.driven || tc.wrecked) continue;
@@ -627,7 +627,7 @@ export function createRaiders({
         if (dd < 2.6 && dd > 0.01) { cp.x += (dx / dd) * (2.6 - dd); cp.z += (dz / dd) * (2.6 - dd); tc.stunned = 1.4; u.speed *= 0.8; }
       }
     }
-    // choques entre vehículos de banda: embestidas
+    // crashes between gang vehicles: ramming
     for (let i = 0; i < cars.length; i++) {
       const a = cars[i];
       if (a.wreck) continue;
@@ -643,7 +643,7 @@ export function createRaiders({
         const rel = va - vb;
         if (rel > 6 && t - a.hitAt > 0.8 && t - b.hitAt > 0.8) {
           a.hitAt = b.hitAt = t;
-          // quien embiste más rápido hace más daño
+          // the faster rammer does more damage
           const k = a.g === b.g ? 0.25 : 1;
           const aFaster = Math.abs(va) >= Math.abs(vb);
           _d.set(nx, 0, nz);
@@ -657,7 +657,7 @@ export function createRaiders({
       }
     }
 
-    // --- soldados a pie ---
+    // --- soldiers on foot ---
     for (let i = men.length - 1; i >= 0; i--) {
       const m = men[i];
       const pr = m.person.root;
@@ -701,7 +701,7 @@ export function createRaiders({
         face = Math.atan2(dx, dz);
         m.person.lookTarget = tp;
         if (m.weapon === 'sword') {
-          // a por él con la espada
+          // goes for it with the sword
           if (d > 1.5) { mx = ux; mz = uz; sp = 7 * GANGS[m.g].speed; pose = 'run'; }
           m.fireCd -= dt;
           if (d < 2 && m.fireCd <= 0) {
@@ -712,7 +712,7 @@ export function createRaiders({
             else { _d.set(ux, 0, uz); hurtMan(m.target, 34, m, _d); }
           }
         } else {
-          // pistola: guarda la distancia y se mueve de lado mientras dispara
+          // gun: keeps its distance and moves sideways while shooting
           m.strafeT -= dt;
           if (m.strafeT <= 0) { m.strafeT = 1.2 + r() * 2; m.strafe = -m.strafe; }
           if (d > 15) { mx = ux; mz = uz; sp = 6.6 * GANGS[m.g].speed; pose = 'run'; }
@@ -727,7 +727,7 @@ export function createRaiders({
           }
         }
       } else {
-        // sin objetivo: se acerca andando a la zona del jugador
+        // no target: walks towards the player's area
         m.person.lookTarget = null;
         const dx = me.x - m.pos.x, dz = me.z - m.pos.z, d = Math.hypot(dx, dz) || 0.001;
         if (d > 18) { mx = dx / d; mz = dz / d; sp = 2.2; pose = 'walk'; face = Math.atan2(dx, dz); }
@@ -747,7 +747,7 @@ export function createRaiders({
       m.person.setPose(pose);
       if (dme < 80) m.person.update(dt, t);
     }
-    // que no se amontonen
+    // so they do not pile up
     for (let i = 0; i < men.length; i++) {
       const a = men[i];
       if (a.state !== 'run') continue;
@@ -759,7 +759,7 @@ export function createRaiders({
       }
     }
 
-    // artilleros despedidos de un coche que revienta
+    // gunners thrown out of a car that blows up
     for (let i = bodies.length - 1; i >= 0; i--) {
       const b = bodies[i], pr = b.person.root;
       b.t += dt;
@@ -773,7 +773,7 @@ export function createRaiders({
       if (b.t > 2.9) { b.person.restore?.(); releasePerson(b.g, 'gun', b.person); bodies.splice(i, 1); }
     }
 
-    // trazadoras
+    // tracers
     for (const tr of tracers) {
       if (tr.life <= 0) continue;
       tr.life -= dt;
@@ -783,7 +783,7 @@ export function createRaiders({
       if (tr.left <= 0 || tr.life <= 0) { tr.life = 0; tr.m.visible = false; }
     }
 
-    // botín: flota, gira y se recoge pasando por encima
+    // loot: it floats, spins and is picked up by passing over it
     for (let i = loot.length - 1; i >= 0; i--) {
       const L = loot[i];
       L.t += dt;
@@ -800,7 +800,7 @@ export function createRaiders({
       if (L.t > 30) { scene.remove(L.grp); loot.splice(i, 1); }
     }
 
-    // hostilidad: sube si te acercas a una banda, baja si te alejas
+    // hostility: goes up if you come close to a gang, down if you move away
     for (let k = 0; k < GANGS.length; k++) {
       if (near[k] < 16 && !dead) host[k] = Math.min(100, host[k] + dt * 5);
       else if (near[k] > 55) host[k] = Math.max(8, host[k] - dt * 0.8);
@@ -808,7 +808,7 @@ export function createRaiders({
     while (danger.length && t - danger[0].t > 4) danger.shift();
   }
 
-  // la banda con menos gente en la calle (para que estén equilibradas)
+  // the gang with fewest people on the street (to keep them balanced)
   function leastGang(kind) {
     const n = GANGS.map(() => 0);
     if (kind === 'car') for (const u of cars) { if (!u.wreck) n[u.g]++; }
@@ -818,8 +818,8 @@ export function createRaiders({
     return best;
   }
 
-  // ---------- golpes del jugador ----------
-  // tu vehículo contra soldados (atropello) y contra sus coches (embestida)
+  // ---------- the player's blows ----------
+  // your vehicle against soldiers (running over) and against their cars (ramming)
   function runOver(p, vel, speed) {
     if (speed > 3.5) for (const m of men) {
       if (m.state !== 'run') continue;
@@ -849,7 +849,7 @@ export function createRaiders({
       }
     }
   }
-  // corte de katana: cono delante de ti
+  // katana slash: a cone in front of you
   function slash(origin, dir, range, cosArc, cut) {
     let n = 0;
     for (const m of men) {
@@ -862,7 +862,7 @@ export function createRaiders({
     }
     return n;
   }
-  // la onda de una explosión (la llama play.js desde blast)
+  // the wave of an explosion (play.js calls it from blast)
   function blast(p, R, power) {
     const killer = credit;
     for (const m of men) {
@@ -884,16 +884,16 @@ export function createRaiders({
       }
     }
   }
-  // un disparo tuyo cerca: los que lo oyen se ponen nerviosos
+  // a shot of yours nearby: those who hear it get nervous
   function alarm(p, amount) {
     for (const m of men) if (m.state === 'run' && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < 22) host[m.g] = Math.min(100, host[m.g] + amount);
   }
-  // ¿hay tiroteo cerca de este punto? (los civiles huyen); devuelve el sitio o null
+  // is there a shoot-out near this point? (civilians flee); returns the place or null
   function dangerNear(p, R) {
     for (let i = danger.length - 1; i >= 0; i--) { const z = danger[i]; if (Math.hypot(z.x - p.x, z.z - p.z) < R) return z; }
     return null;
   }
-  // te han matado: las bandas se calman un poco y te dan unos segundos al reaparecer
+  // you have been killed: the gangs calm down a bit and give you a few seconds when you respawn
   function playerDied() {
     for (let k = 0; k < GANGS.length; k++) host[k] = Math.min(host[k], 25);
     grace = 6;

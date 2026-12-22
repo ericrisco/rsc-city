@@ -1,10 +1,10 @@
-// «Páramo»: el aspecto del mundo aparte del modo juego (no es un estilo de la ciudad de agentes).
-// Un desierto sin fin a la hora del sol bajo con un fortín de chatarra en el centro.
-// Este módulo tiene la forma de un estilo (luces, cielo, bloom, vehicle(r)…) y además las piezas
-// con las que se monta el fortín: calles de asfalto roto, aceras de planchas, torres de
-// contenedores y fortines de chapa con pinchos, instalaciones, farolas de bidón ardiendo y la
-// muralla con pórticos en cada salida. El conjunto lo arma src/themes/wasteland/world.js.
-// Todo es original: nada sale de ninguna película.
+// The "Wasteland": the look of play mode's world apart (not a style of the agents' city).
+// An endless desert at low sun with a scrap fort in the middle.
+// This module is shaped like a style (lights, sky, bloom, vehicle(r)…) and also has the parts
+// the fort is built with: streets of broken asphalt, pavements of metal plates, towers of
+// containers and sheet-metal strongholds with spikes, facilities, lamps made of burning barrels and the
+// wall with gateways at each exit. src/themes/wasteland/world.js puts it all together.
+// Everything is original: nothing comes from any film.
 import * as THREE from 'three';
 import { mat, at, pick, neon, rng } from '../kit.js';
 import { Baker, bakedMat, boxGeo, cylGeo, icoGeo, coneGeo, inst } from './urban/parts.js';
@@ -17,7 +17,7 @@ import { xf, torusGeo, bakeDrum, bakeTyre, bakeTyreStack, bakeWreck, bakeScrapPi
 
 const LOT = 22, ROAD = 6;
 
-// materiales con textura (cacheados por textura + color + repetición)
+// textured materials (cached by texture + colour + repeat)
 const texMats = new Map();
 function texMat(tex, rx, ry, color = 0xffffff, extra = {}) {
   const k = `${tex.uuid}:${rx}:${ry}:${color}:${JSON.stringify(extra)}`;
@@ -27,7 +27,7 @@ function texMat(tex, rx, ry, color = 0xffffff, extra = {}) {
 const corrMat = (color, rx = 1, ry = 1) => texMat(corrugatedTex(), rx, ry, color, { roughness: 0.7, metalness: 0.25 });
 const contMat = (color, rx = 1, ry = 1) => texMat(containerTex(), rx, ry, color, { roughness: 0.7, metalness: 0.2 });
 const ring = (col, x, z, rad) => col && col.push({ x, z, r: rad });
-// contorno de un rectángulo con círculos (para colisiones de círculo contra paredes rectas)
+// outline of a rectangle made of circles (for collisions of a circle against straight walls)
 function rectRing(col, x, z, w, d, rad = 0.8) {
   if (!col) return;
   const step = rad * 1.4;
@@ -35,7 +35,7 @@ function rectRing(col, x, z, w, d, rad = 0.8) {
   for (let s = -d / 2 + step; s < d / 2; s += step) { col.push({ x: x - w / 2, z: z + s, r: rad }, { x: x + w / 2, z: z + s, r: rad }); }
 }
 
-// ---------- cielo: sol enorme y bajo, calima por bandas, columnas de humo y polvo que pasa ----------
+// ---------- sky: huge low sun, haze in bands, columns of smoke and passing dust ----------
 function createSky() {
   const group = new THREE.Group();
   group.position.z = -4500;
@@ -55,7 +55,7 @@ function createSky() {
     sp.scale.set(1400, 90, 1);
     group.add(sp);
   }
-  // columnas de humo lejanas
+  // distant columns of smoke
   const smokeTex = glowTex('skysmoke', [[0, 'rgba(70,56,48,.6)'], [0.6, 'rgba(90,72,60,.25)'], [1, 'rgba(90,72,60,0)']], 128);
   const plumes = [];
   for (const [x, n] of [[-380, 7], [-140, 5], [460, 6]]) {
@@ -90,7 +90,7 @@ function createSky() {
   };
 }
 
-// ---------- fuego de bidón: llama de neón que parpadea ----------
+// ---------- barrel fire: a flickering neon flame ----------
 export function flameMesh(s = 1) {
   const g = new THREE.Group();
   const outer = new THREE.Mesh(coneGeo(0.26 * s, 0.75 * s, 6), neon(WL.fire, 2.6, 0.9));
@@ -118,7 +118,7 @@ export function burningBarrel(g, b, x, y, z, flames, col) {
   ring(col, x, z, 0.45);
 }
 
-// ---------- chabola: un contenedor reconvertido con porche (puerta hacia +z) ----------
+// ---------- shack: a converted container with a porch (door towards +z) ----------
 function shack(r) {
   const g = new THREE.Group();
   const b = new Baker();
@@ -152,7 +152,7 @@ function shack(r) {
   return { group: g, winMat, residents: new Set() };
 }
 
-// ---------- instalaciones de un solar (col: colisiones {x, z, r} en coordenadas del mundo) ----------
+// ---------- facilities of a lot (col: collisions {x, z, r} in world coordinates) ----------
 function createFacility(lot, r, idx, animated, col) {
   const g = new THREE.Group();
   g.position.set(lot.x, 0.26, lot.z);
@@ -161,7 +161,7 @@ function createFacility(lot, r, idx, animated, col) {
   const C = (x, z, rad) => ring(col, lot.x + x, lot.z + z, rad);
   const kind = idx % 5;
   if (kind === 0) {
-    // mercado de chatarra: contenedores apilados, puestos con toldo y una grúa
+    // scrap market: stacked containers, stalls with awnings and a crane
     g.add(at(new THREE.Mesh(boxGeo(LOT - 3, 0.04, LOT - 3), texMat(plateTex(), 4, 4)), 0, 0.02, 0));
     for (const [x, z, y, rot] of [[-6, -6.5, 0, 0], [-6, -6.5, 2.6, 1], [-6, -3.6, 0, 0], [6.5, -6, 0, 0.5], [6.5, -6, 2.6, 0.5]]) {
       const m = new THREE.Mesh(boxGeo(6, 2.6, 2.44), contMat(pick(WL.containers, r), 2, 1));
@@ -187,7 +187,7 @@ function createFacility(lot, r, idx, animated, col) {
     burningBarrel(g, b, 7.5, 0, 6.5, flames); C(7.5, 6.5, 0.45);
     bakeScrapPile(b, r, 6, 0, 1.5, 1.1); C(6, 1.5, 2.2);
   } else if (kind === 1) {
-    // pozo: torre-depósito sobre patas, bomba de viento y huerto en neumáticos
+    // well: water tower on legs, wind pump and a vegetable garden in tyres
     g.add(at(new THREE.Mesh(boxGeo(LOT - 3, 0.04, LOT - 3), texMat(crackedTex(), 2, 2)), 0, 0.02, 0));
     const tx = -4, tz = -3;
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { b.box(0.3, 8, 0.3, WL.plankDark, tx + sx * 1.8, 4, tz + sz * 1.8, sz * 0.03, 0, -sx * 0.03); C(tx + sx * 1.8, tz + sz * 1.8, 0.4); }
@@ -215,7 +215,7 @@ function createFacility(lot, r, idx, animated, col) {
     b.cyl(1.1, 1.1, 0.02, 12, 0x4a7a86, 6, 0.48, 6);
     C(6, 6, 1.2);
   } else if (kind === 2) {
-    // pista de carreras: óvalo de tierra con muros de neumáticos y una grada de andamio
+    // race track: a dirt oval with tyre walls and a scaffolding stand
     g.add(at(new THREE.Mesh(boxGeo(LOT - 3, 0.04, LOT - 3), mat(WL.packed)), 0, 0.02, 0));
     const track = new THREE.Mesh(new THREE.RingGeometry(4.2, 8.2, 32).rotateX(-Math.PI / 2), mat(0x8a6644));
     track.scale.set(1, 1, 0.78);
@@ -234,7 +234,7 @@ function createFacility(lot, r, idx, animated, col) {
     burningBarrel(g, b, -8, 0, 8.2, flames); C(-8, 8.2, 0.45);
     burningBarrel(g, b, 8, 0, 8.2, flames); C(8, 8.2, 0.45);
   } else if (kind === 3) {
-    // depósito de combustible: tanques, balancín que cabecea y antorcha de gas
+    // fuel depot: tanks, a nodding pumpjack and a gas flare
     g.add(at(new THREE.Mesh(boxGeo(LOT - 3, 0.04, LOT - 3), texMat(plateTex(), 4, 4)), 0, 0.02, 0));
     for (const [x, z, R, H] of [[-5, -5, 2.6, 4.2], [0.8, -6, 2.0, 3.4], [-6, 1.5, 1.8, 3.0]]) {
       b.cyl(R, R, H, 16, pick([WL.galv, WL.ironLight, 0xb8862e], r), x, H / 2, z);
@@ -271,7 +271,7 @@ function createFacility(lot, r, idx, animated, col) {
     for (let i = 0; i < 5; i++) bakeDrum(b, 1.5 + (i % 3) * 0.7, 0, 6.5 + Math.floor(i / 3) * 0.7, pick([WL.rust, 0x3f6a6e, WL.orange], r));
     C(2.2, 6.8, 1.2);
   } else {
-    // desguace con taller: coches apilados, nave de chapa abierta y una pluma para motores
+    // scrapyard with a workshop: stacked cars, an open sheet-metal shed and an engine hoist
     g.add(at(new THREE.Mesh(boxGeo(LOT - 3, 0.04, LOT - 3), mat(WL.packed)), 0, 0.02, 0));
     for (let i = 0; i < 6; i++) {
       const x = -7 + (i % 3) * 2.2, z = 3 + Math.floor(i / 3) * 4.2;
@@ -334,8 +334,8 @@ const theme = {
     return g;
   },
 
-  // la muralla de chatarra del fortín, con huecos y pórticos en cada salida, y torres de vigía
-  // (ctx como el de city.js; col = colisiones)
+  // the scrap wall of the fort, with openings and gateways at each exit, and watchtowers
+  // (ctx like the one in city.js; col = collisions)
   walls(ctx, col) {
     const { group, r, animated, sw, sd } = ctx;
     const flames = [];
@@ -365,12 +365,12 @@ const theme = {
         else if (k < 0.3) bakeDrum(wb, ox, 0, oz, pick([WL.rust, 0x3f6a6e, WL.orange], r));
       }
       wb.box(alongX ? len : 0.1, 0.12, alongX ? 0.1 : len, WL.plankDark, cx - (alongX ? 0 : out * 0.28), 1.8, cz - (alongX ? out * 0.28 : 0));
-      // colisión: una hilera de círculos a lo largo del tramo
+      // collision: a row of circles along the stretch
       if (col) for (let p = -len / 2 + 0.5; p <= len / 2 - 0.5; p += 0.9) col.push({ x: alongX ? cx + p : cx, z: alongX ? cz : cz + p, r: 0.6 });
     }
     group.add(inst(boxGeo(1, 1, 0.08), corrMat(0xffffff, 1, 1), panels, { colors: cols, shadow: true }));
     group.add(inst(coneGeo(0.07, 0.55, 4), mat(WL.plank), spikes));
-    // pórticos sobre cada salida
+    // gateways over each exit
     const bulbs = [];
     const gates = [];
     for (let k = 0; k <= ctx.n; k++) for (const sz of [-1, 1]) gates.push([ctx.roadX(k), sz * sd / 2, true]);
@@ -390,7 +390,7 @@ const theme = {
     }
     group.add(wb.mesh());
     group.add(inst(icoGeo(0.1, 0), neon(WL.bulb, 2.6), bulbs));
-    // torres de vigía en las esquinas: foco que barre y bidón ardiendo arriba
+    // watchtowers in the corners: a sweeping spotlight and a burning barrel on top
     const tb = new Baker();
     const lights = [];
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -444,7 +444,7 @@ const theme = {
       c.receiveShadow = true;
       group.add(c);
     }
-    // lenguas de arena sobre el asfalto y baches
+    // tongues of sand over the asphalt and potholes
     const drifts = [], holes = [];
     for (let k = 0; k <= n; k++) for (let z = -D / 2; z < D / 2; z += 3 + r() * 5) {
       if (r() < 0.5) drifts.push([roadX(k) + (r() < 0.5 ? -1 : 1) * (ROAD / 2 - 0.3), 0.02, z, r() * 0.4, 0.8 + r() * 0.6, 0.1, 2 + r() * 2.5]);
@@ -474,7 +474,7 @@ const theme = {
     g.add(b.mesh(undefined, false));
   },
 
-  // farolas: poste de madera torcido con jaula y bombilla; una de cada dos con bidón ardiendo
+  // lamps: a crooked wooden pole with a cage and a bulb; every other one with a burning barrel
   lamps(ctx, col) {
     const { group, n, m, W, D, roadX, roadZ, animated } = ctx;
     const lamps = [], flames = [];
@@ -510,7 +510,7 @@ const theme = {
     return lamps;
   },
 
-  // detalles alrededor de una torre de ancho W (animated: opcional, para las llamas)
+  // details around a tower of width W (animated: optional, for the flames)
   decorateLot(group, lot, W, r, animated, col) {
     const g = new THREE.Group();
     g.position.set(lot.x, 0.26, lot.z);
@@ -530,7 +530,7 @@ const theme = {
         const t = (r() - 0.5) * (LOT - 5);
         const x = side < 2 ? t : (side === 2 ? -o : o);
         const z = side >= 2 ? t : (side === 0 ? -o : o);
-        if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
+        if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // neither at the entrance nor covering the sign
         const k = r(), s = Math.min(1, pathLen / 3);
         let rad = 0.5;
         if (k < 0.18) bakeCactus(b, r, x, 0, z, 0.5 + s * 0.4);
@@ -550,7 +550,7 @@ const theme = {
     return g;
   },
 
-  // torre: contenedores apilados, fortín de chapa con pinchos o esqueleto de hormigón remendado
+  // tower: stacked containers, a sheet-metal stronghold with spikes or a patched concrete skeleton
   tower({ shell, W, floors, accent, r, FLOOR_H }) {
     const k = r();
     const kind = k < 0.42 ? 'containers' : k < 0.75 ? 'fortress' : 'husk';
@@ -603,7 +603,7 @@ const theme = {
     }
     const shellH = floors * FLOOR_H;
     if (floors > 0) {
-      // entrada: portón, toldo de chapa del color de acento y bidones
+      // entrance: gate, sheet-metal awning in the accent colour and barrels
       b.box(2.4, 2.3, 0.14, WL.ironDark, 0, 0.3 + 1.15, W / 2 + 0.06);
       for (const s of [-1, 1]) b.box(0.18, 2.6, 0.18, WL.steel, s * 1.25, 0.3 + 1.3, W / 2 + 0.1);
       b.box(3.6, 0.08, 1.8, accent, 0, 0.3 + 2.55, W / 2 + 0.85, 0.18);
@@ -611,13 +611,13 @@ const theme = {
       bakeDrum(b, -2.1, 0.3, W / 2 + 0.6, WL.rust);
       bakeDrum(b, 2.1, 0.3, W / 2 + 0.5, 0x3f6a6e);
       for (const s of [-1, 1]) bulbs.push([s * 1.25, 0.3 + 2.75, W / 2 + 0.3]);
-      // muro bajo de neumáticos alrededor (salvo la entrada)
+      // low tyre wall around (except the entrance)
       for (let p = -W / 2; p <= W / 2; p += 0.9) {
         const list = [[W / 2 + 0.45, p], [-W / 2 - 0.45, p], [p, -W / 2 - 0.45]];
         if (Math.abs(p) > 2.6) list.push([p, W / 2 + 0.45]);
         for (const [x, z] of list) { b.add(torusGeo(0.42, 0.17, 6, 10), WL.tyre, x, 0.3, z, Math.PI / 2); b.add(torusGeo(0.42, 0.17, 6, 10), WL.tyre, x, 0.6, z, Math.PI / 2); }
       }
-      // andamio con escaleras y pasarelas por un lateral, con bombillas
+      // scaffolding with stairs and walkways on one side, with bulbs
       const sx = r() < 0.5 ? 1 : -1;
       const scH = Math.min(shellH, FLOOR_H * Math.max(2, Math.ceil(floors * 0.7)));
       for (const pz of [-W / 2 + 0.6, 0, W / 2 - 0.6]) { b.box(0.1, scH, 0.1, WL.ironDark, sx * (W / 2 + 1.2), 0.3 + scH / 2, pz); b.box(0.1, scH, 0.1, WL.ironDark, sx * (W / 2 + 0.25), 0.3 + scH / 2, pz); }
@@ -658,7 +658,7 @@ const theme = {
     return g;
   },
 
-  // azotea: planchas, pretil de chapa, caseta, depósito o huerto, molinillo, banderas y bombilla
+  // rooftop: metal plates, sheet-metal parapet, hut, tank or vegetable garden, small windmill, flags and a bulb
   roof(lid, { W, r, accent }) {
     const b = new Baker();
     b.box(W + 0.3, 0.36, W + 0.3, 0x6a645c, 0, 0.18, 0);

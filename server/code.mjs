@@ -1,5 +1,5 @@
-// Cuenta las líneas de código de un proyecto (decide la altura del edificio).
-// Cuenta todo el código de la carpeta, también lo ignorado por git (salvo dependencias y compilados).
+// Counts the lines of code of a project (they decide the size of its zone).
+// Counts all the code in the folder, also what git ignores (except dependencies and build output).
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -11,8 +11,8 @@ const CODE_EXT = new Set([
   'html', 'sql', 'sh', 'bash', 'zsh', 'dart', 'lua', 'ex', 'exs', 'erl', 'clj', 'r', 'm', 'mm', 'zig',
   'sol', 'tf', 'graphql', 'proto', 'ps1', 'jl', 'nim', 'elm', 'hs', 'ml', 'fs',
 ]);
-// Carpetas que NO son código del proyecto: dependencias instaladas, compilados y cachés.
-// Todo lo demás cuenta, también lo que está en .gitignore.
+// Folders that are NOT the project's code: installed dependencies, build output and caches.
+// Everything else counts, also what is in .gitignore.
 const SKIP_DIR = new Set([
   'node_modules', 'bower_components', 'jspm_packages', 'vendor', 'Pods', 'Carthage', 'DerivedData',
   'dist', 'build', 'out', '.next', '.nuxt', '.output', '.svelte-kit', '.turbo', '.cache', '.parcel-cache',
@@ -33,7 +33,7 @@ function run(cmd, args, opts) {
   });
 }
 
-// Recorre la carpeta entera (sin mirar .gitignore) saltando solo dependencias y compilados.
+// Walks the whole folder (without looking at .gitignore), skipping only dependencies and build output.
 async function walkCode(root) {
   const files = [];
   async function walk(dir, depth) {
@@ -43,7 +43,7 @@ async function walkCode(root) {
     for (const e of ents) {
       if (e.isDirectory()) {
         if (SKIP_DIR.has(e.name) || e.name.endsWith('.egg-info')) continue;
-        // un repo git anidado es otro proyecto: no se suma aquí
+        // a nested git repo is another project: it does not count here
         if (depth > 0 && e.name !== '.claude' && fs.existsSync(path.join(dir, e.name, '.git'))) continue;
         await walk(path.join(dir, e.name), depth + 1);
       } else if (e.isFile()) {
@@ -83,7 +83,7 @@ async function measure(root) {
   return { loc, tracked: inGit, ignored: loc - inGit, files: files.length };
 }
 
-// Devuelve lo último que se sabe y recalcula en segundo plano si toca.
+// Returns the last known value and recounts in the background when it is due.
 export function linesOfCode(root) {
   const hit = cache.get(root);
   if (!hit || (!hit.running && Date.now() - hit.at > TTL)) {
