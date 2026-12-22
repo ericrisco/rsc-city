@@ -1,7 +1,7 @@
-// Paleta del «Páramo»: arena ocre, sal blanca, rocas rojizas, óxido, chapa galvanizada vieja,
-// madera gastada por el sol, trapos de colores y luces cálidas de bombilla y de fuego.
+// Palette of the "Wasteland": ochre sand, white salt, reddish rocks, rust, old galvanised sheet metal,
+// sun-worn wood, coloured rags and warm lights of bulbs and fire.
 export const WL = {
-  // terreno
+  // terrain
   sand: 0xd6a466,
   sandLight: 0xe4b97c,
   sandPale: 0xefd3a0,
@@ -9,7 +9,7 @@ export const WL = {
   packed: 0xc49462,
   salt: 0xece3cf,
   saltDark: 0xd2c4a6,
-  bed: 0x9c7a56, // cauce seco
+  bed: 0x9c7a56, // dry riverbed
   pebble: 0x8a6a4c,
   rock: 0xa65c3a,
   rockDark: 0x7a3e28,
@@ -22,7 +22,7 @@ export const WL = {
   cactusDark: 0x56703a,
   bone: 0xeee4cc,
   boneDark: 0xc9bc9c,
-  // chatarra
+  // scrap
   asphalt: 0x4c4741,
   rust: 0x9c4a24,
   rustDark: 0x6a3018,
@@ -40,13 +40,13 @@ export const WL = {
   canvas: 0xcbb68a,
   canvasDark: 0x9e8a62,
   glassDark: 0x1d1a18,
-  // contenedores (colores de flota desteñidos por el sol)
+  // containers (fleet colours faded by the sun)
   containers: [0x9a4a2a, 0x3f6a6e, 0xb8862e, 0x5d6b3a, 0x7a7d80, 0x34506e, 0x8a3a3a, 0xa67a4a],
-  // trapos y banderas
+  // rags and flags
   rags: [0xb23a2a, 0xd9a23a, 0x2f5f7a, 0xe8dcc0, 0x5e7a3a, 0x8a2a4a, 0x1e1e1e],
-  // coches viejos
+  // old cars
   cars: [0x8a3a22, 0x4a5a5e, 0xb8862e, 0x5a4a3a, 0x6a6e5a, 0x2e3a4a, 0x9a8a6a, 0x7a2a2a, 0x3e3a36],
-  // luces
+  // lights
   bulb: 0xffc474,
   fire: 0xff8a2a,
   fireCore: 0xffd27a,

@@ -1,23 +1,23 @@
-// El plano de la sede: reparte la nave en zonas (una por proyecto, según lo grande que es) a los
-// lados de un pasillo, con el café en un extremo. Solo cuentas: aquí no se dibuja nada.
-// Coordenadas locales: el centro de la nave es (0, 0); +x hacia el café y la cancha, +z hacia la calle.
+// The floor plan of the HQ: splits the hall into zones (one per project, by its size) on both
+// sides of an aisle, with the café at one end. Only maths: nothing is drawn here.
+// Local coordinates: the centre of the hall is (0, 0); +x towards the café and the court, +z towards the street.
 
-export const BAND = 12; // fondo de una fila de zonas
-export const HALL = 4.6; // ancho del pasillo
+export const BAND = 12; // depth of a row of zones
+export const HALL = 4.6; // width of the aisle
 export const CAFE_W = 17;
-const LANE = 1.9; // carril libre dentro de la zona, de la puerta a las mesas
-export const COL = 1.95; // ancho de una mesa
-export const ROW0 = 2.95, ROW_STEP = 4.2; // filas de mesas enfrentadas, desde la puerta hacia dentro
+const LANE = 1.9; // free lane inside the zone, from the door to the desks
+export const COL = 1.95; // width of a desk
+export const ROW0 = 2.95, ROW_STEP = 4.2; // rows of desks facing each other, from the door inwards
 const HALF = BAND / 2;
-const ALLEY = 1.7; // pasillito hacia las zonas pequeñas del fondo
+const ALLEY = 1.7; // small passage to the small zones at the back
 const MAX_W = 104;
 
-// mesas de un proyecto: una por agente, alguna libre y más cuanto más código tiene
+// desks of a project: one per agent, some free, and more the more code it has
 export function desksFor(p) {
   const n = Math.max(p.agents + 1, 2 + Math.min(6, Math.floor((p.loc || 0) / 60_000)));
   return Math.min(48, n + (n % 2));
 }
-// metros cuadrados: crece con la raíz de las líneas (el doble de código no es el doble de zona)
+// square metres: grows with the root of the lines (twice the code is not twice the zone)
 export const areaFor = (loc) => 44 + 0.22 * Math.sqrt(loc || 0);
 
 const minWidth = (desks, perCol, extra) => LANE + Math.ceil(desks / perCol) * COL + extra;
@@ -29,7 +29,7 @@ export function layoutHQ(projects) {
     return { ...p, desks, area, full: area / BAND >= 9.2 || desks > 8 };
   }).sort((a, b) => b.area - a.area || a.id.localeCompare(b.id));
 
-  // columnas: una zona grande a todo el fondo, o dos pequeñas una detrás de otra
+  // columns: one big zone taking the full depth, or two small ones one behind the other
   const cols = [];
   const small = [];
   const fullW = (p) => Math.max(minWidth(p.desks, 4, 1.0), 8, p.area / BAND);
@@ -53,9 +53,9 @@ export function layoutHQ(projects) {
 
   const zones = [];
   bands.forEach((band, i) => {
-    const s = Math.floor(i / 2), dir = i % 2 ? 1 : -1; // hacia dónde se aleja la zona del pasillo
+    const s = Math.floor(i / 2), dir = i % 2 ? 1 : -1; // the direction in which the zone moves away from the aisle
     const edge = spines[s] + (dir * HALL) / 2;
-    // ninguna zona se estira más de un 35 %: lo que sobra al final de la fila es una zona común
+    // no zone stretches more than 35 %: what is left at the end of the row is a common area
     const k = band.w ? Math.min(1.35, officeW / band.w) : 1;
     let x = x0;
     for (const c of band.cols) {
@@ -66,7 +66,7 @@ export function layoutHQ(projects) {
           id: p.id, desks: p.desks, brain: !!p.brain, loc: p.loc || 0, spine: s, dir, edge: zA, depth, laneRight,
           x0: a, x1: b, z0: Math.min(zA, zB), z1: Math.max(zA, zB),
           laneX: laneRight ? b - LANE / 2 : a + LANE / 2, front: v0 === 0, rows: depth > HALF ? 2 : 1,
-          outer: v0 + depth > BAND - 0.1 && (pairs === 1 || (s === 0) === (dir < 0)), // su fondo es una pared de la calle
+          outer: v0 + depth > BAND - 0.1 && (pairs === 1 || (s === 0) === (dir < 0)), // its back is a wall facing the street
         });
       };
       if (c.zones.length === 1) mk(c.zones[0], x, xe, 0, BAND, false);
@@ -79,14 +79,17 @@ export function layoutHQ(projects) {
   return { W, D, officeW, spines, zones, pairs, cafeX: cx, hallX: cx + 1.5, mainSpine: spines.at(-1) };
 }
 
-// cuántos solares ocupa el campus (nave + cancha + jardín) en la rejilla de la ciudad
+// how many lots the campus takes (building + court + garden) in the city grid
 export const COURT = { W: 16, L: 27, gap: 6.5 };
 export function campusCells(L, P, ROAD) {
   const w = L.W + COURT.gap + COURT.W + 9, d = Math.max(L.D, COURT.L) + 14.5;
   return { n: Math.max(3, Math.ceil((w + ROAD) / P)), m: Math.max(2, Math.ceil((d + ROAD) / P)) };
 }
 
-// firma del plano: si no cambia, no hay que rehacer nada (el código se redondea para no rehacer por cada línea)
+// what the plan depends on. Both the HQ and whoever decides whether to rebuild it start from here: if each one
+// worked it out in its own way, the keys would never match and the HQ would be rebuilt on every read
+export const planOf = (projects) => projects.map((p) => ({ id: p.id, loc: p.loc, agents: p.agents.length, brain: !!p.brain }));
+// signature of the plan: if it does not change, nothing is rebuilt (the code is rounded so one line does not trigger it)
 export function layoutKey(projects) {
   return projects.map((p) => `${p.id}:${desksFor(p)}:${Math.round(areaFor(p.loc) / 12)}:${p.brain ? 1 : 0}`).sort().join('|');
 }

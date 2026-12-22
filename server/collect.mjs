@@ -1,6 +1,6 @@
-// Lee los registros que Claude Code y Codex escriben en disco y los convierte
-// en un estado de ciudad: proyectos (zonas de la sede) y agentes (personas).
-// Solo lectura. No toca nada de los agentes.
+// Reads the logs Claude Code and Codex write to disk and turns them
+// into the state of the city: projects (zones of the HQ) and agents (people).
+// Read-only. It touches nothing of the agents.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -19,18 +19,18 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
 export const RULES = {
-  // a casa solo los mandas tú (botón «A casa»): el servidor ya no los manda por inactividad
-  showWindowMs: 3 * DAY,        // agentes visibles: los de los últimos 3 días
-  importanceWindowMs: 30 * DAY, // proyectos que salen: los que han tenido actividad en 30 días
-  stalledWorkMs: 20 * MIN,      // "trabajando" sin escribir nada en 20 min → se da por parado
-  pendingToolMs: 3 * HOUR,      // pero si espera a que acabe una herramienta (un comando largo, un subagente), aguanta más
-  subagentLiveMs: 20 * MIN,     // un subagente cuenta como vivo mientras trabaja (aunque tarde en escribir)
+  // only you send them home ("Send home" button): the server no longer does it for inactivity
+  showWindowMs: 3 * DAY,        // visible agents: those of the last 3 days
+  importanceWindowMs: 30 * DAY, // projects shown: those with activity in the last 30 days
+  stalledWorkMs: 20 * MIN,      // "working" without writing anything for 20 min → taken as stopped
+  pendingToolMs: 3 * HOUR,      // but if it is waiting for a tool to finish (a long command, a subagent), it holds longer
+  subagentLiveMs: 20 * MIN,     // a subagent counts as alive while it works (even if it is slow to write)
 };
 
 const IGNORED_PREFIXES = ['/private/tmp', '/tmp', '/private/var', '/var/folders',
   path.join(HOME, '.claude'), path.join(HOME, '.codex')];
 
-// ---------- utilidades de fichero ----------
+// ---------- file helpers ----------
 
 async function readTail(file, bytes = 384 * 1024) {
   const fh = await fsp.open(file, 'r');
@@ -65,7 +65,7 @@ function parseLines(text) {
   const out = [];
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
-    try { const e = JSON.parse(line); if (e && typeof e === 'object') out.push(e); } catch { /* línea a medias */ }
+    try { const e = JSON.parse(line); if (e && typeof e === 'object') out.push(e); } catch { /* half-written line */ }
   }
   return out;
 }
@@ -78,7 +78,7 @@ async function safeStat(p) {
   try { return await fsp.stat(p); } catch { return null; }
 }
 
-// ---------- carpeta → proyecto ----------
+// ---------- folder → project ----------
 
 const rootCache = new Map();
 
@@ -106,7 +106,7 @@ function ignoredCwd(cwd) {
   return IGNORED_PREFIXES.some((p) => cwd.startsWith(p));
 }
 
-// ---------- descripción de lo que hace ----------
+// ---------- description of what it is doing ----------
 
 const base = (p) => (p ? path.basename(String(p)) : '');
 const clip = (s, n = 70) => {
@@ -116,28 +116,28 @@ const clip = (s, n = 70) => {
 
 export function describeTool(name, input = {}) {
   switch (name) {
-    case 'Read': return `Leyendo ${base(input.file_path)}`;
-    case 'Edit': case 'MultiEdit': return `Editando ${base(input.file_path)}`;
-    case 'Write': return `Escribiendo ${base(input.file_path)}`;
-    case 'NotebookEdit': return `Editando ${base(input.notebook_path)}`;
+    case 'Read': return `Reading ${base(input.file_path)}`;
+    case 'Edit': case 'MultiEdit': return `Editing ${base(input.file_path)}`;
+    case 'Write': return `Writing ${base(input.file_path)}`;
+    case 'NotebookEdit': return `Editing ${base(input.notebook_path)}`;
     case 'Bash': return input.description ? clip(input.description, 60) : `Terminal: ${clip(input.command, 50)}`;
-    case 'Grep': return `Buscando «${clip(input.pattern, 30)}»`;
-    case 'Glob': return `Buscando ficheros ${clip(input.pattern, 30)}`;
-    case 'WebSearch': return `Buscando en internet: ${clip(input.query, 40)}`;
-    case 'WebFetch': return 'Leyendo una web';
-    case 'Agent': case 'Task': return `Delegando: ${clip(input.description, 45)}`;
-    case 'TodoWrite': return 'Organizando tareas';
-    case 'Skill': return `Usando la skill ${clip(input.skill, 30)}`;
-    case 'AskUserQuestion': return 'Te está haciendo una pregunta';
-    case 'ExitPlanMode': return 'Espera que apruebes su plan';
+    case 'Grep': return `Searching for “${clip(input.pattern, 30)}”`;
+    case 'Glob': return `Looking for files ${clip(input.pattern, 30)}`;
+    case 'WebSearch': return `Searching the web: ${clip(input.query, 40)}`;
+    case 'WebFetch': return 'Reading a web page';
+    case 'Agent': case 'Task': return `Delegating: ${clip(input.description, 45)}`;
+    case 'TodoWrite': return 'Organising tasks';
+    case 'Skill': return `Using the skill ${clip(input.skill, 30)}`;
+    case 'AskUserQuestion': return 'Is asking you a question';
+    case 'ExitPlanMode': return 'Waiting for you to approve its plan';
     default:
-      if (name?.startsWith('mcp__')) return `Usando ${name.split('__')[1]}`;
-      return name ? `Usando ${name}` : 'Trabajando';
+      if (name?.startsWith('mcp__')) return `Using ${name.split('__')[1]}`;
+      return name ? `Using ${name}` : 'Working';
   }
 }
 
 export function describeCodexCall(name, args) {
-  // Codex reciente: una sola herramienta «exec» que ejecuta código y llama a tools.X(...)
+  // Recent Codex: a single "exec" tool that runs code and calls tools.X(...)
   if (name === 'exec' && typeof args === 'string' && /tools\./.test(args)) return describeCodexCode(args);
   let a = {};
   try { a = typeof args === 'string' ? JSON.parse(args) : args || {}; } catch { a = {}; }
@@ -145,30 +145,30 @@ export function describeCodexCall(name, args) {
     const cmd = Array.isArray(a.command) ? a.command.join(' ') : a.command || a.cmd;
     return `Terminal: ${clip(cmd, 50)}`;
   }
-  if (name === 'apply_patch') return 'Editando código';
-  if (name === 'update_plan') return 'Organizando tareas';
-  if (name === 'web_search') return 'Buscando en internet';
-  return name ? `Usando ${name}` : 'Trabajando';
+  if (name === 'apply_patch') return 'Editing code';
+  if (name === 'update_plan') return 'Organising tasks';
+  if (name === 'web_search') return 'Searching the web';
+  return name ? `Using ${name}` : 'Working';
 }
 
 function describeCodexCode(code) {
   const calls = [...code.matchAll(/tools\.([A-Za-z0-9_]+)\s*\(/g)].map((m) => m[1]);
   const first = calls.find((c) => !/^(clock__|ts$|test$)/.test(c)) || calls[0] || '';
-  if (/request_user_input|send_user_message_question/.test(first)) return 'Te ha hecho una pregunta';
+  if (/request_user_input|send_user_message_question/.test(first)) return 'Asked you a question';
   if (first === 'apply_patch') {
     const f = code.match(/\*\*\* (?:Update|Add|Delete) File: ([^\n\\]+)/);
-    return f ? `Editando ${clip(path.basename(f[1].trim()), 40)}` : 'Editando código';
+    return f ? `Editing ${clip(path.basename(f[1].trim()), 40)}` : 'Editing code';
   }
   if (first === 'exec_command' || first === 'shell') {
     const c = code.match(/(?:cmd|command)\s*:\s*(?:\[\s*)?(["'`])((?:\\.|(?!\1).)*)\1/);
     return `Terminal: ${clip(c ? c[2].replace(/\\n/g, ' ') : '', 50)}`;
   }
-  if (first === 'write_stdin') return 'Escribiendo en la terminal';
-  if (first === 'update_plan') return 'Organizando tareas';
-  if (first === 'web_search' || first === 'search') return 'Buscando en internet';
-  if (first === 'view_image') return 'Mirando una imagen';
-  if (first.startsWith('mcp__')) { const [, srv, tool] = first.split('__'); return `Usando ${tool || srv} (${srv})`; }
-  return first ? `Usando ${first}` : 'Ejecutando código';
+  if (first === 'write_stdin') return 'Typing in the terminal';
+  if (first === 'update_plan') return 'Organising tasks';
+  if (first === 'web_search' || first === 'search') return 'Searching the web';
+  if (first === 'view_image') return 'Looking at an image';
+  if (first.startsWith('mcp__')) { const [, srv, tool] = first.split('__'); return `Using ${tool || srv} (${srv})`; }
+  return first ? `Using ${first}` : 'Running code';
 }
 
 const ASKS_USER = new Set(['AskUserQuestion', 'ExitPlanMode']);
@@ -180,7 +180,7 @@ function lastText(content) {
   return t.join('\n');
 }
 
-// Un mensaje que acaba preguntando algo = está esperando a la persona.
+// A message that ends with a question = it is waiting for the person.
 function endsAsking(text) {
   const lines = String(text || '').trim().split('\n').map((l) => l.trim()).filter(Boolean);
   const last = lines.at(-1) || '';
@@ -198,7 +198,7 @@ function claudeState(entries) {
     if (e.gitBranch) branch = e.gitBranch;
     if (e.type === 'assistant' && e.message?.model) model = e.message.model;
   }
-  let status = 'idle', activity = 'Esperando instrucciones', pending = false;
+  let status = 'idle', activity = 'Waiting for instructions', pending = false;
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
     if (e.type !== 'assistant' && e.type !== 'user') continue;
@@ -209,24 +209,24 @@ function claudeState(entries) {
       const tool = [...content].reverse().find((c) => c.type === 'tool_use');
       if (m.stop_reason === 'tool_use' || (tool && !m.stop_reason)) {
         if (tool && ASKS_USER.has(tool.name)) { status = 'help'; activity = describeTool(tool.name, tool.input); }
-        else { status = 'working'; activity = tool ? describeTool(tool.name, tool.input) : 'Pensando…'; pending = !!tool; }
+        else { status = 'working'; activity = tool ? describeTool(tool.name, tool.input) : 'Thinking…'; pending = !!tool; }
       } else if (m.stop_reason === 'end_turn' || m.stop_reason === 'stop_sequence') {
         const text = lastText(content);
-        if (endsAsking(text)) { status = 'help'; activity = 'Te ha hecho una pregunta'; }
-        else { status = 'done'; activity = 'Ha terminado'; }
+        if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; }
+        else { status = 'done'; activity = 'Finished'; }
         if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
       } else if (m.stop_reason === 'max_tokens' || m.stop_reason === 'refusal') {
-        status = 'help'; activity = 'Se ha quedado a medias';
+        status = 'help'; activity = 'Stopped halfway';
       } else {
-        // fragmento de un mensaje en curso (thinking o texto)
-        status = 'working'; activity = 'Pensando…';
+        // piece of a message in progress (thinking or text)
+        status = 'working'; activity = 'Thinking…';
       }
     } else {
       const c = m.content;
       const text = typeof c === 'string' ? c : lastText(c);
-      if (/\[Request interrupted by user/.test(text)) { status = 'idle'; activity = 'Interrumpido'; }
-      else if (Array.isArray(c) && c.some((x) => x.type === 'tool_result')) { status = 'working'; activity = 'Revisando el resultado'; }
-      else { status = 'working'; activity = 'Leyendo tu mensaje'; }
+      if (/\[Request interrupted by user/.test(text)) { status = 'idle'; activity = 'Interrupted'; }
+      else if (Array.isArray(c) && c.some((x) => x.type === 'tool_result')) { status = 'working'; activity = 'Checking the result'; }
+      else { status = 'working'; activity = 'Reading your message'; }
     }
     break;
   }
@@ -268,13 +268,13 @@ async function scanClaude(now, fileCache) {
         if (ss.status !== 'working') continue;
         subagents.push({ id: sf.name.replace(/\.jsonl$/, ''), activity: ss.activity, lastActivity: sst.mtimeMs });
       }
-      // si un subagente suyo trabaja, el agente también: nunca sale como libre
+      // if one of its subagents works, so does the agent: it never shows as free
       let rawStatus = s.status, activity = s.activity;
       const subLast = Math.max(0, ...subagents.map((x) => x.lastActivity));
       if (subagents.length && rawStatus !== 'help') {
         rawStatus = 'working';
-        if (s.status !== 'working' || /^Pensando/.test(activity)) {
-          activity = subagents.length === 1 ? `Su subagente: ${subagents[0].activity}` : `${subagents.length} subagentes trabajando`;
+        if (s.status !== 'working' || /^Thinking/.test(activity)) {
+          activity = subagents.length === 1 ? `Its subagent: ${subagents[0].activity}` : `${subagents.length} subagents working`;
         }
       }
       sessions.push({
@@ -290,7 +290,7 @@ async function scanClaude(now, fileCache) {
 // ---------- Codex ----------
 
 function codexState(entries) {
-  let status = 'idle', activity = 'Esperando instrucciones', cwd = '', model = '', title = '', pending = false;
+  let status = 'idle', activity = 'Waiting for instructions', cwd = '', model = '', title = '', pending = false;
   for (const e of entries) {
     const p = e.payload || {};
     if (e.type === 'session_meta' && p.cwd) cwd = p.cwd;
@@ -308,34 +308,34 @@ function codexState(entries) {
     if (e.type === 'event_msg') {
       if (t === 'task_complete') {
         const text = p.last_agent_message || '';
-        if (endsAsking(text)) { status = 'help'; activity = 'Te ha hecho una pregunta'; }
-        else { status = 'done'; activity = 'Ha terminado'; }
+        if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; }
+        else { status = 'done'; activity = 'Finished'; }
         if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
         break;
       }
-      if (t === 'turn_aborted') { status = 'idle'; activity = 'Interrumpido'; break; }
-      if (/approval_request/.test(t)) { status = 'help'; activity = 'Necesita tu permiso'; break; }
-      if (t === 'task_started') { status = 'working'; activity = 'Pensando…'; break; }
-      if (t === 'user_message') { status = 'working'; activity = 'Leyendo tu mensaje'; break; }
+      if (t === 'turn_aborted') { status = 'idle'; activity = 'Interrupted'; break; }
+      if (/approval_request/.test(t)) { status = 'help'; activity = 'Needs your permission'; break; }
+      if (t === 'task_started') { status = 'working'; activity = 'Thinking…'; break; }
+      if (t === 'user_message') { status = 'working'; activity = 'Reading your message'; break; }
       continue;
     }
     if (e.type === 'response_item') {
       if (t === 'message' && p.role === 'user') {
         const text = lastText(p.content);
-        if (!text.trim() || /^\s*(<(?!send_user_message_question_reply)|# AGENTS\.md)/.test(text)) continue; // contexto del sistema
-        status = 'working'; activity = /send_user_message_question_reply/.test(text) ? 'Leyendo tu respuesta' : 'Leyendo tu mensaje'; break;
+        if (!text.trim() || /^\s*(<(?!send_user_message_question_reply)|# AGENTS\.md)/.test(text)) continue; // system context
+        status = 'working'; activity = /send_user_message_question_reply/.test(text) ? 'Reading your answer' : 'Reading your message'; break;
       }
       if (t === 'message' && p.role === 'assistant') {
         const text = lastText(p.content).split('\n').find((l) => l.trim()) || '';
-        status = 'working'; activity = text ? clip(text, 60) : 'Pensando…'; break;
+        status = 'working'; activity = text ? clip(text, 60) : 'Thinking…'; break;
       }
       if (t === 'function_call' || t === 'custom_tool_call') {
         const d = describeCodexCall(p.name, p.arguments ?? p.input);
-        if (d === 'Te ha hecho una pregunta') { status = 'help'; activity = d; break; }
+        if (d === 'Asked you a question') { status = 'help'; activity = d; break; }
         status = 'working'; activity = d; pending = true; break;
       }
-      if (t === 'function_call_output' || t === 'custom_tool_call_output') { status = 'working'; activity = 'Revisando el resultado'; break; }
-      if (t === 'reasoning') { status = 'working'; activity = 'Pensando…'; break; }
+      if (t === 'function_call_output' || t === 'custom_tool_call_output') { status = 'working'; activity = 'Checking the result'; break; }
+      if (t === 'reasoning') { status = 'working'; activity = 'Thinking…'; break; }
     }
   }
   return { status, activity, cwd, model, title, pending };
@@ -355,8 +355,8 @@ async function listCodexFiles(now) {
   return files;
 }
 
-// cabecera de una sesión de Codex. La primera línea lleva todas las instrucciones del sistema y
-// puede ser enorme: se leen los campos con expresiones regulares si el JSON llega cortado.
+// header of a Codex session. The first line carries all the system instructions and
+// can be huge: if the JSON arrives cut, the fields are read with regular expressions.
 async function codexMeta(file) {
   const fh = await fsp.open(file, 'r');
   try {
@@ -366,7 +366,7 @@ async function codexMeta(file) {
     const nl = text.indexOf('\n');
     const line = nl >= 0 ? text.slice(0, nl) : text;
     let p = null;
-    try { p = JSON.parse(line).payload; } catch { /* cortada */ }
+    try { p = JSON.parse(line).payload; } catch { /* cut */ }
     const head = line.slice(0, 6000);
     const field = (k) => head.match(new RegExp(`"${k}":"([^"]*)"`))?.[1];
     const meta = p ? {
@@ -374,7 +374,7 @@ async function codexMeta(file) {
       parent: p.parent_thread_id || p.source?.subagent?.thread_spawn?.parent_thread_id,
       nick: p.agent_nickname || p.source?.subagent?.thread_spawn?.agent_nickname,
     } : { id: field('id'), cwd: field('cwd'), timestamp: field('timestamp'), parent: field('parent_thread_id'), nick: field('agent_nickname') };
-    // título: el primer mensaje real de la persona
+    // title: the first real message from the person
     for (const l of text.slice(nl + 1).split('\n')) {
       if (!l.includes('"role":"user"') && !l.includes('"user_message"')) continue;
       let e; try { e = JSON.parse(l); } catch { continue; }
@@ -406,8 +406,8 @@ async function scanCodex(now, fileCache) {
     const s = codexState(await readTail(file));
     const id = cached.id || path.basename(file, '.jsonl').slice(-36);
     if (cached.parent) {
-      // subagente: no es un agente más, es una pantalla en la mesa de su padre
-      if (now - st.mtimeMs <= RULES.subagentLiveMs && s.status === 'working') subs.push({ parent: cached.parent, id, activity: `${cached.nick ? cached.nick + ': ' : ''}${s.activity}`, lastActivity: st.mtimeMs });
+      // subagent: not one more agent, but a screen on its parent's desk
+      if (now - st.mtimeMs <= RULES.subagentLiveMs && s.status === 'working') subs.push({ parent: cached.parent, id, nick: cached.nick || '', activity: s.activity, lastActivity: st.mtimeMs });
       continue;
     }
     const title = s.title || cached.title;
@@ -417,22 +417,22 @@ async function scanCodex(now, fileCache) {
       activity: s.activity, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
     });
   }
-  // si un subagente suyo trabaja, el agente también
+  // if one of its subagents works, so does the agent
   for (const sub of subs) {
     const p = sessions.find((x) => x.id === sub.parent);
     if (!p) continue;
-    p.subagents.push({ id: sub.id, activity: sub.activity, lastActivity: sub.lastActivity });
+    p.subagents.push({ id: sub.id, nick: sub.nick, activity: sub.activity, lastActivity: sub.lastActivity });
     p.lastActivity = Math.max(p.lastActivity, sub.lastActivity);
     p.pending = true;
     if (p.rawStatus !== 'help') {
-      if (p.rawStatus !== 'working') p.activity = p.subagents.length === 1 ? `Su subagente: ${sub.activity}` : `${p.subagents.length} subagentes trabajando`;
+      if (p.rawStatus !== 'working') p.activity = p.subagents.length === 1 ? (sub.nick ? `Its subagent ${sub.nick}: ${sub.activity}` : `Its subagent: ${sub.activity}`) : `${p.subagents.length} subagents working`;
       p.rawStatus = 'working';
     }
   }
   return { sessions, projectsActivity };
 }
 
-// ---------- commits (opcional, con caché) ----------
+// ---------- commits (optional, cached) ----------
 
 const commitCache = new Map();
 function commitsLast30d(root) {
@@ -445,11 +445,11 @@ function commitsLast30d(root) {
   return hit?.n ?? 0;
 }
 
-// ---------- estado final ----------
+// ---------- final state ----------
 
 function finalStatus(raw, age, pending) {
   if (raw === 'working') {
-    // trabajando (él o un subagente suyo): nunca sale como libre mientras siga vivo
+    // working (it or one of its subagents): it never shows as free while still alive
     if (age <= (pending ? RULES.pendingToolMs : RULES.stalledWorkMs)) return 'working';
     return 'idle';
   }
@@ -479,7 +479,7 @@ export async function collect() {
     p.bytes += a.bytes; p.sessions += 1; p.lastActivity = Math.max(p.lastActivity, a.lastTs);
   }
   for (const s of [...c.sessions, ...x.sessions]) {
-    if (isHidden(s.id)) continue; // borrado o sustituido al limpiar contexto
+    if (isHidden(s.id)) continue; // deleted, or replaced when the context was cleared
     const p = touch(s.cwd);
     if (!p) continue;
     const age = now - s.lastActivity;
@@ -488,17 +488,17 @@ export async function collect() {
   const list = [...projects.values()].map((p) => {
     p.commits = commitsLast30d(p.path);
     const code = linesOfCode(p.path);
-    p.loc = code.loc; // null mientras se cuenta la primera vez
+    p.loc = code.loc; // null while it is being counted for the first time
     p.locTracked = code.tracked;
     p.locIgnored = code.ignored;
     p.codeFiles = code.files;
-    p.brain = brainSummary(p.path); // null si no es un proyecto RSC
+    p.brain = brainSummary(p.path); // null if it is not an RSC project
     p.score = (p.loc || 0) + p.sessions;
     p.agents.sort((a, b) => a.startedAt - b.startedAt);
     delete p.bytes;
     return p;
   }).sort((a, b) => b.score - a.score || b.sessions - a.sessions);
-  // tamaño de 1 a 5 para la lista (escala logarítmica: 0,5k → 1 · 64k → 4 · 500k → 5). La zona la calcula src/hq/layout.js
+  // size from 1 to 5 for the list (log scale: 0.5k → 1 · 64k → 4 · 500k → 5). src/hq/layout.js works out the zone
   for (const p of list) p.tier = p.loc ? Math.max(1, Math.min(5, Math.ceil((Math.log2(p.loc / 500) + 1) / 2.4))) : 1;
   lastProjects = new Set(list.map((p) => p.path));
   return { now, rules: RULES, projects: list.slice(0, 24) };

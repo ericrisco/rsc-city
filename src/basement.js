@@ -1,4 +1,4 @@
-// Sótano de un proyecto RSC: el cerebro (vault de Obsidian) como grafo holográfico.
+// Basement of an RSC project: the brain (Obsidian vault) as a holographic graph.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { at, box, cyl, mat, hash, neonFrame, SPACE } from './kit.js';
@@ -7,11 +7,11 @@ export const BASEMENT_H = 4.6;
 const FOLDER_COLORS = [0xa78bfa, 0x60a5fa, 0x34d399, 0xfbbf24, 0xf472b6, 0x22d3ee, 0xfb923c, 0xc084fc, 0x4ade80, 0xf87171];
 const DAY = 24 * 3600_000;
 
-// unlit: los nodos brillan en la sala oscura
+// unlit: the nodes glow in the dark room
 const glow = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, toneMapped: false });
 
-// lo grande que tiene que ser la sala para que el cerebro se vea bien: cada nota necesita ~1,4 m² de
-// planta para no amontonarse (el grafo ocupa un disco de radio 0,36 × el ancho de la sala)
+// how big the room has to be for the brain to read well: each note needs ~1.4 m² of
+// floor so they do not pile up (the graph takes a disc of radius 0.36 × the width of the room)
 export function basementSize(W, notes = 0) {
   const r = Math.sqrt(Math.max(0, notes) * 1.4 / Math.PI);
   return Math.min(120, Math.max(W, r / 0.36 + 2));
@@ -21,20 +21,20 @@ export function createBasement(W, notes = 0) {
   const group = new THREE.Group();
   const inner = basementSize(W, notes);
   const half = inner / 2;
-  const soil = 2.2; // grosor de tierra alrededor
-  // más ancha → algo más alta (el grafo es 3D) y nodos algo más gordos, para que se lean de lejos
+  const soil = 2.2; // thickness of earth around it
+  // wider → a bit taller (the graph is 3D) and slightly fatter nodes, so they read from afar
   const H = Math.max(BASEMENT_H, Math.min(16, inner * 0.3));
   const nodeK = Math.min(3, Math.max(1, Math.pow(inner / 16, 0.7)));
 
-  // bloque de tierra con la sala recortada (sin techo: se mira desde arriba)
-  // casco de la estación alrededor del núcleo
+  // block of earth with the room cut out (no ceiling: you look from above)
+  // station hull around the core
   const earth = 0x262c38, earthDark = 0x1a1f29, grass = SPACE.deckLight;
   const outer = inner + soil * 2;
-  group.add(at(box(outer, 1.2, outer, earthDark), 0, -H - 0.6, 0)); // suelo de tierra
+  group.add(at(box(outer, 1.2, outer, earthDark), 0, -H - 0.6, 0)); // earth floor
   const sideWalls = {};
   let i0 = 0;
   const mkSoil = (w, d, x, z, key) => {
-    // el origen está abajo: al recortar, la tierra baja (no sube)
+    // the origin is at the bottom: when cut, the earth goes down (not up)
     const g = new THREE.Group();
     g.add(at(box(w, H, d, earth), 0, H / 2, 0));
     g.add(at(box(w, 0.35, d, grass), 0, H + 0.175, 0));
@@ -49,8 +49,8 @@ export function createBasement(W, notes = 0) {
   mkSoil(soil, inner, -half - soil / 2, 0, '-x');
   mkSoil(soil, inner, half + soil / 2, 0, '+x');
 
-  // fondo propio: al bajar al sótano el cielo del estilo (azul, nubes, sol) desaparece tras una
-  // cúpula oscura con degradado (abajo casi negro, arriba violeta), para que la sala no flote en el día
+  // its own background: going down to the basement, the sky of the style (blue, clouds, sun) hides behind
+  // a dark gradient dome (almost black below, violet above), so the room does not float in daylight
   {
     const g = new THREE.SphereGeometry(140, 32, 16);
     const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
@@ -68,18 +68,18 @@ export function createBasement(W, notes = 0) {
     group.add(dome);
   }
 
-  // la sala
+  // the room
   const room = new THREE.Group();
   room.position.y = -H;
   group.add(room);
   room.add(at(box(inner, 0.1, inner, 0x161827), 0, 0.05, 0));
-  // rejilla del suelo
+  // floor grid
   const grid = new THREE.GridHelper(inner - 0.4, Math.round(inner), 0x7c3aed, 0x2e2a52);
   grid.position.y = 0.11;
   grid.material.transparent = true;
   grid.material.opacity = 0.5;
   room.add(grid);
-  // muros de hormigón interiores con tira LED
+  // inner concrete walls with an LED strip
   const wallMat = mat(0x3b3f52);
   const ledMat = glow(0x8b5cf6);
   const walls = {};
@@ -99,7 +99,7 @@ export function createBasement(W, notes = 0) {
   mkWall(inner, '-x', -half + 0.1, 0, Math.PI / 2);
   mkWall(inner, '+x', half - 0.1, 0, -Math.PI / 2);
 
-  // racks de servidores en las esquinas del fondo con lucecitas
+  // server racks in the back corners with small lights
   const blink = [];
   for (const [x, z] of [[-half + 0.7, -half + 0.6], [-half + 1.6, -half + 0.6], [half - 0.7, -half + 0.6], [half - 1.6, -half + 0.6]]) {
     const r = new THREE.Group();
@@ -113,7 +113,7 @@ export function createBasement(W, notes = 0) {
     r.position.set(x, 0, z);
     room.add(r);
   }
-  // proyector central
+  // central projector
   room.add(at(cyl(1.3, 1.5, 0.3, 24, 0x2a2d40), 0, 0.15, 0));
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.05, 8, 48), glow(0xa78bfa));
   ring.rotation.x = Math.PI / 2;
@@ -124,12 +124,12 @@ export function createBasement(W, notes = 0) {
   beam.material.depthWrite = false;
   beam.position.y = 0.3 + (H - 0.6) / 2;
   room.add(beam);
-  // luz morada para dar ambiente
+  // purple light for the mood
   const light = new THREE.PointLight(0x8b5cf6, 30, inner * 1.5, 1.6);
   light.position.set(0, H * 0.7, 0);
   room.add(light);
 
-  // --- grafo ---
+  // --- graph ---
   const graphG = new THREE.Group();
   graphG.position.y = 0.6 + (H - 1.2) / 2;
   room.add(graphG);
@@ -163,7 +163,7 @@ export function createBasement(W, notes = 0) {
     for (let i = 0; i < N; i++) {
       const n = notes[i];
       const fresh = now - n.mtime < DAY;
-      // colores de la vista de grafo de Obsidian: gris lavanda, centros morados, recientes en blanco
+      // colours of Obsidian's graph view: lavender grey, purple hubs, recent ones in white
       color.setHex(fresh ? 0xffffff : n.degree >= 30 ? 0x8b5cf6 : n.degree >= 8 ? 0xa78bfa : 0xc9c6e6);
       nodes.setColorAt(i, color);
       sizes[i] = (0.055 + Math.min(0.2, Math.sqrt(n.degree) * 0.035)) * nodeK;
@@ -174,7 +174,7 @@ export function createBasement(W, notes = 0) {
     lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
     const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0x9d96c9, transparent: true, opacity: 0.22, toneMapped: false, depthWrite: false }));
     graphG.add(lines);
-    // etiquetas de las notas más conectadas
+    // labels of the most connected notes
     const top = notes.map((n, i) => [n.degree, i]).sort((a, b) => b[0] - a[0]).slice(0, 6).map(([, i]) => i);
     const tags = top.map((i) => {
       const el = document.createElement('div');
@@ -194,7 +194,7 @@ export function createBasement(W, notes = 0) {
   const sc = new THREE.Vector3();
   let hovered = -1;
 
-  // un paso de la simulación de fuerzas (repulsión + muelles + gravedad al centro)
+  // one step of the force simulation (repulsion + springs + gravity to the centre)
   function step() {
     const { N, pos, vel, links } = graph;
     const k = 0.012, rep = 0.0018, grav = 0.012;
@@ -224,13 +224,13 @@ export function createBasement(W, notes = 0) {
 
   function draw(t) {
     const { N, pos, nodes, sizes, linePos, links, lines, tags } = graph;
-    // encajar el grafo en el haz del proyector
+    // fit the graph in the projector beam
     let maxR = 0.001, maxY = 0.001;
     for (let i = 0; i < N; i++) {
       maxR = Math.max(maxR, Math.hypot(pos[i * 3], pos[i * 3 + 2]));
       maxY = Math.max(maxY, Math.abs(pos[i * 3 + 1]));
     }
-    // a lo ancho llena el haz del proyector; a lo alto, lo que quepa (se aplana como una galaxia)
+    // in width it fills the projector beam; in height, whatever fits (it flattens like a galaxy)
     const s = radius / maxR;
     graph.scale += (s - graph.scale) * 0.1;
     const S = graph.scale, SY = Math.min(S, (H - 1.6) / 2 / maxY);
@@ -270,7 +270,7 @@ export function createBasement(W, notes = 0) {
       graphG.rotation.y += dt * 0.12;
       draw(t);
     },
-    // nota bajo el ratón
+    // note under the mouse
     pick(raycaster) {
       if (!graph) return null;
       const hits = raycaster.intersectObject(graph.nodes);

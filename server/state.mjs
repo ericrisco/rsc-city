@@ -1,5 +1,5 @@
-// Estado propio de RSC City (fuera de los registros de los agentes):
-// agentes borrados (papelera) y lo que sabemos de cada sesión al hablarle.
+// RSC City's own state (outside the agents' logs):
+// deleted agents (trash) and what we learn about each session when talking to it.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -7,25 +7,25 @@ import crypto from 'node:crypto';
 
 export const HOME_DIR = process.env.RSC_CITY_HOME || path.join(os.homedir(), '.rsc-city');
 const STATE_FILE = path.join(HOME_DIR, 'state.json');
-export const TRASH_DIR = path.join(HOME_DIR, 'papelera');
+export const TRASH_DIR = path.join(HOME_DIR, 'trash');
 
-// token por arranque: sin él, el servidor no ejecuta nada
+// one token per start: without it the server runs nothing
 export const TOKEN = crypto.randomBytes(24).toString('hex');
 
 let state = { hidden: {}, sessions: {}, tags: {}, boards: {} };
-try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch { /* primera vez */ }
+try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch { /* first time */ }
 
-// se guarda también mientras un agente responde: si el disco falla, se avisa y se sigue (lo tiene en memoria
-// y lo reintenta en el siguiente guardado), pero no se cierra la ciudad
+// it also saves while an agent is answering: if the disk fails, warn and go on (it is still in memory
+// and the next save tries again), but do not close the city
 function save() {
   try {
     fs.mkdirSync(HOME_DIR, { recursive: true });
     fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
-  } catch (err) { console.error(`[rsc-city] no he podido guardar ${STATE_FILE}: ${err.message}`); }
+  } catch (err) { console.error(`[rsc-city] could not save ${STATE_FILE}: ${err.message}`); }
 }
 
 export const saveState = save;
-// tablones: carpeta del proyecto → tarjetas (los gestiona tasks.mjs)
+// boards: project folder → cards (tasks.mjs manages them)
 export const boards = () => state.boards;
 
 export const isHidden = (id) => !!state.hidden[id];
@@ -47,7 +47,7 @@ export function hiddenList() {
   return Object.entries(state.hidden).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.at - a.at);
 }
 
-// datos del evento "init" de cada sesión (modelo, modo, MCPs, skills)
+// data from each session's "init" event (model, mode, MCPs, skills)
 export function rememberSession(id, info) {
   state.sessions[id] = { ...(state.sessions[id] || {}), ...info, at: Date.now() };
   const ids = Object.keys(state.sessions);
@@ -57,7 +57,7 @@ export function rememberSession(id, info) {
 
 export const sessionInfo = (id) => state.sessions[id] || null;
 
-// etiqueta de cada agente: a qué se dedica (la pones tú al crearlo o después)
+// each agent's tag: what it does (you set it when creating it or later)
 export const TAG_MAX = 28;
 export const tagOf = (id) => state.tags[id] || '';
 export function setTag(id, tag) {

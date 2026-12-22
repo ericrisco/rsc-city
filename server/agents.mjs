@@ -1,5 +1,5 @@
-// Acciones sobre los agentes: leer la conversación, escribirles (Claude Code o Codex),
-// ver sus skills y MCPs, borrarlos (a la papelera) y abrir proyectos.
+// Actions on agents: read the conversation, write to them (Claude Code or Codex),
+// see their skills and MCPs, delete them (to the trash) and open projects.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -14,36 +14,36 @@ const CODEX_DIR = process.env.RSC_CITY_CODEX_DIR || path.join(HOME, '.codex', 's
 
 export const MODELS = {
   claude: [
-    { id: '', label: 'El de la sesión' },
+    { id: '', label: 'Session model' },
     { id: 'claude-fable-5-2', label: 'Fable 5.2' },
     { id: 'claude-opus-5-5', label: 'Opus 5.5' },
     { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
     { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
   ],
-  codex: [{ id: '', label: 'El de la sesión' }],
+  codex: [{ id: '', label: 'Session model' }],
 };
 try {
   const cache = JSON.parse(fs.readFileSync(path.join(HOME, '.codex', 'models_cache.json'), 'utf8'));
   const list = Array.isArray(cache) ? cache : cache.models || [];
   for (const m of list.slice(0, 12)) { const id = m.slug || m.id; if (id) MODELS.codex.push({ id, label: id }); }
-} catch { /* sin caché de modelos */ }
+} catch { /* no model cache */ }
 
 export const MODES = {
   claude: [
     { id: 'auto', label: 'Auto' },
-    { id: 'acceptEdits', label: 'Aceptar ediciones' },
-    { id: 'plan', label: 'Plan (no toca nada)' },
-    { id: 'bypassPermissions', label: 'Bypass (sin preguntar)' },
-    { id: 'dontAsk', label: 'No preguntar (deniega)' },
+    { id: 'acceptEdits', label: 'Accept edits' },
+    { id: 'plan', label: 'Plan (touches nothing)' },
+    { id: 'bypassPermissions', label: 'Bypass (never asks)' },
+    { id: 'dontAsk', label: "Don't ask (denies)" },
   ],
   codex: [
     { id: 'full-auto', label: 'Auto (workspace-write)' },
-    { id: 'read-only', label: 'Solo lectura' },
-    { id: 'bypass', label: 'Bypass (sin sandbox)' },
+    { id: 'read-only', label: 'Read only' },
+    { id: 'bypass', label: 'Bypass (no sandbox)' },
   ],
 };
 
-// ---------- localizar la sesión ----------
+// ---------- find the session ----------
 const fileCache = new Map();
 export async function sessionFile(provider, id) {
   const key = provider + ':' + id;
@@ -69,7 +69,7 @@ export async function sessionFile(provider, id) {
   return found;
 }
 
-// ---------- conversación ----------
+// ---------- conversation ----------
 const SYSTEM_TEXT = /^\s*(<(command-|local-command|system-reminder|environment_context|user_instructions|permissions|collaboration_mode|skills_instructions|task-notification|bash-|user-prompt)|# AGENTS\.md instructions)/;
 
 function textOf(content) {
@@ -119,7 +119,7 @@ export async function history(provider, id, limit = 40) {
       }
     }
   }
-  // agrupar herramientas seguidas para que no inunden el chat
+  // group consecutive tools so they do not flood the chat
   const compact = [];
   for (const m of messages) {
     const last = compact.at(-1);
@@ -129,7 +129,7 @@ export async function history(provider, id, limit = 40) {
   return { messages: compact.slice(-limit), meta };
 }
 
-// ---------- skills y MCPs ----------
+// ---------- skills and MCPs ----------
 function frontmatter(file) {
   try {
     const t = fs.readFileSync(file, 'utf8').slice(0, 3000);
@@ -147,7 +147,7 @@ function skillsIn(dir, source, out, depth = 0) {
     if (fs.existsSync(f)) {
       const fm = frontmatter(f);
       out.push({ name: fm?.name || e.name, description: fm?.description || '', source });
-    } else if (e.name === '.system') skillsIn(path.join(dir, e.name), source + ' · sistema', out, depth + 1);
+    } else if (e.name === '.system') skillsIn(path.join(dir, e.name), source + ' · system', out, depth + 1);
   }
 }
 
@@ -163,33 +163,33 @@ export async function capabilities(provider, cwd, sessionId) {
   const mcps = [];
   const root = cwd || '';
   if (provider === 'claude') {
-    skillsIn(path.join(root, '.claude', 'skills'), 'proyecto', skills);
-    skillsIn(path.join(HOME, '.claude', 'skills'), 'usuario', skills);
+    skillsIn(path.join(root, '.claude', 'skills'), 'project', skills);
+    skillsIn(path.join(HOME, '.claude', 'skills'), 'user', skills);
     try {
       const inst = JSON.parse(fs.readFileSync(path.join(HOME, '.claude', 'plugins', 'installed_plugins.json'), 'utf8'));
       for (const [name, arr] of Object.entries(inst.plugins || {})) {
         const p = arr?.[0]?.installPath;
         if (p) skillsIn(path.join(p, 'skills'), 'plugin ' + name.split('@')[0], skills);
       }
-    } catch { /* sin plugins */ }
+    } catch { /* no plugins */ }
     try {
       const cfg = JSON.parse(fs.readFileSync(path.join(HOME, '.claude.json'), 'utf8'));
-      for (const [n, v] of Object.entries(cfg.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'usuario' });
-      for (const [n, v] of Object.entries(cfg.projects?.[root]?.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'proyecto (local)' });
-    } catch { /* sin config */ }
+      for (const [n, v] of Object.entries(cfg.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'user' });
+      for (const [n, v] of Object.entries(cfg.projects?.[root]?.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'project (local)' });
+    } catch { /* no config */ }
     try {
       const pj = JSON.parse(fs.readFileSync(path.join(root, '.mcp.json'), 'utf8'));
-      for (const [n, v] of Object.entries(pj.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'proyecto (.mcp.json)' });
-    } catch { /* sin .mcp.json */ }
+      for (const [n, v] of Object.entries(pj.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'project (.mcp.json)' });
+    } catch { /* no .mcp.json */ }
   } else {
-    skillsIn(path.join(root, '.agents', 'skills'), 'proyecto', skills);
-    skillsIn(path.join(root, '.codex', 'skills'), 'proyecto', skills);
-    skillsIn(path.join(HOME, '.codex', 'skills'), 'usuario', skills);
-    skillsIn(path.join(HOME, '.agents', 'skills'), 'usuario', skills);
-    for (const n of tomlMcpNames(path.join(HOME, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'usuario' });
-    for (const n of tomlMcpNames(path.join(root, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'proyecto' });
+    skillsIn(path.join(root, '.agents', 'skills'), 'project', skills);
+    skillsIn(path.join(root, '.codex', 'skills'), 'project', skills);
+    skillsIn(path.join(HOME, '.codex', 'skills'), 'user', skills);
+    skillsIn(path.join(HOME, '.agents', 'skills'), 'user', skills);
+    for (const n of tomlMcpNames(path.join(HOME, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'user' });
+    for (const n of tomlMcpNames(path.join(root, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'project' });
   }
-  // si ya le hemos hablado, sabemos el estado real de cada MCP
+  // once we have talked to it, we know the real status of each MCP
   const live = sessionId ? sessionInfo(sessionId) : null;
   if (live?.mcps) for (const m of mcps) { const s = live.mcps.find((x) => x.name === m.name); if (s) m.status = s.status; }
   const seen = new Set();
@@ -200,16 +200,16 @@ export async function capabilities(provider, cwd, sessionId) {
   };
 }
 
-// ---------- escribir a un agente ----------
-const running = new Map(); // sesión → proceso
+// ---------- write to an agent ----------
+const running = new Map(); // session → process
 
-// ¿lo ha lanzado la ciudad y sigue en marcha? (aunque hayas cerrado la ventana)
+// did the city launch it, and is it still running? (even if you closed the window)
 export function isRunning(id) { return !!id && running.has(id); }
 
-// si falla o lo paras, su registro se queda en «trabajando»: aquí consta que ya acabó
-const endedAt = new Map(); // sesión → cuándo se cerró su proceso
+// if it fails or you stop it, its log stays at "working": this is where we know it ended
+const endedAt = new Map(); // session → when its process closed
 export function markStopped(a) {
-  if (a.status === 'working' && !isRunning(a.id) && a.lastActivity <= endedAt.get(a.id)) { a.status = 'idle'; a.activity = 'Se ha parado'; a.subagents = []; }
+  if (a.status === 'working' && !isRunning(a.id) && a.lastActivity <= endedAt.get(a.id)) { a.status = 'idle'; a.activity = 'Stopped'; a.subagents = []; }
 }
 
 export function stop(id) {
@@ -221,13 +221,13 @@ export function stop(id) {
 }
 
 export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, tag }, write, end) {
-  if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: 'No encuentro la carpeta del agente.' }); return end(); }
+  if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: "I can't find the agent's folder." }); return end(); }
   let cmd, args;
   if (provider === 'claude') {
     cmd = 'claude';
     args = ['-p', '--output-format', 'stream-json', '--verbose'];
     if (!fresh && id) args.push('--resume', id);
-    if (!fresh && id && fork) args.push('--fork-session'); // la sesión sigue viva en otra terminal
+    if (!fresh && id && fork) args.push('--fork-session'); // the session is still alive in another terminal
     if (model) args.push('--model', model);
     if (mode) args.push('--permission-mode', mode);
   } else {
@@ -241,23 +241,23 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
     args.push('-');
   }
   const child = spawn(cmd, args, { cwd, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
-  const key = id || 'nuevo:' + Date.now();
+  const key = id || 'new:' + Date.now();
   running.set(key, child);
   if (rid) running.set('rid:' + rid, child);
   child.on('error', (e) => {
-    write({ type: 'error', text: `No se pudo lanzar ${cmd}: ${e.message}` });
-    if (child.stdout) return; // «close» cierra el envío
+    write({ type: 'error', text: `Could not start ${cmd}: ${e.message}` });
+    if (child.stdout) return; // "close" ends the request
     for (const [k, v] of running) if (v === child) running.delete(k);
     write({ type: 'end', code: 1, sessionId: null });
     end();
   });
-  if (!child.stdout) return child; // el sistema no da para otro proceso: el aviso llega en «error»
-  child.stdin.on('error', () => {}); // si se cierra sin leer el mensaje, el motivo llega por stderr y 'close'
+  if (!child.stdout) return child; // the system cannot fit another process: the notice arrives in "error"
+  child.stdin.on('error', () => {}); // if it exits without reading the message, the reason comes through stderr and 'close'
   child.stdin.end(text);
   write({ type: 'start', cmd: [cmd, ...args].join(' ') });
   let buf = '';
   let newId = null;
-  child.stdout.setEncoding('utf8'); // que una tilde partida entre dos trozos no se rompa
+  child.stdout.setEncoding('utf8'); // so a character split between two chunks does not break
   child.stdout.on('data', (chunk) => {
     buf += chunk.toString();
     let i;
@@ -268,16 +268,16 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
       let e;
       try { e = JSON.parse(line); } catch { continue; }
       let evs;
-      try { evs = translate(provider, e); } catch { continue; } // una línea con una forma que no conocemos
+      try { evs = translate(provider, e); } catch { continue; } // a line with a shape we do not know
       for (const ev of evs) {
         if (ev.type === 'init') {
           newId = ev.sessionId;
           if (newId) running.set(newId, child);
           rememberSession(ev.sessionId, { model: ev.model, mode: ev.mode, mcps: ev.mcps, tools: ev.tools, skills: ev.skills });
-          // la etiqueta: la que le has puesto al crearlo, o la de la sesión de la que sale esta
+          // the tag: the one you gave it when creating it, or the one of the session this one comes from
           const label = tag || (id && id !== newId ? tagOf(id) : '');
           if (newId && label) setTag(newId, label);
-          if (fresh && id && newId !== id) hide(id, { reason: 'contexto limpiado', replacedBy: newId, provider, cwd });
+          if (fresh && id && newId !== id) hide(id, { reason: 'context cleared', replacedBy: newId, provider, cwd });
         }
         write(ev);
       }
@@ -314,14 +314,14 @@ function translate(provider, e) {
     if (e.type === 'thread.started') out.push({ type: 'init', sessionId: e.thread_id });
     else if (e.type === 'item.completed' && it.type === 'agent_message') out.push({ type: 'text', text: it.text });
     else if (e.type === 'item.started' && it.type === 'command_execution') out.push({ type: 'tool', text: 'Terminal: ' + String(it.command).slice(0, 60) });
-    else if (e.type === 'item.completed' && it.type === 'file_change') out.push({ type: 'tool', text: 'Editando código' });
+    else if (e.type === 'item.completed' && it.type === 'file_change') out.push({ type: 'tool', text: 'Editing code' });
     else if (e.type === 'turn.completed') out.push({ type: 'done', ok: true });
     else if (e.type === 'error' || e.type === 'turn.failed') out.push({ type: 'error', text: e.message || e.error?.message || 'Error' });
   }
   return out;
 }
 
-// ---------- borrar (a la papelera, recuperable) ----------
+// ---------- delete (to the trash, recoverable) ----------
 export async function remove(provider, id) {
   const file = await sessionFile(provider, id);
   let moved = null;
@@ -332,7 +332,7 @@ export async function remove(provider, id) {
     moved = { from: file, to: dest };
     fileCache.delete(provider + ':' + id);
   }
-  hide(id, { reason: 'borrado', provider, file: moved });
+  hide(id, { reason: 'deleted', provider, file: moved });
   return moved;
 }
 
@@ -345,7 +345,7 @@ export async function restore(id) {
   return info;
 }
 
-// ---------- abrir un proyecto ----------
+// ---------- open a project ----------
 export function openPath(p, app) {
   const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
   if (app === 'code') return execFile('code', [p], () => {});

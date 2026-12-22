@@ -1,8 +1,8 @@
-// Vehículos del «Páramo», hechos con chatarra: coches musculosos oxidados con ariete y pinchos,
-// areneros con jaula antivuelco, pickups cargadas de trastos y, de vez en cuando, un camión cisterna.
-// Mira a +z, origen en el suelo. La carrocería es UNA malla horneada; los ejes van aparte y giran.
-//   userData.tick(dist, dt) → ruedas, petardeo y humo · userData.mount → dónde va la torreta
-//   userData.kind → 'muscle' | 'buggy' | 'pickup' | 'tanker' · userData.size → [ancho, largo]
+// Vehicles of the "Wasteland", made of scrap: rusty muscle cars with a ram and spikes,
+// dune buggies with a roll cage, pickups loaded with junk and, now and then, a tanker truck.
+// Faces +z, origin on the ground. The bodywork is ONE baked mesh; the axles are separate and turn.
+//   userData.tick(dist, dt) → wheels, backfiring and smoke · userData.mount → where the turret goes
+//   userData.kind → 'muscle' | 'buggy' | 'pickup' | 'tanker' · userData.size → [width, length]
 import * as THREE from 'three';
 import { pick, neon } from '../../kit.js';
 import { Baker, bakedMat, cylGeo, boxGeo, icoGeo, coneGeo } from '../urban/parts.js';
@@ -16,7 +16,7 @@ const headMat = new THREE.MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xff
 const tailMat = new THREE.MeshStandardMaterial({ color: 0x8a1c10, emissive: 0xff3a1a, emissiveIntensity: 1.1, roughness: 0.4 });
 const spikeCone = () => coneGeo(0.05, 0.32, 5);
 
-// eje con dos ruedas de tacos (una sola malla) — se cachea por medidas
+// axle with two knobbly wheels (a single mesh) — cached by measures
 const axleCache = new Map();
 function axleGeo(rad, w, track) {
   const k = `${rad}:${w}:${track}`;
@@ -25,7 +25,7 @@ function axleGeo(rad, w, track) {
   for (const s of [-1, 1]) {
     const x = s * track / 2;
     b.add(cylGeo(rad, rad, w, 12), TYRE, x, 0, 0, 0, 0, Math.PI / 2);
-    // tacos del dibujo (se ve girar)
+    // tread knobs (you can see it turn)
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; b.add(boxGeo(w * 0.92, 0.07, 0.12), 0x2c2926, x, Math.cos(a) * rad, Math.sin(a) * rad, a); }
     b.add(cylGeo(rad * 0.55, rad * 0.55, w + 0.02, 8), RIM, x + s * 0.005, 0, 0, 0, 0, Math.PI / 2);
     b.add(cylGeo(rad * 0.2, rad * 0.2, w + 0.06, 6), HUB, x + s * 0.01, 0, 0, 0, 0, Math.PI / 2);
@@ -58,11 +58,11 @@ function driver(b, x, y, z, r) {
   const skin = pick([0xe0b090, 0xc68c64, 0x8d5a3b, 0xf0c8a8, 0x6a4430], r);
   b.add(icoGeo(0.13, 1), skin, x, y, z);
   b.add(icoGeo(0.14, 0), pick([0x2b1d14, 0x1a1a1a, 0xc28e4f, 0x6b6b6b, 0x8a3a22], r), x, y + 0.07, z - 0.03, 0, 0, 0, 1, 0.6, 1);
-  b.box(0.28, 0.07, 0.06, 0x1a1816, x, y + 0.03, z + 0.11); // gafas de soldar
-  b.box(0.3, 0.1, 0.24, pick(WL.rags, r), x, y - 0.12, z); // pañuelo al cuello
-  b.box(0.38, 0.3, 0.24, pick([0x4a3a2a, 0x5a4a3a, 0x3a3a36, 0x6a5a40], r), x, y - 0.3, z); // chaqueta
+  b.box(0.28, 0.07, 0.06, 0x1a1816, x, y + 0.03, z + 0.11); // welding goggles
+  b.box(0.3, 0.1, 0.24, pick(WL.rags, r), x, y - 0.12, z); // scarf round the neck
+  b.box(0.38, 0.3, 0.24, pick([0x4a3a2a, 0x5a4a3a, 0x3a3a36, 0x6a5a40], r), x, y - 0.3, z); // jacket
 }
-// manchas de imprimación y óxido sobre un panel
+// stains of primer and rust on a panel
 function patches(b, r, W, y0, L, n = 5) {
   for (let i = 0; i < n; i++) {
     const sd = r() < 0.5 ? -1 : 1;
@@ -73,42 +73,42 @@ function spikesFront(b, W, y, z, n = 5) {
   for (let i = 0; i < n; i++) b.add(spikeCone(), CHROME, -W / 2 + 0.2 + (i * (W - 0.4)) / (n - 1), y, z + 0.14, Math.PI / 2);
 }
 
-// ---------- coche musculoso: capó largo, compresor que asoma, escapes laterales, ariete ----------
+// ---------- muscle car: long bonnet, supercharger sticking out, side exhausts, ram ----------
 function muscle(b, g, r) {
   const color = pick(WL.cars, r);
   const W = 1.78, L = 4.0, base = 0.62, bodyH = 0.42;
   const yTop = base + bodyH / 2;
   b.box(W, bodyH, L, color, 0, base, 0);
-  b.box(W - 0.06, 0.1, 1.5, color, 0, yTop + 0.03, L / 2 - 0.78, 0.04); // capó
+  b.box(W - 0.06, 0.1, 1.5, color, 0, yTop + 0.03, L / 2 - 0.78, 0.04); // bonnet
   b.box(W - 0.06, 0.08, 0.8, color, 0, yTop + 0.02, -L / 2 + 0.42, -0.04);
-  // pasos de rueda ensanchados (detrás más gordos)
+  // widened wheel arches (fatter at the back)
   for (const s of [-1, 1]) { b.box(0.18, 0.28, 1.0, color, s * (W / 2 + 0.05), base + 0.12, -1.25); b.box(0.12, 0.24, 0.9, color, s * (W / 2 + 0.03), base + 0.1, 1.25); }
   patches(b, r, W, base, L);
-  // habitáculo bajo y estrecho
+  // low, narrow cabin
   const cabZ = -0.45, cabL = 1.5, cabH = 0.42;
   b.box(W - 0.24, cabH, cabL, GLASS, 0, yTop + cabH / 2, cabZ);
   b.box(W - 0.26, 0.07, cabL - 0.3, color, 0, yTop + cabH + 0.02, cabZ - 0.05);
   b.box(W - 0.26, cabH + 0.14, 0.05, GLASS, 0, yTop + cabH / 2, cabZ + cabL / 2 + 0.12, -0.7);
   b.box(W - 0.26, cabH + 0.1, 0.05, GLASS, 0, yTop + cabH / 2, cabZ - cabL / 2 - 0.1, 0.75);
   for (const s of [-1, 1]) b.box(0.06, cabH + 0.1, 0.08, color, s * (W / 2 - 0.13), yTop + cabH / 2, cabZ + cabL / 2 + 0.1, -0.7);
-  // rejilla de protección soldada sobre el parabrisas
+  // protective grille welded over the windscreen
   for (let i = -2; i <= 2; i++) b.box(0.03, 0.03, 0.62, TRIM, i * 0.3, yTop + cabH / 2 + 0.05, cabZ + cabL / 2 + 0.18, -0.7);
-  // compresor con toma de aire
+  // supercharger with an air intake
   b.box(0.6, 0.22, 0.7, CHROME, 0, yTop + 0.18, 0.95);
   b.box(0.5, 0.3, 0.32, 0x2a2724, 0, yTop + 0.44, 0.95);
   for (const s of [-1, 1]) b.box(0.18, 0.06, 0.26, CHROME, s * 0.14, yTop + 0.62, 0.95);
-  // escapes laterales
+  // side exhausts
   for (const s of [-1, 1]) {
     b.add(cylGeo(0.06, 0.06, 1.6, 6), CHROME, s * (W / 2 + 0.12), base - 0.12, 0.15, Math.PI / 2);
     for (let k = 0; k < 3; k++) b.add(cylGeo(0.05, 0.05, 0.12, 6), CHROME, s * (W / 2 + 0.04), base - 0.1, 0.9 - k * 0.25, 0, 0, Math.PI / 2);
   }
-  // ariete de vigas delante, con pinchos
+  // ram made of beams at the front, with spikes
   b.box(W + 0.1, 0.16, 0.18, WL.ironDark, 0, base - 0.12, L / 2 + 0.12);
   for (let i = -2; i <= 2; i++) b.box(0.08, 0.5, 0.08, WL.ironDark, i * 0.38, base + 0.0, L / 2 + 0.3, -0.6);
   b.box(W, 0.08, 0.08, WL.iron, 0, base + 0.18, L / 2 + 0.42);
   spikesFront(b, W, base + 0.18, L / 2 + 0.42, 6);
   b.box(W - 0.6, 0.14, 0.04, TRIM, 0, base + 0.05, L / 2 + 0.01);
-  // rueda de repuesto en el maletero y bidón atado
+  // spare wheel on the boot and a barrel tied on
   b.add(torusGeo(0.3, 0.12, 6, 12), TYRE, 0, yTop + 0.12, -L / 2 + 0.45, Math.PI / 2);
   b.box(W + 0.06, 0.16, 0.16, WL.ironDark, 0, base - 0.12, -L / 2 - 0.06);
   driver(b, -0.36, yTop + 0.3, cabZ + 0.2, r);
@@ -116,18 +116,18 @@ function muscle(b, g, r) {
   return { W, L, axles: [[0.36, 0.3, W - 0.12, 1.25], [0.42, 0.42, W + 0.02, -1.25]], mount: [0, yTop + cabH + 0.06, cabZ - 0.05], pipes: [[-(W / 2 + 0.12), base - 0.12, -0.65], [W / 2 + 0.12, base - 0.12, -0.65]] };
 }
 
-// ---------- arenero con jaula: chasis tubular, motor al aire detrás, ruedas traseras enormes ----------
+// ---------- caged dune buggy: tubular chassis, bare engine at the back, huge rear wheels ----------
 function buggy(b, g, r) {
   const color = pick([WL.orange, WL.rust, 0xb8862e, 0x5d6b3a, 0x8a8a80, 0x34506e], r);
   const W = 1.7, L = 3.4, base = 0.58;
   const tube = (x, y, z, len, rx, rz, c = WL.ironDark) => b.add(cylGeo(0.045, 0.045, len, 5), c, x, y, z, rx, 0, rz);
-  // bandeja inferior y morro
+  // lower tray and nose
   b.box(1.1, 0.12, 2.9, WL.ironDark, 0, base - 0.12, 0);
   b.box(1.0, 0.34, 1.0, color, 0, base + 0.08, 1.15, 0.18);
   b.box(1.2, 0.06, 0.5, color, 0, base + 0.25, 1.55, 0.25);
-  // asientos
+  // seats
   for (const s of [-1, 1]) { b.box(0.42, 0.12, 0.45, 0x2a2622, s * 0.28, base + 0.06, -0.1); b.box(0.42, 0.55, 0.1, 0x2a2622, s * 0.28, base + 0.32, -0.33, -0.15); }
-  // jaula antivuelco
+  // roll cage
   const H = 1.25;
   for (const s of [-1, 1]) {
     tube(s * 0.6, base + H / 2, -0.45, H, 0, 0, color);
@@ -138,52 +138,52 @@ function buggy(b, g, r) {
   tube(0, base + H, -0.45, 1.2, 0, Math.PI / 2, color);
   tube(0, base + H, 0.36, 1.2, 0, Math.PI / 2, color);
   tube(0, base + H + 0.01, -0.05, 1.5, 0.55, Math.PI / 2 - 0.0, color);
-  // motor al aire con tubos y filtro
+  // bare engine with pipes and filter
   b.box(0.8, 0.5, 0.7, 0x4a4540, 0, base + 0.2, -1.2);
   b.box(0.6, 0.12, 0.6, CHROME, 0, base + 0.5, -1.2);
   b.add(cylGeo(0.14, 0.14, 0.22, 8), 0x2a2622, 0.2, base + 0.66, -1.05);
   for (const s of [-1, 1]) b.add(cylGeo(0.05, 0.06, 0.9, 6), CHROME, s * 0.3, base + 0.45, -1.7, 0.9);
-  // guardabarros traseros de chapa
+  // rear mudguards of sheet metal
   for (const s of [-1, 1]) b.box(0.4, 0.06, 1.1, WL.rust, s * (W / 2 - 0.05), base + 0.48, -1.1, 0, 0, s * 0.15);
   b.box(W + 0.1, 0.12, 0.12, WL.ironDark, 0, base - 0.05, L / 2 - 0.05);
   spikesFront(b, W, base - 0.05, L / 2 - 0.05, 4);
   driver(b, -0.28, base + 0.6, -0.12, r);
   if (r() < 0.6) driver(b, 0.28, base + 0.6, -0.12, r);
-  // bandera de trapo en un mástil flexible
+  // rag flag on a flexible pole
   b.add(cylGeo(0.015, 0.015, 1.4, 4), WL.ironDark, -0.6, base + H + 0.6, -0.45);
   b.box(0.02, 0.3, 0.5, pick(WL.rags, r), -0.6, base + H + 1.15, -0.72);
   lamps(g, 1.1, L, base + 0.2, { zf: 1.62, zr: -1.56 });
-  // dos focos en la jaula
+  // two spotlights on the cage
   for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 8).rotateX(Math.PI / 2), headMat); h.position.set(s * 0.3, base + H + 0.1, 0.42); g.add(h); }
   return { W, L, axles: [[0.38, 0.28, W - 0.1, 1.15], [0.52, 0.42, W + 0.05, -1.15]], mount: [0, base + H + 0.06, -0.05], pipes: [[-0.3, base + 0.2, -2.1], [0.3, base + 0.2, -2.1]] };
 }
 
-// ---------- pickup cargada de trastos, con defensa y barra de luces ----------
+// ---------- pickup loaded with junk, with a bull bar and a light bar ----------
 function pickup(b, g, r) {
   const color = pick(WL.cars, r);
   const W = 1.86, L = 4.3, base = 0.82, bodyH = 0.5;
   const yTop = base + bodyH / 2;
   b.box(W, bodyH, L, color, 0, base, 0);
   patches(b, r, W, base, L, 6);
-  // cabina
+  // cabin
   const cabZ = 0.45, cabL = 1.45, cabH = 0.62;
   b.box(W - 0.1, cabH, cabL, color, 0, yTop + cabH / 2, cabZ);
   b.box(W - 0.12, cabH * 0.72, 0.05, GLASS, 0, yTop + cabH * 0.55, cabZ + cabL / 2 + 0.08, -0.35);
   for (const s of [-1, 1]) b.box(0.03, cabH * 0.55, cabL * 0.7, GLASS, s * (W / 2 - 0.04), yTop + cabH * 0.6, cabZ);
-  b.box(W - 0.04, 0.12, 1.1, color, 0, yTop + 0.06, L / 2 - 0.55, 0.05); // capó
-  // caja: laterales y portón
+  b.box(W - 0.04, 0.12, 1.1, color, 0, yTop + 0.06, L / 2 - 0.55, 0.05); // bonnet
+  // bed: sides and tailgate
   for (const s of [-1, 1]) b.box(0.08, 0.38, 1.85, color, s * (W / 2 - 0.04), yTop + 0.19, -1.15);
   b.box(W, 0.38, 0.08, color, 0, yTop + 0.19, -L / 2 + 0.04);
-  // trastos en la caja
+  // junk in the bed
   const cargo = Math.floor(r() * 3);
   b.add(cylGeo(0.28, 0.28, 0.8, 10), WL.rust, -0.45, yTop + 0.4, -1.4);
   b.add(cylGeo(0.28, 0.28, 0.8, 10), pick([WL.galv, 0x3f6a6e, WL.rustLight], r), 0.15, yTop + 0.4, -1.55);
   if (cargo > 0) b.add(torusGeo(0.36, 0.14, 6, 12), TYRE, 0.45, yTop + 0.2, -0.75, Math.PI / 2 - 0.4);
   if (cargo !== 1) b.box(1.3, 0.05, 0.9, WL.galv, 0.1, yTop + 0.75, -1.0, 0.5, 0.3, 0.2);
-  // barra antivuelco con focos
+  // roll bar with spotlights
   for (const s of [-1, 1]) b.add(cylGeo(0.05, 0.05, 0.75, 6), WL.ironDark, s * 0.8, yTop + 0.5, -0.38);
   b.add(cylGeo(0.05, 0.05, 1.65, 6), WL.ironDark, 0, yTop + 0.88, -0.38, 0, 0, Math.PI / 2);
-  // defensa delantera de tubo y pinchos laterales
+  // tubular front bull bar and side spikes
   b.box(W + 0.1, 0.12, 0.12, WL.ironDark, 0, base - 0.1, L / 2 + 0.15);
   for (const s of [-1, 0, 1]) b.box(0.08, 0.62, 0.08, WL.ironDark, s * 0.5, base + 0.12, L / 2 + 0.17);
   b.box(W - 0.2, 0.08, 0.08, WL.ironDark, 0, base + 0.42, L / 2 + 0.17);
@@ -196,31 +196,31 @@ function pickup(b, g, r) {
   return { W, L, axles: [[0.44, 0.34, W - 0.06, 1.35], [0.44, 0.34, W - 0.06, -1.3]], mount: [0, yTop + cabH + 0.06, cabZ], pipes: [[0.6, base - 0.2, -2.2]] };
 }
 
-// ---------- camión cisterna: cabina blindada con planchas, cisterna oxidada, tres ejes ----------
+// ---------- tanker truck: cabin armoured with plates, rusty tank, three axles ----------
 function tanker(b, g, r) {
   const color = pick([WL.rust, 0x5d6b3a, 0x4a5a5e, 0x7a2a2a], r);
   const W = 2.2, L = 7.2, base = 0.95;
-  b.box(1.0, 0.3, L - 0.2, WL.ironDark, 0, base - 0.15, 0); // chasis
-  // cabina chata delante
+  b.box(1.0, 0.3, L - 0.2, WL.ironDark, 0, base - 0.15, 0); // chassis
+  // flat-nosed cabin at the front
   const cz = L / 2 - 1.0;
   b.box(W, 1.6, 1.7, color, 0, base + 0.75, cz);
   b.box(W - 0.2, 0.42, 0.05, GLASS, 0, base + 1.2, cz + 0.86);
-  for (let i = -3; i <= 3; i++) b.box(0.05, 0.5, 0.05, TRIM, i * 0.28, base + 1.2, cz + 0.9); // rejilla soldada
+  for (let i = -3; i <= 3; i++) b.box(0.05, 0.5, 0.05, TRIM, i * 0.28, base + 1.2, cz + 0.9); // welded grille
   for (const s of [-1, 1]) {
     b.box(0.04, 0.4, 0.7, GLASS, s * (W / 2 + 0.005), base + 1.2, cz + 0.3);
-    b.box(0.06, 0.9, 1.4, pick([WL.galv, WL.rust, WL.iron], r), s * (W / 2 + 0.04), base + 0.5, cz - 0.05); // planchas de blindaje
+    b.box(0.06, 0.9, 1.4, pick([WL.galv, WL.rust, WL.iron], r), s * (W / 2 + 0.04), base + 0.5, cz - 0.05); // armour plates
   }
-  b.box(W + 0.1, 0.5, 0.25, WL.ironDark, 0, base + 0.1, L / 2 + 0.08); // parachoques ariete
+  b.box(W + 0.1, 0.5, 0.25, WL.ironDark, 0, base + 0.1, L / 2 + 0.08); // ram bumper
   spikesFront(b, W + 0.1, base + 0.2, L / 2 + 0.12, 7);
   for (let i = -3; i <= 3; i++) b.box(0.08, 0.55, 0.06, CHROME, i * 0.22, base + 0.6, L / 2 - 0.12);
-  // escapes verticales
+  // vertical exhausts
   for (const s of [-1, 1]) b.add(cylGeo(0.08, 0.08, 1.9, 6), CHROME, s * (W / 2 - 0.12), base + 1.55, cz - 0.95);
-  // cisterna
+  // tank
   const tz = -1.15, tl = 4.6;
   b.add(cylGeo(0.95, 0.95, tl, 14), pick([WL.galv, WL.iron, 0xb8862e], r), 0, base + 0.95, tz, Math.PI / 2);
   for (const k of [-1.8, -0.6, 0.6, 1.8]) b.add(cylGeo(0.98, 0.98, 0.1, 14), WL.ironDark, 0, base + 0.95, tz + k, Math.PI / 2);
   for (const k of [-tl / 2, tl / 2]) b.add(icoGeo(0.95, 1), WL.iron, 0, base + 0.95, tz + k, 0, 0, 0, 1, 1, 0.25);
-  // chorretones de óxido y pasarela de arriba
+  // rust streaks and the walkway on top
   for (let i = 0; i < 6; i++) b.box(0.03, 0.9, 0.2, WL.rust, (r() < 0.5 ? -1 : 1) * 0.9, base + 0.85, tz + (r() - 0.5) * 3.8);
   b.box(0.5, 0.06, tl - 0.6, WL.ironDark, 0, base + 1.93, tz);
   b.box(0.5, 0.25, 0.5, WL.ironDark, 0, base + 2.0, tz + 0.6);
@@ -235,7 +235,7 @@ function tanker(b, g, r) {
 
 const smokeMat = () => new THREE.SpriteMaterial({ map: glowTex('smoke', [[0, 'rgba(70,62,56,.75)'], [0.5, 'rgba(90,80,70,.35)'], [1, 'rgba(90,80,70,0)']], 64), transparent: true, depthWrite: false, opacity: 0.6 });
 
-// kind: 'muscle' | 'buggy' | 'pickup' | 'tanker'; si no se da, se sortea
+// kind: 'muscle' | 'buggy' | 'pickup' | 'tanker'; if not given, it is drawn at random
 export function makeVehicle(r, kind) {
   if (!kind) {
     const k = r();
@@ -249,7 +249,7 @@ export function makeVehicle(r, kind) {
   const mount = new THREE.Object3D();
   mount.position.set(...spec.mount);
   g.add(mount);
-  // petardeo: llamitas en los escapes que salen al acelerar
+  // backfiring: small flames from the exhausts when accelerating
   const flames = spec.pipes.map(([x, y, z]) => {
     const f = new THREE.Mesh(coneGeo(0.09, 0.45, 6), neon(0xff9a3a, 3.2, 0.9));
     f.rotation.x = -Math.PI / 2;
@@ -258,7 +258,7 @@ export function makeVehicle(r, kind) {
     g.add(f);
     return f;
   });
-  // humo de las chimeneas del camión
+  // smoke from the truck's stacks
   const puffs = [];
   for (const [x, y, z] of spec.stacks || []) {
     for (let i = 0; i < 3; i++) {

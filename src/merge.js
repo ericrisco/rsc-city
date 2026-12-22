@@ -1,10 +1,10 @@
-// Junta en una sola malla todas las piezas fijas que comparten material. Una torre de 100 plantas
-// pasa de miles de mallas (una por planta, ventana, moldura…) a un puñado de draw calls.
+// Merges into a single mesh all the fixed parts that share a material. A 100-storey tower
+// goes from thousands of meshes (one per floor, window, moulding…) to a handful of draw calls.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// materiales «iguales» (mismo tipo, color, brillo, textura…) → uno solo, para poder juntar
-// piezas de edificios distintos que crean su propio material
+// "equal" materials (same type, colour, glow, texture…) → just one, so that parts can be merged
+// across different buildings that create their own material
 const canon = new Map();
 const hex = (c) => (c ? c.getHexString() : '-');
 function matKey(m) {
@@ -21,8 +21,8 @@ export function canonMat(m) {
 const _m = new THREE.Matrix4();
 const _inv = new THREE.Matrix4();
 
-// root: Object3D. Junta las mallas fijas de todo su subárbol (no toca las instanciadas, las de varios
-// materiales ni las que tienen hijos con otras cosas). Devuelve las mallas nuevas.
+// root: Object3D. Merges the fixed meshes of its whole subtree (it leaves alone instanced ones, those with several
+// materials and those with other things as children). Returns the new meshes.
 export function mergeStatic(root, { canonical = false, castShadow = null, receiveShadow = true } = {}) {
   root.updateMatrixWorld(true);
   _inv.copy(root.matrixWorld).invert();
@@ -66,7 +66,7 @@ export function mergeStatic(root, { canonical = false, castShadow = null, receiv
     out.push(mesh);
   }
   for (const o of victims) o.parent?.remove(o);
-  // grupos que se han quedado vacíos
+  // groups left empty
   const empties = [];
   root.traverse((o) => { if (o !== root && !o.isMesh && o.type === 'Group' && !o.children.length) empties.push(o); });
   for (const o of empties) o.parent?.remove(o);
@@ -74,9 +74,9 @@ export function mergeStatic(root, { canonical = false, castShadow = null, receiv
   return out;
 }
 
-// Como mergeStatic, pero para algo que trae animaciones propias (fns: las funciones (dt, t) que ha
-// apuntado al crearse): las prueba un par de veces y deja fuera lo que se mueve, se esconde o cambia
-// de forma. El resto (casi todo) se junta.
+// Like mergeStatic, but for something that brings its own animations (fns: the functions (dt, t) it
+// registered when created): it tries them a couple of times and leaves out what moves, hides or changes
+// shape. The rest (almost everything) is merged.
 export function mergeExceptAnimated(root, fns, opts) {
   if (fns.length) {
     root.updateMatrixWorld(true);
@@ -84,7 +84,7 @@ export function mergeExceptAnimated(root, fns, opts) {
     root.traverse((o) => { if (o.isMesh) meshes.push(o); });
     const snap = (o) => ({ m: o.matrixWorld.clone(), v: visibleChain(o, root), ver: o.geometry.attributes.position?.version ?? 0 });
     const before = meshes.map(snap);
-    for (const [dt, t] of [[0.37, 12.3], [0.21, 3.1]]) for (const fn of fns) { try { fn(dt, t); } catch { /* que no rompa */ } }
+    for (const [dt, t] of [[0.37, 12.3], [0.21, 3.1]]) for (const fn of fns) { try { fn(dt, t); } catch { /* it must not break */ } }
     root.updateMatrixWorld(true);
     meshes.forEach((o, i) => {
       const a = before[i], b = snap(o);
@@ -98,9 +98,9 @@ function visibleChain(o, root) {
   return true;
 }
 
-// Segunda pasada: las mallas ya juntadas (userData.merged) de muchos grupos fijos distintos
-// (barrios, calles, borde…) se juntan otra vez entre sí por material. Solo para cosas que no se
-// mueven ni se quitan nunca: los solares que cambian (parques, decoración de torres) van después.
+// Second pass: the already merged meshes (userData.merged) of many different fixed groups
+// (districts, streets, edge…) are merged again with each other by material. Only for things that never
+// move or go away: the lots that change (parks, tower decoration) go afterwards.
 export function consolidate(root) {
   root.updateMatrixWorld(true);
   _inv.copy(root.matrixWorld).invert();

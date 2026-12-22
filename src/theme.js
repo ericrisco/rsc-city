@@ -1,4 +1,4 @@
-// Estilos de la ciudad. Se elige con ?style=… o desde el selector (se guarda en el navegador).
+// City styles. Chosen with ?style=… or from the selector (kept in the browser).
 import space from './themes/space.js';
 import urban from './themes/urban.js';
 import medieval from './themes/medieval.js';
@@ -12,7 +12,7 @@ function pickTheme() {
   return THEMES.find((t) => t.id === q) || THEMES.find((t) => t.id === saved) || space;
 }
 
-// el estilo activo (fijo durante la sesión: cambiarlo recarga la página)
+// the active style (fixed during the session: changing it reloads the page)
 export const T = pickTheme();
 
 export function setTheme(id) {

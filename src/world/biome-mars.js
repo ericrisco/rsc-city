@@ -1,6 +1,6 @@
-// «Marte» → el desierto rojo alrededor de la colonia: dunas, cráteres con borde, mesetas con
-// estratos, campos de rocas, colonias de cúpulas en los cruces, granjas solares, plataformas de
-// minería con rueda que gira y pistas de regolito compactado balizadas con luces naranjas.
+// "Mars" → the red desert around the colony: dunes, craters with a rim, layered mesas,
+// fields of rocks, dome colonies at the crossings, solar farms, mining platforms
+// with a turning wheel and tracks of compacted regolith marked with orange lights.
 import * as THREE from 'three';
 import { fbm, smooth, lerp, rand, hash2, seedOf } from './noise.js';
 import { template, rgb, mix, tintOf } from './geo.js';
@@ -17,7 +17,7 @@ const P = {
 
 export function marsBiome(seed, bounds) {
   const hills = fbm(seed + 1, 4), warp = fbm(seed + 2, 3), rocks = fbm(seed + 3, 3), tint = fbm(seed + 4, 2), dunes = fbm(seed + 5, 2);
-  const CR = 210; // macro-celda de cráteres y mesetas
+  const CR = 210; // macro-cell of craters and mesas
   const craterAt = (mi, mj) => {
     const r = rand(seedOf(mi, mj, seed, 51));
     if (r() > 0.5) return null;
@@ -59,7 +59,7 @@ export function marsBiome(seed, bounds) {
         const rr = Math.hypot(u, v) / (m.R * (1 + 0.15 * Math.sin(a * 3 + m.rot) + 0.08 * Math.sin(a * 7)));
         if (rr < 1.25) {
           const k = smooth(1.12, 0.9, rr);
-          // acantilado escalonado
+          // stepped cliff
           const hh = m.H * k;
           const terr = Math.floor(hh / 4) * 4 + smooth(0.6, 1, (hh / 4) % 1) * 4;
           const val = lerp(hh, terr, 0.6 * (1 - smooth(0.95, 1, k)));
@@ -73,7 +73,7 @@ export function marsBiome(seed, bounds) {
   function natural(x, z, d) {
     const amp = smooth(50, 600, d);
     let h = (hills(x * 0.004, z * 0.004) - 0.4) * (3 + 12 * amp);
-    // dunas: crestas alargadas deformadas por ruido
+    // dunes: long crests warped by noise
     const w = warp(x * 0.004, z * 0.004) * 9;
     const dn = dunes(x * 0.002 + 4, z * 0.002);
     const duneK = smooth(0.45, 0.65, dn) * smooth(80, 200, d);
@@ -95,7 +95,7 @@ export function marsBiome(seed, bounds) {
     return t < 0.45 ? mix(P.dark, P.reg, t / 0.45) : mix(P.reg, P.light, (t - 0.45) / 0.55);
   }
 
-  // ---------- plantillas ----------
+  // ---------- templates ----------
   const tRock = (v) => template('r-rock-' + v, (b) => {
     const r = rand(70 + v);
     b.add(icoGeo(1, 0), [MARS.rock, MARS.rockDark, 0x7a3a22][v], 0, 0.25, 0, r(), r() * 3, r(), 1.2, 0.7 + r() * 0.4, 1);
@@ -130,7 +130,7 @@ export function marsBiome(seed, bounds) {
     b.box(2.4, 1, 2.4, MARS.habDark, 0, 0.5, 0);
   });
   const tRig = () => template('r-rig', (b) => {
-    // castillete de celosía, tolva y cinta
+    // lattice headframe, hopper and belt
     const H = 18;
     for (const [x, z] of [[-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5], [2.5, 2.5]]) b.add(boxGeo(0.4, H, 0.4), MARS.habOrange, x * 0.8, H / 2, z * 0.8, z * 0.02, 0, -x * 0.02);
     for (let y = 2; y < H; y += 3.2) { b.box(4.4, 0.25, 0.25, MARS.metalDark, 0, y, -2); b.box(4.4, 0.25, 0.25, MARS.metalDark, 0, y, 2); b.box(0.25, 0.25, 4.4, MARS.metalDark, -2, y, 0); b.box(0.25, 0.25, 4.4, MARS.metalDark, 2, y, 0); }
@@ -141,7 +141,7 @@ export function marsBiome(seed, bounds) {
     b.add(coneGeo(3, 4, 4), MARS.metalDark, -9, 5, 0, Math.PI, Math.PI / 4, 0);
     for (const [x, z] of [[-11, -2], [-7, -2], [-11, 2], [-7, 2]]) b.box(0.3, 7, 0.3, MARS.metalDark, x, 3.5, z);
     b.add(boxGeo(1.4, 0.4, 14), MARS.metalDark, -2, 6.5, 0, 0, Math.PI / 2, -0.35);
-    b.add(coneGeo(4, 2.5, 7), 0xc9713f, -9, 1.2, 0); // pila de mineral
+    b.add(coneGeo(4, 2.5, 7), 0xc9713f, -9, 1.2, 0); // pile of ore
   });
   let wheelGeo = null;
   const wheel = () => {
@@ -216,7 +216,7 @@ export function marsBiome(seed, bounds) {
         ctx.obst(f.x, f.z, Math.min(f.r, 12));
       }
     }
-    // balizas a los lados de las pistas
+    // beacons at the sides of the tracks
     for (const road of ctx.roads) {
       for (let i = 2; i < road.n - 2; i += 6) {
         if (!ctx.inChunk(road.xs[i], road.zs[i])) continue;

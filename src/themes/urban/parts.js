@@ -1,6 +1,6 @@
-// Piezas compartidas del estilo «Ciudad»: paleta, geometrías en caché, un «horneador»
-// que funde muchas piezas en una sola malla con colores por vértice (1 draw call por coche,
-// casa o farola) y utilidades de instanciado.
+// Shared parts of the "City" style: palette, cached geometries, a "baker"
+// that melts many parts into a single mesh with vertex colours (1 draw call per car,
+// house or lamp) and instancing helpers.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat, rng, pick } from '../../kit.js';
@@ -37,11 +37,11 @@ export const U = {
   woodDark: 0x96663f,
   glass: 0x8fbfd3,
   glassCar: 0x2d4250,
-  // torres: hormigón cálido, arenisca, ladrillo y pizarra
+  // towers: warm concrete, sandstone, brick and slate
   concrete: [0xece6da, 0xe0d8c9, 0xd6cdbd, 0xf2ece1],
   masonry: [0xc9805f, 0xb96f53, 0xd7b48c, 0xe3cba3, 0xa9b3bd],
   curtain: [0xdfe3e7, 0xc8ced5, 0x9aa4ae],
-  // casas
+  // houses
   houseWalls: [0xf3e7cf, 0xe9d7b5, 0xcfdde0, 0xd9e4c8, 0xf2d6c4, 0xf7f3ea, 0xe2d2e0],
   houseRoofs: [0xc0674a, 0x9f5a45, 0x5b6573, 0x6f4f3f, 0x4f6f78, 0xb5543c],
   doors: [0x2f5d62, 0x8c2f39, 0x2e4057, 0x6b4f3a, 0x3e6b48],
@@ -49,7 +49,7 @@ export const U = {
   accents: [0xe76f51, 0x2a9d8f, 0xe9c46a, 0x457b9d, 0xf4a261, 0x8ab17d, 0xc77d9a, 0x5c7aa8],
 };
 
-// ---------- geometrías en caché ----------
+// ---------- cached geometries ----------
 const geos = new Map();
 const k3 = (a) => a.map((v) => (typeof v === 'number' ? v.toFixed(3) : v)).join(',');
 export function boxGeo(w, h, d) {
@@ -73,7 +73,7 @@ export function coneGeo(rad, h, seg) {
   return geos.get(k);
 }
 
-// malla con geometría compartida
+// mesh with shared geometry
 export function bx(w, h, d, color, opts, shadow = false) {
   const m = new THREE.Mesh(boxGeo(w, h, d), typeof color === 'object' ? color : mat(color, opts));
   m.castShadow = shadow;
@@ -87,7 +87,7 @@ export function cy(rt, rb, h, seg, color, opts, shadow = false) {
   return m;
 }
 
-// ---------- horneador: muchas piezas → una malla con color por vértice ----------
+// ---------- baker: many parts → one mesh with vertex colours ----------
 const bakedMats = new Map();
 export function bakedMat(opts = {}) {
   const k = JSON.stringify(opts);
@@ -97,9 +97,9 @@ export function bakedMat(opts = {}) {
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 export class Baker {
   constructor() { this.parts = []; }
-  // geo, color, posición, giro (x,y,z) y escala
+  // geo, colour, position, rotation (x,y,z) and scale
   add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
-    _e.set(rx, ry, rz, 'YXZ'); // primero inclina, luego gira (guiñada fuera)
+    _e.set(rx, ry, rz, 'YXZ'); // tilt first, then turn (yaw on the outside)
     _q.setFromEuler(_e);
     _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
     let g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -130,7 +130,7 @@ export class Baker {
   }
 }
 
-// ---------- instanciado ----------
+// ---------- instancing ----------
 const _o = new THREE.Object3D();
 // items: [x, y, z, ry, sx, sy, sz, rx, rz]
 export function inst(geo, material, items, { shadow = false, colors = null } = {}) {
@@ -150,7 +150,7 @@ export function inst(geo, material, items, { shadow = false, colors = null } = {
   return im;
 }
 
-// ---------- texturas ----------
+// ---------- textures ----------
 function canvasTex(size, draw) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -178,7 +178,7 @@ function paving() {
   return paveTex;
 }
 const paveMats = new Map();
-// baldosa clara para aceras y plazas (color = tinte)
+// light tile for pavements and squares (color = tint)
 export function paveMat(color, repeat) {
   const k = color + ':' + repeat;
   if (!paveMats.has(k)) {
@@ -208,8 +208,8 @@ export function asphaltMat() {
   return asphaltTex;
 }
 
-// ---------- árboles ----------
-// tres siluetas: copa redonda, pino y ciprés
+// ---------- trees ----------
+// three silhouettes: round crown, pine and cypress
 export function bakeTree(b, r, x, y, z, s = 1) {
   const kind = r();
   const leaf = r() < 0.08 ? pick(U.autumn, r) : pick(U.leaf, r);
@@ -241,12 +241,12 @@ export function makeTree(r, scale = 1) {
   return g;
 }
 
-// arbusto redondo
+// round bush
 export function bakeBush(b, r, x, y, z, s = 1) {
   b.add(icoGeo(1, 0), pick([U.hedge, 0x7cb867, 0x5e9b52], r), x, y + 0.4 * s, z, 0, r() * 3, 0, 0.6 * s, 0.5 * s, 0.6 * s);
 }
 
-// macetero de flores (cajón de madera con flores de colores)
+// flower box (wooden crate with colourful flowers)
 export function bakeFlowerBed(b, r, x, y, z, w = 2, d = 0.9) {
   b.box(w, 0.4, d, U.woodDark, x, y + 0.2, z);
   b.box(w - 0.15, 0.08, d - 0.15, 0x6b4f3a, x, y + 0.42, z);
@@ -257,7 +257,7 @@ export function bakeFlowerBed(b, r, x, y, z, w = 2, d = 0.9) {
   }
 }
 
-// banco de parque mirando a +z
+// park bench facing +z
 export function bakeBench(b, x, y, z, ry = 0) {
   const c = Math.cos(ry), s = Math.sin(ry);
   const P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];

@@ -1,24 +1,25 @@
-// Personas de RSC City (v5): personajes 3D realistas con esqueleto y animaciones de verdad
-// (Quaternius «Ultimate Modular Men/Women», CC0) y una capa procedimental encima: zancada
-// ajustada a la velocidad (los pies no patinan), inclinación en curvas y acelerones, respiración,
-// mirar alrededor, gestos al esperar, sentarse a teclear, saludar, montar a caballo, empuñar
-// espada o pistola, disparar, recibir un tiro, morir y partirse en dos.
+// RSC City people (v5): realistic 3D characters with a skeleton and real animations
+// (Quaternius "Ultimate Modular Men/Women", CC0) and a procedural layer on top: stride
+// adjusted to the speed (feet do not slide), leaning in turns and bursts, breathing,
+// looking around, gestures while waiting, sitting down to type, waving, riding, holding
+// a sword or a gun, shooting, getting shot, dying and being cut in two.
 //
-// Todo lo propio del paquete de modelos vive en people/families.js. Nunca un robot: el agente
-// se identifica por el logo (Claude u OpenAI) en el pecho y el color de la ropa.
-// Antes de crear la primera persona hay que esperar a `loadPeople()`.
+// Everything specific to the model pack lives in people/families.js. Never a robot: the agent
+// is identified by the logo (Claude or OpenAI) on the chest and the colour of the clothes.
+// Wait for `loadPeople()` before creating the first person.
 import * as THREE from 'three';
 import { COLORS, rng, pick, hash, logoTexture } from './kit.js';
 import {
   loadPeople, peopleReady, cloneModel, cloneProp, cloneWeapon, tintedMaterial, assertReady,
   MODELS, MODEL_IDS, ROLE_MODELS, POOLS, AGENT_POOLS, findBone,
 } from './people/library.js';
+import { say } from './i18n.js';
 
 export { loadPeople, peopleReady };
 
 const PI = Math.PI;
-const SEAT_Y = 0.455; // altura de la articulación de la cadera sentado (unidades de persona)
-const FADE = 0.25; // fundido entre animaciones (s)
+const SEAT_Y = 0.455; // height of the hip joint when sitting (person units)
+const FADE = 0.25; // crossfade between animations (s)
 
 // ---------------------------------------------------------------------------------------
 // Looks: { model, tint, glasses, bag }
@@ -27,13 +28,13 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const num = (c) => (typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16) || 0);
 const TINTS = [0xd97757, 0x10a37f, 0x111827, 0xf4f4f5, 0x1e3a8a, 0x2563eb, 0x38bdf8, 0x0f766e, 0x16a34a, 0x84cc16, 0xfacc15, 0xf97316, 0xdc2626, 0xbe185d, 0xa855f7, 0x5b4636];
 const ch = (id, label) => ({ id, label });
-export const KIND_LABELS = { office: 'Oficina', citizen: 'Ciudad', worker: 'Trabajo', guard: 'Seguridad', space: 'Espacio', medieval: 'Medieval' };
+export const KIND_LABELS = { office: say('Office'), citizen: say('City'), worker: say('Work'), guard: say('Security'), space: say('Space'), medieval: 'Medieval' };
 
 export const LOOK_OPTIONS = {
-  model: { label: 'Personaje', choices: MODEL_IDS.map((id) => ({ ...ch(id, MODELS[id].label), kind: MODELS[id].kind, sex: MODELS[id].family === 'qf' ? 'f' : 'm' })) },
-  tint: { label: 'Color de la ropa', colors: TINTS.map(hex), none: 'Original' },
-  glasses: { label: 'Gafas', choices: [ch('none', 'Sin gafas'), ch('glasses', 'Gafas'), ch('sun', 'De sol')] },
-  bag: { label: 'Maleta', toggle: true },
+  model: { label: say('Character'), choices: MODEL_IDS.map((id) => ({ ...ch(id, MODELS[id].label), kind: MODELS[id].kind, sex: MODELS[id].family === 'qf' ? 'f' : 'm' })) },
+  tint: { label: say('Colour of the clothes'), colors: TINTS.map(hex), none: 'Original' },
+  glasses: { label: say('Glasses'), choices: [ch('none', say('No glasses')), ch('glasses', say('Glasses')), ch('sun', say('Sunglasses'))] },
+  bag: { label: say('Wheeled case'), toggle: true },
 };
 
 export const DEFAULT_PLAYER_LOOK = Object.freeze({ model: ROLE_MODELS.player, tint: null, glasses: 'none', bag: false });
@@ -50,7 +51,7 @@ function pickModel(r, weights) {
   return MODEL_IDS[MODEL_IDS.length - 1];
 }
 
-// look al azar (determinista con la semilla); theme: 'urban' | 'space' | 'mars' | 'medieval'
+// random look (deterministic with the seed); theme: 'urban' | 'space' | 'mars' | 'medieval'
 export function randomLook(seed = Math.random() * 1e9, theme = currentTheme(), { agent = false } = {}) {
   const r = rng(typeof seed === 'number' ? Math.floor(seed) : hash(String(seed)));
   const pools = agent ? AGENT_POOLS : POOLS;
@@ -63,7 +64,7 @@ export function randomLook(seed = Math.random() * 1e9, theme = currentTheme(), {
   };
 }
 
-// normaliza un look (y migra los de versiones anteriores: otro modelo, peinado, camiseta…)
+// normalises a look (and migrates those from earlier versions: another model, hairstyle, shirt…)
 export function normLook(look, seed = 'x') {
   const l = { ...DEFAULT_PLAYER_LOOK };
   if (!look || typeof look !== 'object') return l;
@@ -82,14 +83,14 @@ export function normLook(look, seed = 'x') {
 }
 
 // ---------------------------------------------------------------------------------------
-// Velocidad natural de cada animación de paso (para que los pies no patinen)
+// Natural speed of each step animation (so the feet do not slide)
 // ---------------------------------------------------------------------------------------
 const natCache = new Map();
 function naturalSpeed(clip, legName, hipPerson) {
   const key = clip.uuid + legName;
   let a = natCache.get(key);
   if (a == null) {
-    // ángulo total que barre el muslo (de delante a atrás) a lo largo del ciclo
+    // total angle the thigh sweeps (from front to back) along the cycle
     a = 0.6;
     const tr = clip.tracks.find((t) => t.name === legName + '.quaternion');
     if (tr) {
@@ -103,12 +104,12 @@ function naturalSpeed(clip, legName, hipPerson) {
     }
     natCache.set(key, a);
   }
-  // V = 4·L·sin(a/2)/T: en medio ciclo, el pie apoyado recorre 2·L·sin(a/2)
+  // V = 4·L·sin(a/2)/T: in half a cycle, the planted foot covers 2·L·sin(a/2)
   return (4 * hipPerson * Math.sin(Math.min(a / 2, 1.0))) / clip.duration || 1.5;
 }
 
 // ---------------------------------------------------------------------------------------
-// Sin reservar memoria en cada fotograma
+// No memory allocation on each frame
 // ---------------------------------------------------------------------------------------
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _wp = new THREE.Vector3(), _ws = new THREE.Vector3();
@@ -123,8 +124,8 @@ const logoMats = {};
 const logoMat = (p) => (logoMats[p] ||= new THREE.MeshBasicMaterial({ map: logoTexture(p), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
 const badgeGeos = new Map();
 
-// cuelga `obj` de un hueso para que quede en `pos` (unidades del archivo del modelo) mirando
-// hacia +Z del modelo, con la escala `scale` respecto al modelo
+// hangs `obj` from a bone so that it ends up at `pos` (units of the model file) facing
+// the model's +Z, with the scale `scale` relative to the model
 function attachAt(bone, model, obj, pos, scale = 1, rotY = 0) {
   model.updateMatrixWorld(true);
   _m.compose(pos, _q3.setFromEuler(_e.set(0, rotY, 0)), _ws.set(scale, scale, scale));
@@ -136,10 +137,10 @@ function attachAt(bone, model, obj, pos, scale = 1, rotY = 0) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Persona
+// Person
 // ---------------------------------------------------------------------------------------
-// dónde y cómo coge la espada del paquete la mano: la empuñadura en el origen y la hoja hacia +Y
-// (en el modelo la hoja va por +Z local de la malla y su punto más cercano al hueso es el pomo)
+// where and how the hand holds the pack's sword: the hilt at the origin and the blade towards +Y
+// (in the model the blade runs along the mesh's local +Z and its point nearest to the bone is the pommel)
 let _grip;
 function swordGrip() {
   if (_grip !== undefined) return _grip;
@@ -147,9 +148,9 @@ function swordGrip() {
   if (!w) return (_grip = null);
   const o = w.obj;
   const inv = o.quaternion.clone().invert();
-  const local = o.position.clone().negate().applyQuaternion(inv).divideScalar(o.scale.z || 1); // el hueso, en coordenadas de la espada
+  const local = o.position.clone().negate().applyQuaternion(inv).divideScalar(o.scale.z || 1); // the bone, in sword coordinates
   const hilt = new THREE.Vector3(0, 0, local.z).multiplyScalar(o.scale.z).applyQuaternion(o.quaternion).add(o.position);
-  const dir = Math.sign(-local.z) || 1; // la hoja sale hacia el lado contrario del pomo
+  const dir = Math.sign(-local.z) || 1; // the blade goes out on the opposite side from the pommel
   const q = o.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dir * Math.PI / 2));
   return (_grip = { parent: w.parent, position: hilt, quaternion: q });
 }
@@ -158,16 +159,16 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
   assertReady();
   const r = rng(hash(String(id)) ^ 0x5bd1e995);
 
-  // look: el que nos dan, o uno al azar; los agentes visten el color de su proveedor
+  // look: the one given, or a random one; agents wear the colour of their provider
   let L;
   if (look) L = normLook(look, id);
-  else if (cap != null) { // policía
+  else if (cap != null) { // police
     const list = ROLE_MODELS.police;
     L = { model: list[Math.floor(r() * list.length)], tint: null, glasses: 'none', bag: false };
-  } else if (shirtColor != null) { // peatón
+  } else if (shirtColor != null) { // pedestrian
     L = randomLook(id);
     if (r() < 0.6) L.tint = hex(num(shirtColor));
-  } else { // agente
+  } else { // agent
     L = randomLook(id, currentTheme(), { agent: true });
     L.tint = hex(provider === 'codex' ? COLORS.codex : COLORS.claude);
     L.bag = false;
@@ -176,11 +177,11 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
   const rig = cloneModel(L.model);
   const fam = rig.fam, A = fam.adapter || {}, meta = rig.meta;
   const height = look || cap != null ? 1 : 0.96 + r() * 0.08;
-  const K = (fam.height / meta.height) * height; // unidades del archivo → unidades de persona
+  const K = (fam.height / meta.height) * height; // file units → person units
   const hipStand = meta.hip * K;
 
   const root = new THREE.Group();
-  const body = new THREE.Group(); // capa procedimental: altura e inclinación
+  const body = new THREE.Group(); // procedural layer: height and leaning
   root.add(body);
   const model = rig.scene;
   model.scale.setScalar(K);
@@ -192,9 +193,9 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
   const B = rig.bones;
   const bones = rig.allBones;
   const bind = bones.map((b) => ({ q: b.quaternion.clone(), p: b.position.clone() }));
-  // three solo escribe un hueso si su valor ha cambiado desde el fotograma anterior. Como aquí cada
-  // fotograma se retocan los huesos (capas, posturas), antes de cada mezclador se deja lo que él pintó
-  // la última vez: así, en los tramos quietos de un clip (la caída al morir) no vuelve la postura de reposo
+  // three only writes a bone if its value changed since the previous frame. As the bones are retouched here on every
+  // frame (layers, poses), before each mixer we leave what it painted
+  // the last time: that way, in the still stretches of a clip (the fall when dying) the rest pose does not come back
   const pose0 = () => bind.map((b) => ({ q: b.q.clone(), p: b.p.clone() }));
   const runMixer = (mx, last, step) => {
     for (let i = 0; i < bones.length; i++) { bones[i].quaternion.copy(last[i].q); bones[i].position.copy(last[i].p); }
@@ -208,7 +209,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
   const legIdx = [bones.indexOf(B.legR), bones.indexOf(B.legL)];
   const lowerLegIdx = [bones.indexOf(rig.chains.shinR?.[0]), bones.indexOf(rig.chains.shinL?.[0])];
 
-  // --- logo del proveedor en el pecho y la espalda ---
+  // --- provider logo on the chest and the back ---
   if (logo && B.chest && fam.badge && isFinite(meta.chest.z)) {
     const sz = fam.badge.size;
     if (!badgeGeos.has(sz)) badgeGeos.set(sz, new THREE.PlaneGeometry(1, 1));
@@ -217,12 +218,12 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     attachAt(B.chest, model, new THREE.Mesh(badgeGeos.get(sz), lm), _v.set(c.x * 0.38, c.y + meta.floor, c.z + 0.004), s);
     attachAt(B.chest, model, new THREE.Mesh(badgeGeos.get(sz), lm), _v.set(0, c.y + meta.floor + 0.02, c.back - 0.004), s * 1.3, PI);
   }
-  // --- gafas (de otro paquete: se escalan al ancho de la cara) ---
+  // --- glasses (from another pack: scaled to the width of the face) ---
   if (L.glasses !== 'none' && B.head && isFinite(meta.face.z)) {
     const g = cloneProp(L.glasses === 'sun' ? 'sun' : 'glasses');
     if (g) attachAt(B.head, model, g, _v.set(0, meta.face.y + meta.floor - meta.face.w * 0.1, meta.face.z - meta.face.w * 0.28), (meta.face.w * 1.02) / 0.33);
   }
-  // --- maleta con ruedas detrás, a la izquierda (tira de ella con la mano izquierda) ---
+  // --- wheeled case behind, on the left (pulled with the left hand) ---
   let bag = null;
   if (L.bag) {
     bag = cloneProp('bag');
@@ -233,14 +234,14 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       root.add(bag);
     }
   }
-  // mano derecha: un grupo en unidades de persona, +Y del arma a lo largo de la hoja (katana)
+  // right hand: a group in person units, weapon's +Y along the blade (katana)
   const handR = new THREE.Group();
   const gripBone = B.grip || B.handR;
   if (gripBone) {
     model.updateMatrixWorld(true);
     gripBone.getWorldScale(_ws);
     handR.scale.setScalar(1 / (_ws.x || 1));
-    // misma orientación que la espada del paquete en la mano, con la hoja hacia +Y
+    // same orientation as the pack's sword in the hand, with the blade towards +Y
     const g = swordGrip();
     if (g && g.parent === gripBone.name) { handR.position.copy(g.position); handR.quaternion.copy(g.quaternion); }
     gripBone.add(handR);
@@ -250,7 +251,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
   root.scale.setScalar(s);
   root.traverse((o) => { o.userData.personId = id; });
 
-  // --- animación ---
+  // --- animation ---
   const C = fam.clips;
   const clipOf = (logical) => (typeof C[logical] === 'string' ? rig.clips[C[logical]] : null) || rig.clips[logical] || null;
   const mixer = new THREE.AnimationMixer(model);
@@ -277,13 +278,13 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     next.reset();
     next.timeScale = ts;
     next.setEffectiveWeight(1);
-    if (!once) next.time = r() * clip.duration; // nadie va al paso del de al lado
+    if (!once) next.time = r() * clip.duration; // nobody walks in step with the one next to them
     next.play();
     if (base && fade > 0) base.crossFadeTo(next, fade, false);
     else if (base) base.stop();
     base = next;
   }
-  // capas que se funden por huesos: armas (brazo), saludo (medio cuerpo) y gestos sueltos
+  // layers blended by bones: weapons (arm), wave (upper body) and single gestures
   const saved = bones.map(() => ({ q: new THREE.Quaternion(), p: new THREE.Vector3() }));
   const save = () => { for (let i = 0; i < bones.length; i++) { saved[i].q.copy(bones[i].quaternion); saved[i].p.copy(bones[i].position); } };
   const blend = (mask, e) => {
@@ -294,7 +295,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       bones[i].position.lerpVectors(saved[i].p, bones[i].position, e);
     }
   };
-  // capa continua (en bucle): una por persona, se crea al usarla
+  // continuous layer (looping): one per person, created on first use
   let layerMx = null, layerAct = null, layerName = '';
   function layer(name, mask, w, step) {
     if (!name || w <= 0.001) return;
@@ -311,7 +312,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     runMixer(layerMx, layerOut, step);
     blend(mask, w);
   }
-  // capa de una sola vez (ataque, disparo, tiro recibido, gesto)
+  // one-shot layer (attack, shot, being hit, gesture)
   let mixer2 = null, over = null;
   function playOver(clip, { mask = allMask, ts = 1, fadeIn = 0.08, fadeOut = 0.18, kind = 'once' } = {}) {
     if (!clip) return 0;
@@ -323,7 +324,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     return over.dur;
   }
 
-  // apuntar un hueso (cadena del adaptador) hacia una dirección del modelo, con un peso
+  // aim a bone (chain of the adapter) in a direction of the model, with a weight
   const modelQ = new THREE.Quaternion();
   function aim(name, x, y, z, w) {
     const c = rig.chains[name];
@@ -331,18 +332,18 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     const [bone, child] = c;
     bone.updateWorldMatrix(true, false);
     bone.matrixWorld.decompose(_wp, _wq, _ws);
-    // dirección actual (mundo): hacia el hijo o, si no hay, el eje +Y del hueso (convención de Blender)
+    // current direction (world): towards the child or, if there is none, the bone's +Y axis (Blender convention)
     if (child) _v.copy(child.position).multiply(_ws); else _v.set(0, 1, 0);
     _v.applyQuaternion(_wq).normalize();
-    _v2.set(x, y, z).normalize().applyQuaternion(modelQ); // dirección pedida (mundo)
+    _v2.set(x, y, z).normalize().applyQuaternion(modelQ); // requested direction (world)
     _q.setFromUnitVectors(_v, _v2);
     _q2.identity().slerp(_q, Math.min(1, w));
-    _q3.copy(_q2).multiply(_wq); // nueva orientación en el mundo
+    _q3.copy(_q2).multiply(_wq); // new orientation in the world
     bone.parent.getWorldQuaternion(_pq).invert();
     bone.quaternion.copy(_pq.multiply(_q3));
   }
 
-  const seatDrop = Math.max(0.02, hipStand - SEAT_Y); // cuánto baja la cadera al sentarse (unidades locales)
+  const seatDrop = Math.max(0.02, hipStand - SEAT_Y); // how far the hips go down when sitting (local units)
   const natWalk = clipOf('walk') ? naturalSpeed(clipOf('walk'), B.legL?.name, hipStand) : 1.5;
   const natRun = clipOf('run') ? naturalSpeed(clipOf('run'), B.legL?.name, hipStand) : 4;
   let attacking = false, splitParts = null, dead = false, deadUntil = 0, air = false, now = 0, lastPoseCall = 0;
@@ -357,23 +358,23 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
   const person = {
     id, provider, root, body, handR, look: L, model: L.model,
     legs: [B.legR, B.legL], arms: [B.armR, B.armL], headG: B.head,
-    seatDrop, // cuánto baja la cadera al sentarse o montar (en unidades locales; multiplicar por root.scale)
+    seatDrop, // how far the hips go down when sitting or riding (in local units; multiply by root.scale)
     pose: 'stand', // stand | walk | run | sit | ride
     action: 'idle', // typing | hand | idle
     handColor: null,
     phase: r() * 10,
     walkSpeed: 1.6 + r() * 0.4,
-    speed: 0, // velocidad medida sobre el suelo (unidades del padre por segundo)
+    speed: 0, // speed measured over the ground (parent units per second)
     path: null,
     onArrive: null,
     isSplit: false,
-    lookTarget: null, // THREE.Vector3 del mundo: si lo pones, la cabeza lo sigue
+    lookTarget: null, // THREE.Vector3 in the world: if you set it, the head follows it
     get attacking() { return attacking; },
     get dead() { return dead; },
     get holding() { return heldKind; },
     setPose(pose, action = 'idle') {
-      // levantarse de la muerte: un setPose suelto (el de reaparecer) tras la caída. Las llamadas de
-      // cada fotograma de un bucle que siga corriendo no lo levantan; restore() o revive() siempre
+      // getting up from death: a single setPose (the respawn one) after the fall. The calls made on
+      // every frame by a loop that is still running do not lift it; restore() or revive() always do
       const t = performance.now() / 1000;
       if (dead && now >= deadUntil && t - lastPoseCall > 0.3) { dead = false; baseKey = ''; }
       lastPoseCall = t;
@@ -385,14 +386,14 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       this.onArrive = onArrive;
       this.setPose('walk');
     },
-    // animación suelta encima de la actual (nombre lógico — 'attack', 'shoot', 'hit', 'wave'… — o del clip)
+    // single animation on top of the current one (logical name — 'attack', 'shoot', 'hit', 'wave'… — or of the clip)
     playOnce(name, { speed: ts = 1, upper } = {}) {
       const moving = this.pose === 'walk' || this.pose === 'run';
       const up = upper ?? (moving || this.pose === 'sit' || this.pose === 'ride');
       return playOver(clipOf(name) || rig.clips[name], { mask: up ? upperMask : allMask, ts });
     },
     setAir(on) { air = !!on; },
-    // empuñar: 'sword' | 'gun' | null (handR sigue libre para objetos propios, p. ej. la katana)
+    // hold: 'sword' | 'gun' | null (handR stays free for our own objects, e.g. the katana)
     hold(kind) {
       if (heldObj) { heldObj.parent?.remove(heldObj); heldObj = null; }
       heldKind = kind || null;
@@ -412,13 +413,13 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       const moving = this.pose === 'walk' || this.pose === 'run';
       return playOver(clipOf('shoot'), { mask: moving ? armRMask : upperMask, ts: 1.4, fadeIn: 0.03, fadeOut: 0.1, kind: 'shoot' }) > 0;
     },
-    // le alcanza un disparo o un golpe: devuelve lo que dura la reacción (s)
+    // hit by a shot or a blow: returns how long the reaction lasts (s)
     hit() {
       if (dead) return 0;
       const moving = this.pose === 'walk' || this.pose === 'run';
       return playOver(clipOf('hit'), { mask: moving ? upperMask : allMask, ts: 1.3, fadeIn: 0.04, fadeOut: 0.15, kind: 'hit' });
     },
-    // cae muerto; devuelve lo que dura la caída (s). Después restore()/revive() (o un setPose suelto) lo levantan
+    // falls dead; returns how long the fall lasts (s). Then restore()/revive() (or a single setPose) lift it
     die() {
       if (dead) return 0;
       if (over) { over.action.stop(); over = null; }
@@ -433,7 +434,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       return d;
     },
     revive() { dead = false; baseKey = ''; },
-    // corte de dibujos animados: dos mitades sueltas en el padre de root, con la misma posición en el mundo
+    // cartoon cut: two loose halves in root's parent, at the same position in the world
     split() {
       const parent = root.parent;
       if (!parent || this.isSplit) return null;
@@ -443,10 +444,10 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         const c = cloneModel(L.model);
         c.meshes.forEach((m, i) => { m.material = rig.meshes[i].material; });
         c.allBones.forEach((b, i) => { b.quaternion.copy(bones[i].quaternion); b.position.copy(bones[i].position); });
-        // la mitad que no toca se encoge hasta desaparecer (piernas fuera o tronco fuera)
+        // the half that is not wanted shrinks until it disappears (legs off or torso off)
         if (keepUpper) { c.bones.legL?.scale.setScalar(1e-4); c.bones.legR?.scale.setScalar(1e-4); for (const [, f] of c.feet) f.scale.setScalar(1e-4); }
         else c.bones.spine?.scale.setScalar(1e-4);
-        // el grupo pivota en la cintura para que gire como antes
+        // the group pivots at the waist so it spins as before
         const g = new THREE.Group();
         (B.spine || model).getWorldPosition(_wp);
         parent.worldToLocal(g.position.copy(_wp));
@@ -479,7 +480,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     },
     update(dt, t) {
       now = t;
-      // movimiento por un camino
+      // movement along a path
       if (this.path && this.path.length) {
         const target = this.path[0];
         const pos = root.position;
@@ -506,11 +507,11 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       }
       if (this.isSplit || dt <= 0) return;
 
-      // velocidad y giro medidos (vale igual si nos mueve play.js o el camino)
+      // measured speed and turn (it works the same whether play.js or the path moves us)
       const p = root.position;
       if (hasLast) {
         const d = Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
-        const inst = d > 3 ? speed : d / dt; // un salto de sitio no es correr
+        const inst = d > 3 ? speed : d / dt; // jumping to another place is not running
         const prev = speed;
         speed = damp(speed, inst, Math.min(1, dt * 8));
         accel = damp(accel, (speed - prev) / dt, Math.min(1, dt * 4));
@@ -519,7 +520,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       lastPos.copy(p); lastYaw = root.rotation.y; hasLast = true;
       this.speed = speed;
 
-      // fuera de cámara: se anima a saltos (4 veces por segundo)
+      // off camera: animated in steps (4 times per second)
       const vis = seen; seen = false;
       lazyT += dt;
       if (!vis && lazyT < 0.25) return;
@@ -528,9 +529,9 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       const k = Math.min(1, step * 8);
       const T = t + this.phase;
 
-      // --- animación base según la postura ---
+      // --- base animation by pose ---
       const sc = root.scale.x || 1;
-      const v = speed / sc; // en unidades de persona
+      const v = speed / sc; // in person units
       const pose = dead ? 'dead' : this.pose;
       const moving = pose === 'walk' || pose === 'run';
       const sitting = pose === 'sit', riding = pose === 'ride';
@@ -539,7 +540,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         const run = pose === 'run';
         playBase(run ? 'run' : 'walk');
         const nat = run ? natRun : natWalk;
-        const vv = v < 0.05 ? this.walkSpeed * (run ? 2.2 : 1) : v; // le han dicho que ande y no se mueve
+        const vv = v < 0.05 ? this.walkSpeed * (run ? 2.2 : 1) : v; // told to walk, and it is not moving
         const ratio = vv / nat;
         amp = Math.min(1, Math.max(0.5, Math.sqrt(ratio)));
         if (base) base.timeScale = Math.min(2.2, Math.max(0.5, ratio / amp));
@@ -549,15 +550,15 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         if (base) base.timeScale = 0.85 + ((this.phase * 13) % 1) * 0.3;
       }
 
-      // los huesos vuelven a reposo y el mezclador pinta encima
+      // the bones go back to rest and the mixer paints on top
       runMixer(mixer, baseOut, step);
-      // andar despacio = zancadas más cortas (muslo y rodilla hacia la postura de reposo)
+      // walking slowly = shorter strides (thigh and knee towards the rest pose)
       if (amp < 0.999) {
         for (const i of legIdx) if (i >= 0) bones[i].quaternion.slerp(bind[i].q, (1 - amp) * 0.6);
         for (const i of lowerLegIdx) if (i >= 0) bones[i].quaternion.slerp(bind[i].q, (1 - amp) * 0.3);
       }
 
-      // --- capas: arma en la mano y saludo ---
+      // --- layers: weapon in the hand and wave ---
       const alive = pose !== 'dead';
       const holdsSomething = !!heldKind || handR.children.length > 0;
       holdW = damp(holdW, holdsSomething && alive && !sitting && !riding ? 1 : 0, Math.min(1, step * 8));
@@ -565,7 +566,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       if (holdW > 0.001) layer(fam.clips.hold?.[heldKind || 'sword'], moving ? armRMask : upperMask, holdW, step);
       else if (handW > 0.001) layer(clipOf('wave')?.name, upperMask, handW, step);
 
-      // --- capa de una sola vez ---
+      // --- one-shot layer ---
       if (over) {
         over.t += step;
         save();
@@ -575,7 +576,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         if (over.t >= over.dur) { over.action.stop(); if (over.kind === 'attack') attacking = false; over = null; }
       } else attacking = false;
 
-      // --- posturas dibujadas: sentarse, teclear, montar, saltar, tirar de la maleta ---
+      // --- drawn poses: sitting, typing, riding, jumping, pulling the case ---
       sitW = damp(sitW, sitting ? 1 : 0, k);
       rideW = damp(rideW, riding ? 1 : 0, k);
       airW = damp(airW, air && alive && !riding ? 1 : 0, Math.min(1, step * 10));
@@ -590,7 +591,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         if (rideW > 0.001) A.ride?.(aim, rideW, T);
         if (airW > 0.001) A.air?.(aim, airW, T);
         if (bagW > 0.001 && !over) A.bag?.(aim, bagW, T);
-        // pies con IK (cuelgan de la raíz): al final de la espinilla doblada
+        // feet with IK (they hang from the root): at the end of the bent shin
         const fw = Math.max(sitW, rideW, airW);
         if (fw > 0.001) model.getWorldScale(_v2);
         const msc = _v2.x;
@@ -604,7 +605,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         }
       }
 
-      // mirar alrededor: un objetivo nuevo cada pocos segundos (o lo que le digan que mire)
+      // looking around: a new target every few seconds (or whatever it is told to look at)
       lookT -= step;
       if (lookT <= 0) {
         const range = pose === 'stand' ? 0.7 : pose === 'walk' ? 0.35 : sitting ? (this.action === 'typing' ? 0.15 : 0.55) : 0.2;
@@ -629,10 +630,10 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         addRot(B.chest, Math.sin(T * (pose === 'run' ? 5 : 1.6)) * (pose === 'stand' || sitting ? 0.02 : 0.01), 0, 0);
       }
 
-      // --- cuerpo: altura sentado/montado e inclinación en curvas y acelerones ---
+      // --- body: height when sitting/riding and leaning in turns and bursts ---
       let bodyY = 0;
       if ((sitting || riding) && B.legL) {
-        // dónde queda la cadera con esta animación → el cuerpo sube o baja hasta el asiento
+        // where the hips end up with this animation → the body goes up or down to the seat
         B.legL.updateWorldMatrix(true, false);
         _v.setFromMatrixPosition(B.legL.matrixWorld);
         body.worldToLocal(_v);
@@ -647,7 +648,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       body.rotation.x = lean;
       body.rotation.z = bank;
 
-      // de pie y sin nada que hacer: de vez en cuando un gesto
+      // standing with nothing to do: a gesture now and then
       if (pose === 'stand' && !over && this.action !== 'hand' && !holdsSomething && C.fidgets?.length) {
         fidgetT -= step;
         if (fidgetT <= 0) {

@@ -1,10 +1,10 @@
-// La vida de la calle en la vista de la ciudad (y lo fijo, también a pie en el modo juego):
-// peatones por las aceras, gente que corre, que pasea al perro, sentada en bancos y terrazas,
-// corrillos charlando, vendedores en sus puestos, repartidores, bicis, un autobús que para en
-// sus paradas, un tren elevado, pájaros o drones y, en el estadio, partido.
+// Street life in the city view (and the fixed parts, also on foot in play mode):
+// pedestrians on the pavements, people running, walking the dog, sitting on benches and terraces,
+// groups chatting, sellers at their stalls, couriers, bikes, a bus that stops at
+// its stops, an elevated train, birds or drones and, in the stadium, a match.
 //
-// Rendimiento: las personas se animan a saltos según el zoom (lejos = 1 de cada 3 fotogramas)
-// y la distancia en el modo juego; los pájaros y el público van instanciados; todo tiene tope.
+// Performance: people are animated in steps depending on the zoom (far = 1 of every 3 frames)
+// and on the distance in play mode; birds and crowd are instanced; everything has a cap.
 import * as THREE from 'three';
 import { T } from './theme.js';
 import { createPerson, randomLook } from './person.js';
@@ -12,18 +12,19 @@ import { rng, pick, mat, neon } from './kit.js';
 import { Baker, boxGeo, icoGeo, coneGeo } from './themes/urban/parts.js';
 import { makeVehicle } from './themes/urban/vehicles.js';
 import { pal } from './districts.js';
+import { say } from './i18n.js';
 
-const SCALE = 1.25; // como los peatones del modo juego
+const SCALE = 1.25; // like the pedestrians in play mode
 const Y0 = 0.26;
 const _v = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export const LIFE_LEVELS = { pocos: { k: 0.3, label: 'Pocos' }, medio: { k: 0.6, label: 'Medio' }, muchos: { k: 1, label: 'Muchos' } };
-const LIFE_ALIAS = { low: 'pocos', mid: 'medio', high: 'muchos' };
+export const LIFE_LEVELS = { few: { k: 0.3, label: say('Few') }, medium: { k: 0.6, label: say('Medium') }, many: { k: 1, label: say('Many') } };
+const LIFE_ALIAS = { low: 'few', mid: 'medium', high: 'many', pocos: 'few', medio: 'medium', muchos: 'many' }; // short names, and those of earlier versions
 export function lifeLevel() {
-  let v = new URLSearchParams(location.search).get('life') || localStorage.getItem('rsc-life') || 'medio';
+  let v = new URLSearchParams(location.search).get('life') || localStorage.getItem('rsc-life') || 'medium';
   v = LIFE_ALIAS[v] || v;
-  return LIFE_LEVELS[v] ? v : 'medio';
+  return LIFE_LEVELS[v] ? v : 'medium';
 }
 
 export function createLife(city, ctx, data) {
@@ -34,18 +35,18 @@ export function createLife(city, ctx, data) {
   const P = pal();
   const theme = T.id;
   let frame = 0, playing = false;
-  let zoomK = 1; // 1 = cada fotograma; 2-3 = a saltos
+  let zoomK = 1; // 1 = every frame; 2-3 = in steps
   const camPos = new THREE.Vector3();
-  const all = []; // todas las personas de la vida { person, kind, ... }
+  const all = []; // all the people in the street { person, kind, ... }
 
   function person(seed, extra = {}) {
-    const p = createPerson('vida-' + seed, 'claude', { look: randomLook(seed * 7919 + 13, theme), logo: false, ...extra });
+    const p = createPerson('life-' + seed, 'claude', { look: randomLook(seed * 7919 + 13, theme), logo: false, ...extra });
     p.root.scale.setScalar(SCALE);
     p.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     group.add(p.root);
     return p;
   }
-  // animar a saltos: devuelve true si a esta persona le toca este fotograma
+  // animate in steps: returns true if this person gets this frame
   function tick(a, dt, t) {
     a.acc = (a.acc || 0) + dt;
     let k = zoomK;
@@ -58,7 +59,7 @@ export function createLife(city, ctx, data) {
     a.acc = 0;
   }
 
-  // ---------- aceras: la misma rejilla que usan los peatones del modo juego ----------
+  // ---------- pavements: the same grid the play mode pedestrians use ----------
   const LX = [], LZ = [];
   for (let k = 0; k <= city.n; k++) LX.push(city.roadX(k) - city.SIDE, city.roadX(k) + city.SIDE);
   for (let k = 0; k <= city.m; k++) LZ.push(city.roadZ(k) - city.SIDE, city.roadZ(k) + city.SIDE);
@@ -70,9 +71,9 @@ export function createLife(city, ctx, data) {
     if (a.ix < LX.length - 1) opts.push([a.ix + 1, a.iz]);
     if (a.iz > 0) opts.push([a.ix, a.iz - 1]);
     if (a.iz < LZ.length - 1) opts.push([a.ix, a.iz + 1]);
-    // el campus de la sede no se cruza: se rodea
+    // nobody crosses the HQ campus: they go round it
     for (let i = opts.length - 1; i >= 0; i--) if (offLimits(opts[i][0], opts[i][1])) opts.splice(i, 1);
-    // sigue recto casi siempre
+    // it almost always goes straight on
     const straight = opts.find(([x, z]) => x - a.ix === a.dx && z - a.iz === a.dz && (a.dx || a.dz));
     const [ix, iz] = straight && r() < 0.7 ? straight : pick(opts, r);
     a.dx = ix - a.ix; a.dz = iz - a.iz;
@@ -84,7 +85,7 @@ export function createLife(city, ctx, data) {
     for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.abs(LX[i] - p.x) + Math.abs(LZ[j] - p.z); if (d < bd && !offLimits(i, j)) { bd = d; bi = i; bj = j; } }
     return [bi, bj];
   }
-  // a medio camino entre dos nodos (que no aparezcan todos en las esquinas)
+  // halfway between two nodes (so they do not all appear on the corners)
   function placeOnWalk(a) {
     do { a.ix = Math.floor(r() * LX.length); a.iz = Math.floor(r() * LZ.length); } while (offLimits(a.ix, a.iz));
     a.dx = 0; a.dz = 0;
@@ -103,11 +104,11 @@ export function createLife(city, ctx, data) {
   }
 
   const cells = city.n * city.m;
-  // cuántos vecinos: botón «Vecinos» (pocos · medio · muchos), guardado en localStorage; ?life= lo fuerza
+  // how many neighbours: "Neighbours" button (few · medium · many), kept in localStorage; ?life= forces it
   const q = LIFE_LEVELS[lifeLevel()]?.k ?? 0.6;
   const cap = (x) => Math.max(0, Math.round(x * q));
 
-  // ---------- peatones, corredores y paseadores de perros ----------
+  // ---------- pedestrians, runners and dog walkers ----------
   const walkers = [];
   const nWalk = cap(Math.min(80, 20 + cells * 0.5));
   const nJog = cap(Math.min(7, 2 + cells * 0.04));
@@ -124,7 +125,7 @@ export function createLife(city, ctx, data) {
     all.push(a);
   }
 
-  // perro low poly: cuerpo, cabeza, orejas, cola y cuatro patas que se mueven
+  // low poly dog: body, head, ears, tail and four moving legs
   function makeDog(rr) {
     const col = pick([0x8a5a34, 0xd9b48a, 0x2b2522, 0xf2ead8, 0xb07a46, 0x6b6b6b], rr);
     const m = mat(col), dark = mat(0x2b2522);
@@ -151,10 +152,10 @@ export function createLife(city, ctx, data) {
   }
   function updateDog(a, dt, t) {
     const d = a.dog, root = a.person.root;
-    // va un poco por delante y a un lado de su dueño, olisqueando
+    // it goes a bit ahead and to one side of its owner, sniffing around
     const yaw = root.rotation.y;
     const want = _v.set(Math.sin(yaw) * 1.2 + Math.cos(yaw) * 0.6, 0, Math.cos(yaw) * 1.2 - Math.sin(yaw) * 0.6).add(root.position);
-    // recién colocado o su dueño ha reaparecido lejos: el perro va con él (nada de correas kilométricas)
+    // just placed, or its owner reappeared far away: the dog goes along (no mile-long leads)
     if (!d.placed || d.g.position.distanceToSquared(want) > 36) { d.g.position.copy(want); d.placed = true; }
     const dx = want.x - d.g.position.x, dz = want.z - d.g.position.z, dist = Math.hypot(dx, dz);
     const sp = Math.min(6, dist * 3);
@@ -164,14 +165,14 @@ export function createLife(city, ctx, data) {
     const sw = Math.sin(d.phase) * Math.min(0.7, 0.15 + sp * 0.25);
     d.legs[0].rotation.x = sw; d.legs[3].rotation.x = sw; d.legs[1].rotation.x = -sw; d.legs[2].rotation.x = -sw;
     d.tail.rotation.y = Math.sin(t * 12 + d.phase) * 0.6;
-    // correa: de la mano al collar
+    // lead: from the hand to the collar
     const pos = d.leash.geometry.attributes.position;
     pos.setXYZ(0, root.position.x + Math.cos(yaw) * 0.35, Y0 + 1.15, root.position.z - Math.sin(yaw) * 0.35);
     pos.setXYZ(1, d.g.position.x + Math.sin(d.g.rotation.y) * 0.45, Y0 + 0.75, d.g.position.z + Math.cos(d.g.rotation.y) * 0.45);
     pos.needsUpdate = true;
   }
 
-  // ---------- sentados en bancos y terrazas ----------
+  // ---------- sitting on benches and terraces ----------
   const sitters = [];
   const seats = data.seats;
   const nSit = cap(Math.min(30, Math.round(seats.length * 0.6)));
@@ -193,7 +194,7 @@ export function createLife(city, ctx, data) {
     a.person.setPose('sit', 'idle');
   }
 
-  // ---------- corrillos charlando ----------
+  // ---------- groups chatting ----------
   const groups = [];
   for (const sp of data.spots) {
     if (groups.length >= cap(9)) break;
@@ -213,7 +214,7 @@ export function createLife(city, ctx, data) {
     groups.push({ center: c.clone().setY(Y0 + 1.6), members });
   }
 
-  // ---------- vendedores (con carrito en las plazas) y clientes ----------
+  // ---------- sellers (with a cart in the squares) and customers ----------
   const vendors = [];
   for (const v of data.vendors) {
     if (vendors.length >= cap(12)) break;
@@ -224,9 +225,9 @@ export function createLife(city, ctx, data) {
     p.setPose('stand');
     const a = { person: p, kind: 'vendor', slot: vendors.length % 6, home: v.pos.clone(), yaw: v.yaw, call: 3 + r() * 8 };
     vendors.push(a); all.push(a);
-    // en las plazas (no en el mercado) el puesto es un carrito
+    // in the squares (not in the market) the stall is a cart
     if (!v.stall) group.add(cart(v.pos, v.yaw));
-    // un cliente delante a veces
+    // sometimes a customer in front
     if (r() < 0.6) {
       const c = person(seed++);
       const f = new THREE.Vector3(Math.sin(v.yaw), 0, Math.cos(v.yaw));
@@ -260,9 +261,9 @@ export function createLife(city, ctx, data) {
     return m;
   }
 
-  // ---------- bicis (o patinetes flotantes en el espacio) por los carriles de las calles ----------
+  // ---------- bikes (or hover scooters in space) along the street lanes ----------
   const bikes = [];
-  const LANE_B = 2.4; // por el borde derecho del carril
+  const LANE_B = 2.4; // along the right edge of the lane
   const nBike = theme === 'medieval' ? 0 : cap(Math.min(6, 2 + cells * 0.04));
   for (let i = 0; i < nBike; i++) {
     const p = person(seed++);
@@ -317,14 +318,14 @@ export function createLife(city, ctx, data) {
     a.prev = a.from; a.from = nx;
   }
 
-  // ---------- autobús (o diligencia) que da la vuelta al campus y para en sus paradas ----------
+  // ---------- bus (or stagecoach) going round the campus and stopping at its stops ----------
   let bus = null;
   const stops = [];
   {
     const c = city.core;
     const LANE = 1.4;
     const corners = [[c.minX, c.minZ], [c.maxX, c.minZ], [c.maxX, c.maxZ], [c.minX, c.maxZ]].map(([x, z]) => new THREE.Vector3(x, 0, z));
-    // por la derecha: desplazar cada lado hacia su derecha
+    // on the right: shift each side towards its right
     const path = [];
     for (let i = 0; i < 4; i++) {
       const a0 = corners[(i + 3) % 4], a1 = corners[i], a2 = corners[(i + 1) % 4];
@@ -335,7 +336,7 @@ export function createLife(city, ctx, data) {
     const segs = path.map((p, i) => ({ a: p, b: path[(i + 1) % 4] }));
     let total = 0;
     for (const s of segs) { s.len = s.a.distanceTo(s.b); s.s0 = total; total += s.len; }
-    // paradas a mitad de cada lado, con marquesina en la acera de la derecha
+    // stops halfway along each side, with a shelter on the right-hand pavement
     for (const s of segs) {
       const dir = s.b.clone().sub(s.a).normalize(), right = new THREE.Vector3(-dir.z, 0, dir.x);
       const at = s.s0 + s.len * 0.5 + 4;
@@ -382,7 +383,7 @@ export function createLife(city, ctx, data) {
     const g = new THREE.Group();
     const b = new Baker();
     if (theme === 'medieval') {
-      // diligencia tirada por un caballo
+      // stagecoach pulled by a horse
       const horse = T.vehicle(r);
       horse.position.z = 2.4;
       g.add(horse);
@@ -409,7 +410,7 @@ export function createLife(city, ctx, data) {
   };
   bus.mover = { x: 0, z: 0, hx: 1.3, hz: 1.3 };
 
-  // ---------- tren elevado (no en el medieval): viaducto una manzana por detrás del campus ----------
+  // ---------- elevated train (not in medieval): viaduct one block behind the campus ----------
   let train = null;
   if (theme !== 'medieval') {
     const z = city.roadZ(city.E - 1), x0 = city.roadX(0) - 4, x1 = city.roadX(city.n) + 4, H = 7.2;
@@ -424,7 +425,7 @@ export function createLife(city, ctx, data) {
       b.box(2.4, 0.5, 1.0, beam, x, H - 0.55, z);
       pillars.push({ circle: true, x, z, r: 0.5 });
     }
-    // dos estaciones con andén y marquesina
+    // two stations with platform and canopy
     const stations = [city.roadX(Math.floor(city.n * 0.3)) + 14, city.roadX(Math.ceil(city.n * 0.7)) - 14];
     for (const sx of stations) {
       b.box(9, 0.3, 1.6, beam, sx, H + 0.2, z - 2.1);
@@ -456,7 +457,7 @@ export function createLife(city, ctx, data) {
     train = { g: tb, x0: x0 + 10, x1: x1 - 10, dir: 1, speed: 0, wait: 0, stations, z };
   }
 
-  // ---------- pájaros (o drones en el espacio y en Marte) en bandadas ----------
+  // ---------- birds (or drones in space and on Mars) in flocks ----------
   const flocks = [];
   {
     const drone = theme === 'space' || theme === 'mars';
@@ -502,7 +503,7 @@ export function createLife(city, ctx, data) {
     if (flocks.lights) { flocks.lights.count = kl; flocks.lights.instanceMatrix.needsUpdate = true; }
   }
 
-  // ---------- jugadores en el estadio ----------
+  // ---------- players in the stadium ----------
   const players = [];
   if (data.pitch) {
     const pt = data.pitch;
@@ -515,7 +516,7 @@ export function createLife(city, ctx, data) {
     }
   }
 
-  // ---------- repartidores: un vehículo para, alguien lleva un paquete al portal y vuelve ----------
+  // ---------- couriers: a vehicle stops, someone takes a parcel to the door and comes back ----------
   let deliveryCd = 6, delivery = null;
   function updateDelivery(dt) {
     if (playing) return;
@@ -552,8 +553,8 @@ export function createLife(city, ctx, data) {
   }
   let deliveryGuy = null;
 
-  // ---------- en el modo juego: los que se pueden atropellar o asustar ----------
-  // (los que andan los esconde el modo juego: allí ya hay peatones con los que chocar)
+  // ---------- in play mode: those you can run over or scare ----------
+  // (play mode hides the ones who walk: it already has pedestrians to bump into)
   const targets = [...sitters, ...groups.flatMap((g) => g.members), ...vendors, ...stops.flatMap((s) => s.waiting), ...all.filter((a) => a.kind === 'chat' && !groups.some((g) => g.members.includes(a)))];
   for (const tg of targets) { tg.state ||= 'ok'; tg.vel = new THREE.Vector3(); tg.spin = new THREE.Vector3(); }
   function knock(tg, vel) {
@@ -613,7 +614,7 @@ export function createLife(city, ctx, data) {
     }
   }
 
-  // ---------- bucle ----------
+  // ---------- loop ----------
   const _p = new THREE.Vector3();
   function update(dt, t, view = {}) {
     if (!city.group.visible || dt <= 0) return;
@@ -622,14 +623,14 @@ export function createLife(city, ctx, data) {
     zoomK = playing ? 1 : view.zoom < 0.7 ? 3 : view.zoom < 1.5 ? 2 : 1;
     if (view.cam) camPos.copy(view.cam);
 
-    // peatones
+    // pedestrians
     if (!playing) for (const a of walkers) {
       const root = a.person.root;
       if (stepTo(root, a.target, a.speed, dt)) nextNode(a);
       if (a.dog) updateDog(a, dt, t);
       tick(a, dt, t);
     }
-    // sentados: a ratos se levantan y se van; otro ocupa el sitio
+    // sitting: now and then they get up and leave; someone else takes the seat
     for (const a of sitters) {
       if (a.state === 'sit') {
         if (!playing && (a.timer -= dt) <= 0) {
@@ -641,7 +642,7 @@ export function createLife(city, ctx, data) {
         }
       } else if (a.state === 'leave') {
         if (stepTo(a.person.root, a.target, 1.4, dt)) {
-          // se va andando un rato y luego busca otro banco libre
+          // walks away for a while and then looks for another free bench
           a.state = 'stroll'; a.left = 3 + Math.floor(r() * 4); a.dx = a.dz = 0; nextNode(a);
         }
       } else if (a.state === 'stroll') {
@@ -658,7 +659,7 @@ export function createLife(city, ctx, data) {
       }
       if (['sit', 'leave', 'stroll', 'toSeat'].includes(a.state)) tick(a, dt, t);
     }
-    // corrillos: se miran, gesticulan y alguno se ríe
+    // groups: they look at each other, gesture, and some laugh
     for (const g of groups) for (const a of g.members) {
       if (a.state && a.state !== 'ok') continue;
       a.person.lookTarget = g.center;
@@ -666,13 +667,13 @@ export function createLife(city, ctx, data) {
       tick(a, dt, t);
     }
     for (const a of all) if (a.kind === 'chat' && !(a.state && a.state !== 'ok') && !groups.some((g) => g.members.includes(a))) tick(a, dt, t);
-    // vendedores: de vez en cuando llaman a la gente
+    // sellers: now and then they call out to people
     for (const a of vendors) {
       if (a.state && a.state !== 'ok') continue;
       if ((a.call -= dt) <= 0) { a.call = 6 + r() * 9; a.person.playOnce?.('dance', { upper: true }); }
       tick(a, dt, t);
     }
-    // bicis
+    // bikes
     if (!playing) for (const a of bikes) {
       const g = a.v.g;
       const tgt = a.pts[0];
@@ -688,7 +689,7 @@ export function createLife(city, ctx, data) {
       a.person.root.rotation.y = g.rotation.y;
       tick(a, dt, t);
     }
-    // autobús
+    // bus
     if (bus) {
       const st = stops[bus.nextStop];
       let ahead = st.at - (bus.s % bus.total);
@@ -697,7 +698,7 @@ export function createLife(city, ctx, data) {
         bus.wait -= dt;
         bus.speed = 0;
         if (bus.wait <= 0) bus.nextStop = (bus.nextStop + 1) % stops.length;
-        // al parar: los que esperan suben y bajan otros
+        // when it stops: those waiting get on and others get off
         if (!bus.swapped && bus.wait < 2.2) {
           bus.swapped = true;
           for (const w of st.waiting) if (w.state === 'ok' || !w.state) { w.person.root.visible = r() < 0.5; }
@@ -720,11 +721,11 @@ export function createLife(city, ctx, data) {
       bus.mover.x = m.position.x; bus.mover.z = m.position.z;
       const ax = Math.abs(Math.sin(m.rotation.y)) > 0.7;
       bus.mover.hx = ax ? 3.6 : 1.2; bus.mover.hz = ax ? 1.2 : 3.6;
-      // los que esperan reaparecen al rato
+      // those waiting reappear after a while
       if (!playing) for (const s of stops) for (const w of s.waiting) if (!w.person.root.visible && (!w.state || w.state === 'ok') && r() < dt * 0.05) w.person.root.visible = true;
     }
     for (const s of stops) for (const w of s.waiting) if (w.person.root.visible && (!w.state || w.state === 'ok')) tick(w, dt, t);
-    // tren: va y viene parando en las estaciones
+    // train: goes back and forth, stopping at the stations
     if (train) {
       const tr = train;
       if (tr.wait > 0) { tr.wait -= dt; }
@@ -755,8 +756,8 @@ export function createLife(city, ctx, data) {
     updateTargets(dt, t);
   }
 
-  // modo juego: los que caminan por las aceras y las bicis se esconden (allí hay peatones propios);
-  // la gente quieta, el autobús, el tren y los pájaros se quedan. A pie, con sombra.
+  // play mode: those walking on the pavements and the bikes hide (it has its own pedestrians);
+  // people standing still, the bus, the train and the birds stay. On foot, with a shadow.
   function setPlay(on) {
     playing = on;
     for (const a of [...walkers, ...bikes]) { a.person.root.visible = !on; if (a.dog) { a.dog.g.visible = !on; a.dog.leash.visible = !on; } if (a.v) a.v.g.visible = !on; }

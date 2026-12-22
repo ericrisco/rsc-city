@@ -1,5 +1,5 @@
-// Los agentes dentro de la sede: quién está en su mesa, quién se va al café o a la cancha cuando no
-// trabaja, quién vuelve corriendo cuando le llega un encargo y quién se va a casa porque se lo mandas.
+// The agents inside the HQ: who is at their desk, who goes to the café or the court when not
+// working, who runs back when an order arrives and who goes home because you send them.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createPerson } from './person.js';
@@ -7,21 +7,22 @@ import { STATUS_LABEL } from './kit.js';
 import { icon } from './icons.js';
 import { agentName } from './ui.js';
 import { tagChip } from './tags.js';
+import { say, ts } from './i18n.js';
 
 const SCALE = 1.25;
-const DONE_AT_DESK_MS = 3 * 60_000; // al terminar espera en su mesa con la mano levantada; luego, descanso
+const DONE_AT_DESK_MS = 3 * 60_000; // when done, it waits at its desk with its hand up; then, a break
 const WALK = 2.3, RUN = 5.6;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const short = (s, n) => { s = String(s || '').replace(/^Ha terminado: /, ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-const PLACE = { desk: 'En su mesa', cafe: 'En el café', court: 'En la cancha', home: 'En casa' };
+const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const PLACE = { desk: say('At its desk'), cafe: say('At the café'), court: say('On the court'), home: say('At home') };
 
-// getHQ(), getCity(): la sede y la ciudad de ahora · called(id): le has llamado hace poco
+// getHQ(), getCity(): the current HQ and city · called(id): you called it a moment ago
 export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
-  const people = new Map(); // agentId → ficha { id, person, agent, goal, spot, moving, … }
+  const people = new Map(); // agentId → record { id, person, agent, goal, spot, moving, … }
   let barista = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
-  // ---------- etiqueta flotante: nombre (clic = su chat), a qué se dedica y qué hace ----------
+  // ---------- floating label: name (click = its chat), what it does and what it is doing ----------
   function makeLabel(rec) {
     const el = document.createElement('div');
     el.className = 'aanchor';
@@ -29,7 +30,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     inner.className = 'alabel';
     inner.addEventListener('pointerenter', () => { rec.over = true; });
     inner.addEventListener('pointerleave', () => { rec.over = false; });
-    inner.addEventListener('pointerdown', (e) => e.stopPropagation()); // si no, la cámara captura el puntero y el clic no llega
+    inner.addEventListener('pointerdown', (e) => e.stopPropagation()); // otherwise the camera captures the pointer and the click never arrives
     inner.addEventListener('click', (e) => { e.stopPropagation(); onAgent(rec.id); });
     el.appendChild(inner);
     const obj = new CSS2DObject(el);
@@ -42,19 +43,19 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     const a = rec.agent;
     const mark = { help: '<b>!</b>', done: '<b>✓</b>' }[a.status] || '<i></i>';
     const subs = a.subagents?.length || 0;
-    const doing = a.status === 'working' ? short(a.activity, 30) : a.status === 'help' || a.status === 'done' ? STATUS_LABEL[a.status] : placeText(rec);
-    const html = `${mark}<em>${esc(agentName(a.id))}</em>${tags ? tagChip(a.tag) : ''}${full ? `<span>${esc(doing)}</span>` : ''}${subs ? `<u title="Subagentes: una pantalla más cada uno">${icon('screen', { size: 11 })} ${subs}</u>` : ''}`;
-    if (rec.html !== html) { rec.html = html; rec.pill.innerHTML = html; rec.size = null; rec.pill.title = `${agentName(a.id)}${a.tag ? ' · ' + a.tag : ''}: ${doing}. Clic para abrir su chat`; }
+    const doing = a.status === 'working' ? short(ts(a.activity), 30) : a.status === 'help' || a.status === 'done' ? STATUS_LABEL[a.status] : placeText(rec);
+    const html = `${mark}<em>${esc(agentName(a.id))}</em>${tags ? tagChip(a.tag) : ''}${full ? `<span>${esc(doing)}</span>` : ''}${subs ? `<u title="${say('Subagents: one more screen each')}">${icon('screen', { size: 11 })} ${subs}</u>` : ''}`;
+    if (rec.html !== html) { rec.html = html; rec.pill.innerHTML = html; rec.size = null; rec.pill.title = `${agentName(a.id)}${a.tag ? ' · ' + a.tag : ''}: ${doing}. ${say('Click to open its chat')}`; }
     const cls = `alabel ${a.status}${full ? ' full' : ''}${tags ? '' : ' mini'}`;
     if (rec.cls !== cls) { rec.cls = cls; rec.pill.className = cls; rec.size = null; }
   }
   function placeText(rec) {
-    if (rec.goal === 'home') return rec.moving ? 'Se va a casa' : PLACE.home;
-    if (rec.moving) return { desk: 'Vuelve a su mesa', cafe: 'Va al café', court: 'Va a la cancha' }[rec.goal];
+    if (rec.goal === 'home') return rec.moving ? say('Going home') : PLACE.home;
+    if (rec.moving) return { desk: say('Back to its desk'), cafe: say('Off to the café'), court: say('Off to the court') }[rec.goal];
     return PLACE[rec.goal];
   }
 
-  // ---------- sitios ----------
+  // ---------- places ----------
   function release(rec) {
     const s = rec.spot;
     if (s) { s.takenBy = null; if (s.cup) s.cup.visible = false; if (s.setStatus) { s.setStatus('idle'); s.setSubs([]); } }
@@ -64,7 +65,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
   function freeDesk(rec) {
     const zone = getHQ().zones.get(rec.projectId);
     if (!zone) return null;
-    // su mesa de siempre, si sigue libre; si no, la primera libre de la zona
+    // its usual desk if still free; otherwise, the first free one in the zone
     const mine = zone.desks[rec.deskNo];
     if (mine && !mine.takenBy) return mine;
     return zone.desks.find((d) => !d.takenBy && !d.reserved) || zone.desks.find((d) => !d.takenBy) || null;
@@ -72,7 +73,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
   function freeSeat() {
     const free = getHQ().seats.filter((s) => !s.takenBy);
     if (!free.length) return null;
-    // a veces, a la mesa donde ya hay alguien: se charla mejor acompañado
+    // sometimes, a table where someone already sits: chatting is better in company
     const taken = getHQ().seats.filter((s) => s.takenBy);
     if (taken.length && Math.random() < 0.65) {
       const t = taken[Math.floor(Math.random() * taken.length)];
@@ -82,7 +83,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     return free[Math.floor(Math.random() * free.length)];
   }
 
-  // qué le toca hacer
+  // what it should do
   function wants(rec) {
     const a = rec.agent;
     if (a.status === 'home') return 'home';
@@ -99,8 +100,8 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
 
   const poseFor = (a) => (a.status === 'working' ? 'typing' : a.status === 'help' || a.status === 'done' ? 'hand' : 'idle');
 
-  // ---------- moverse ----------
-  // sale de donde está (o da la vuelta si iba de camino) y va a `goal`
+  // ---------- moving ----------
+  // leaves from where it is (or turns back if it was on its way) and goes to `goal`
   function go(rec, goal, { instant = false } = {}) {
     const hq = getHQ();
     const from = rec.moving ? null : rec.at;
@@ -125,7 +126,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
       getCity().group.add(p.root);
       pts = [...street, ...hq.route(hq.exit, place, rec.jit)];
     } else pts = legs(rec, from, place);
-    // al café, casi siempre pasando antes por la barra
+    // to the café, almost always passing by the bar first
     const order = goal === 'cafe' && spot && !wasHome && Math.random() < 0.6 ? hq.orders.find((o) => !o.takenBy) : null;
     if (order) {
       order.takenBy = rec.id;
@@ -141,11 +142,11 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     if (spot) pts.push(spot.pos || spot.seat);
     walk(rec, pts, () => arrive(rec, place));
   }
-  // camino desde donde está ahora hasta el lugar `to`
+  // path from where it is now to the place `to`
   function legs(rec, from, to) {
     const hq = getHQ(), here = rec.person.root.position.clone();
     if (from) return hq.simplify([here, ...hq.route(from, to, rec.jit)]);
-    // iba andando: deshace lo andado hasta su punto de partida y, de ahí, al sitio nuevo (sin rodeos)
+    // it was walking: it retraces its steps to where it started and, from there, to the new place (no detours)
     const back = [...(rec.done || [])].reverse();
     return hq.simplify([here, ...back, ...hq.route(rec.origin || hq.exit, to, rec.jit)]);
   }
@@ -194,7 +195,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     }
   }
 
-  // su casa: una de las más cercanas a la sede
+  // its house: one of the nearest to the HQ
   function houseFor(id) {
     const list = getCity().houses;
     let h = 7;
@@ -202,7 +203,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     return list[h % list.length];
   }
 
-  // ---------- los datos dicen cómo está cada uno ----------
+  // ---------- the data says how each one is ----------
   function sync(projects, { first = false, frozen = new Set() } = {}) {
     const seen = new Set();
     for (const pr of projects) for (const a of pr.agents) {
@@ -226,9 +227,9 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
       const onBreak = rec.goal === 'cafe' || rec.goal === 'court';
       if (isNew) {
         if (first || want === 'home') go(rec, want === 'break' ? pickBreak() : want, { instant: true });
-        else { rec.person.root.position.copy(getHQ().exit.out[0]); go(rec, want === 'break' ? pickBreak() : want); } // uno nuevo entra por la puerta
+        else { rec.person.root.position.copy(getHQ().exit.out[0]); go(rec, want === 'break' ? pickBreak() : want); } // a new one comes in through the door
       } else if (want === 'break' ? !onBreak : rec.goal !== want && !(want === 'desk' && rec.noDesk)) go(rec, want === 'break' ? pickBreak() : want);
-      rec.noDesk = want === 'desk' && rec.goal !== 'desk'; // no quedaban mesas: trabaja desde el café
+      rec.noDesk = want === 'desk' && rec.goal !== 'desk'; // no desks left: it works from the café
       if (rec.goal === 'desk' && !rec.moving && rec.spot) {
         rec.person.setPose('sit', poseFor(a));
         rec.spot.setStatus(['working', 'help', 'done'].includes(a.status) ? a.status : 'idle');
@@ -247,7 +248,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     people.delete(rec.id);
   }
 
-  // la sede (o la ciudad) se ha rehecho: todos a un sitio nuevo, sin paseos
+  // the HQ (or the city) was rebuilt: everyone to a new place, without walking
   function resettle() {
     barista = null;
     for (const rec of people.values()) {
@@ -262,7 +263,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     }
   }
 
-  // ---------- cada fotograma ----------
+  // ---------- every frame ----------
   const _w = new THREE.Vector3();
   let chatT = 0;
   function update(dt, t, frozen) {
@@ -286,14 +287,14 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
       if (frozen.has(rec.id)) { p.update(dt, t); continue; }
       if (rec.agent.status === 'done') rec.doneFor += dt;
       if (rec.moving && p.path && rec.route) {
-        // por dónde ha pasado, por si tiene que dar media vuelta
+        // where it has passed, in case it has to turn back
         const gone = rec.route.length - p.path.length;
         for (let i = rec.passed?.route === rec.route ? rec.passed.n : 0; i < gone; i++) rec.done.push(rec.route[i].clone());
         rec.passed = { route: rec.route, n: gone };
       }
       if (rec.wait && (rec.wait.t -= dt) <= 0) { const f = rec.wait.then; rec.wait = null; f(); }
       if (!rec.moving && (rec.goal === 'cafe' || rec.goal === 'court')) {
-        // descansa un rato en cada sitio
+        // it rests for a while in each place
         if ((rec.until -= dt) <= 0) { if (wants(rec) === 'break') go(rec, pickBreak(Math.random() < 0.8 ? rec.goal : null)); else rec.until = 20; }
         else if (rec.goal === 'cafe' && rec.spot && chat) {
           const mates = [...people.values()].filter((q) => q !== rec && q.goal === 'cafe' && !q.moving && q.spot && q.spot.look.distanceTo(rec.spot.look) < 0.6);
@@ -305,8 +306,8 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     }
   }
 
-  // ---------- etiquetas: qué se ve y que no se pisen ----------
-  // view: { camera, open: id de la zona abierta, hidden, eye: posición en el modo juego }
+  // ---------- labels: what shows, and keeping them apart ----------
+  // view: { camera, open: id of the open zone, hidden, eye: position in play mode }
   let labT = 0;
   function updateLabels(dt, { camera, open, hidden, eye, hover, tags = true, signs = [] }) {
     if ((labT -= dt) > 0) return;
@@ -327,9 +328,9 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
       rec.size ||= [rec.pill.offsetWidth || 90, rec.pill.offsetHeight || 22];
       list.push({ rec, x: (_w.x * 0.5 + 0.5) * innerWidth, y: (-_w.y * 0.5 + 0.5) * innerHeight, w: rec.size[0], h: rec.size[1] });
     }
-    // de abajo arriba: la que pisa a otra sube hasta dejar hueco (con un hilo hasta su dueño)
+    // bottom to top: the one that covers another moves up until there is room (with a thread to its owner)
     list.sort((a, b) => b.y - a.y || a.x - b.x);
-    // los carteles de las zonas no se mueven: los nombres se apartan de ellos
+    // the zone signs do not move: the names get out of their way
     const placed = [];
     for (const s of signs) {
       if (!s.visible) continue;
@@ -353,7 +354,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
   return {
     people, sync, resettle, update, updateLabels, remove,
     where: (id) => { const r = people.get(id); return r ? placeText(r) : ''; },
-    // las posiciones de los que están en el edificio (para las puertas)
+    // positions of those who are in the building (for the doors)
     get spots() { return [...people.values()].filter((r) => r.moving).map((r) => r.person.root.position); },
     onCourt: () => [...people.values()].filter((r) => r.goal === 'court' && !r.moving).length,
     inCafe: () => [...people.values()].filter((r) => r.goal === 'cafe' && !r.moving).length,

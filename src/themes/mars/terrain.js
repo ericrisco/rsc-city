@@ -1,5 +1,5 @@
-// Terreno marciano alrededor de la colonia: llano compactado bajo la ciudad, dunas, cráteres,
-// mesetas con estratos y un volcán en escudo a lo lejos. El borde se disuelve en la calima.
+// Martian terrain around the colony: compacted plain under the city, dunes, craters,
+// layered mesas and a shield volcano in the distance. The edge dissolves into the haze.
 import * as THREE from 'three';
 import { rng } from '../../kit.js';
 import { MARS } from './palette.js';
@@ -7,7 +7,7 @@ import { grainTex, repeated, glowTex } from './textures.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// ruido de valor 2D determinista
+// deterministic 2D value noise
 function makeNoise(seed) {
   const h = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453; return s - Math.floor(s); };
   const n = (x, y) => {
@@ -24,13 +24,13 @@ export function createTerrain(ctx) {
   const S = Math.max(sw, sd);
   const noise = makeNoise(3), noise2 = makeNoise(9);
   const hx = sw / 2 + 2.5, hz = sd / 2 + 2.5;
-  const R0 = S * 0.8, R1 = S * 1.32; // empieza a desvanecerse en R0, desaparece en R1
+  const R0 = S * 0.8, R1 = S * 1.32; // starts to fade at R0, disappears at R1
   const edgeR = (a) => 1 + 0.09 * Math.sin(a * 3 + 1.3) + 0.05 * Math.sin(a * 7 + 0.4);
 
-  // fuera de la huella de la colonia
+  // outside the footprint of the colony
   const outside = (x, z) => Math.hypot(Math.max(Math.abs(x) - hx, 0), Math.max(Math.abs(z) - hz, 0));
 
-  // cráteres: fuera de la huella (y uno grande al fondo)
+  // craters: outside the footprint (and a big one in the background)
   const craters = [];
   for (let i = 0, tries = 0; i < 16 && tries < 400; tries++) {
     const a = r() * Math.PI * 2, d = S * (0.45 + r() * 0.5);
@@ -41,14 +41,14 @@ export function createTerrain(ctx) {
     craters.push({ x, z, R });
     i++;
   }
-  // mesetas: anillo exterior, con estratos
+  // mesas: outer ring, with strata
   const mesas = [];
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2 + r() * 0.5;
     const d = R0 * (0.72 + r() * 0.22);
     mesas.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, rx: 10 + r() * 18, rz: 7 + r() * 12, rot: r() * Math.PI, H: 7 + r() * 12 });
   }
-  // volcán en escudo (estilo Olympus) al fondo, hacia -x -z
+  // shield volcano (Olympus style) in the background, towards -x -z
   const va = -Math.PI * 0.75 + 0.25;
   const volc = { x: Math.cos(va) * R0 * 1.05, z: Math.sin(va) * R0 * 1.05, R: R0 * 0.55, H: 30 };
 
@@ -77,7 +77,7 @@ export function createTerrain(ctx) {
         const q = Math.hypot(u, v) * (1 + (noise2(x * 0.08, z * 0.08) - 0.5) * 0.5);
         if (q > 1.6) continue;
         const plateau = smooth(1.15, 0.85, q) * m.H + smooth(1.6, 1.1, q) * 1.5;
-        // escalones: estratos que se ven en la ladera
+        // steps: strata visible on the slope
         const stepped = Math.floor(plateau / 2.2) * 2.2 + smooth(0, 1, (plateau % 2.2) / 2.2) * 2.2 * 0.35;
         if (stepped > 0.2) { h = Math.max(h, h * 0.3 + stepped); strata = Math.max(strata, plateau / m.H); }
       }
@@ -93,7 +93,7 @@ export function createTerrain(ctx) {
   }
   const height = (x, z) => sample(x, z).h;
 
-  // --- malla ---
+  // --- mesh ---
   const size = R1 * 2.1;
   const segs = Math.min(230, Math.round(size / 3.2));
   const geo = new THREE.PlaneGeometry(size, size, segs, segs);
@@ -110,7 +110,7 @@ export function createTerrain(ctx) {
     const rr = Math.hypot(x, z), a = Math.atan2(z, x);
     const er = edgeR(a);
     alpha[i] = 1 - smooth(R0 * er, R1 * er, rr);
-    // color: compactado bajo la colonia → regolito, crestas pálidas, cráteres oscuros, estratos
+    // colour: compacted under the colony → regolith, pale crests, dark craters, strata
     const n1 = noise(x * 0.05, z * 0.05), n2 = noise2(x * 0.3, z * 0.3, 2);
     c.setHex(MARS.compacted).lerp(C(MARS.regolithDark), n2 * 0.25);
     const terr = new THREE.Color(MARS.regolith).lerp(C(MARS.regolithLight), n1).lerp(C(MARS.regolithDark), Math.max(0, n2 - 0.6) * 1.2);
@@ -126,7 +126,7 @@ export function createTerrain(ctx) {
     col.set([c.r, c.g, c.b, alpha[i]], i * 4);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
-  // repartir triángulos: opacos (alfa 1), borde transparente, y fuera los invisibles
+  // split the triangles: opaque (alpha 1), transparent edge, and drop the invisible ones
   const idx = geo.index.array;
   const opaque = [], fade = [];
   for (let t = 0; t < idx.length; t += 3) {
@@ -150,18 +150,18 @@ export function createTerrain(ctx) {
   return { mesh, height, sample, craters, mesas, volc, R0, R1, S, hx, hz, outside, edgeR };
 }
 
-// rocas: un InstancedMesh con colores por instancia
+// rocks: an InstancedMesh with colours per instance
 export function scatterRocks(T, r) {
   const { height, outside, R0, craters, edgeR } = T;
   const geo = new THREE.DodecahedronGeometry(1, 0);
   const items = [];
   const add = (x, z, s) => items.push([x, z, s]);
-  // alrededor de los cráteres (eyecta)
+  // around the craters (ejecta)
   for (const c of craters) for (let i = 0; i < 10 + c.R; i++) {
     const a = r() * Math.PI * 2, d = c.R * (1 + r() * 0.9);
     add(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, 0.3 + r() * (c.R > 10 ? 1.4 : 0.8));
   }
-  // campo de rocas general
+  // general field of rocks
   for (let i = 0; i < 520; i++) {
     const a = r() * Math.PI * 2, d = r() * R0 * edgeR(a) * 0.95;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -186,7 +186,7 @@ export function scatterRocks(T, r) {
   return im;
 }
 
-// motas de polvo que arrastra el viento sobre la colonia
+// dust motes the wind carries over the colony
 export function dustMotes(ctx, r) {
   const { sw, sd } = ctx;
   const N = 900;
@@ -212,7 +212,7 @@ export function dustMotes(ctx, r) {
   return { points: pts, update };
 }
 
-// remolino de polvo (dust devil) que pasea por fuera de la colonia
+// dust devil that wanders outside the colony
 export function dustDevil(T, r, phase = 0) {
   const g = new THREE.Group();
   const N = 420;
@@ -227,7 +227,7 @@ export function dustDevil(T, r, phase = 0) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe8b088, size: 3, sizeAttenuation: false, transparent: true, opacity: 0.38, depthWrite: false }));
   g.add(pts);
-  // columna difusa
+  // diffuse column
   const tex = glowTex('devil', [[0, 'rgba(235,175,130,.45)'], [0.5, 'rgba(220,150,105,.18)'], [1, 'rgba(0,0,0,0)']]);
   for (let k = 0; k < 4; k++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.55 }));

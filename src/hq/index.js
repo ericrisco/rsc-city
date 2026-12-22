@@ -1,13 +1,13 @@
-// La sede: una nave ancha y diáfana con una zona por proyecto, café, terraza y cancha de baloncesto.
-// Aquí se levanta el edificio y se calculan los caminos por los que anda la gente. Quién va a dónde
-// lo decide src/crew.js.
+// The HQ: a wide open-plan hall with one zone per project, café, terrace and basketball court.
+// Here the building goes up and the paths people walk are worked out. Who goes where
+// is decided by src/crew.js.
 import * as THREE from 'three';
 import { T } from '../theme.js';
 import { SPACE, mat, rng, hash, pick, tween, ease, neon } from '../kit.js';
 import { Baker, boxGeo, icoGeo, coneGeo, bakeTree } from '../themes/urban/parts.js';
 import { mergeStatic } from '../merge.js';
 import { freeCpu } from '../gpu.js';
-import { layoutHQ, layoutKey, BAND, HALL, CAFE_W, COL, ROW0, ROW_STEP, COURT } from './layout.js';
+import { layoutHQ, planOf, layoutKey, BAND, HALL, CAFE_W, COL, ROW0, ROW_STEP, COURT } from './layout.js';
 import { hqStyle, floorMaterial, textMaterial } from './style.js';
 import { screenMaterial, syncSubScreens } from './desks.js';
 import { createCourt } from './court.js';
@@ -15,13 +15,13 @@ import { createCourt } from './court.js';
 export const FLOOR_Y = 0.34;
 const GROUND_Y = 0.26;
 const WALL_H = 4.3, WALL_T = 0.26;
-// paredes que quedan delante según el giro de la cámara: se bajan para ver dentro
+// walls that end up in front as the camera turns: they go down so you can see inside
 export const FRONT = [['+x', '+z'], ['+x', '-z'], ['-x', '-z'], ['-x', '+z']];
 
 const css = (n) => '#' + new THREE.Color(n).getHexString();
 
 export function createHQ(projects, city) {
-  const L = layoutHQ(projects.map((p) => ({ id: p.id, loc: p.loc, agents: p.agents.length, brain: !!p.brain })));
+  const L = layoutHQ(planOf(projects));
   const S = hqStyle();
   const byId = new Map(projects.map((p) => [p.id, p]));
   const r = rng(4242);
@@ -29,21 +29,21 @@ export function createHQ(projects, city) {
   const ox = (C.minX + C.maxX) / 2 - (COURT.gap + COURT.W) / 2;
   const oz = C.minZ + 4.2 + Math.max(L.D, COURT.L) / 2;
   const group = new THREE.Group();
-  group.name = 'sede';
+  group.name = 'hq';
   group.position.set(ox, 0, oz);
-  const fixed = new THREE.Group(); // todo lo que no se mueve: se funde en unas pocas mallas
+  const fixed = new THREE.Group(); // everything that does not move: merged into a few meshes
   group.add(fixed);
   const w = (x, z, y = FLOOR_Y) => new THREE.Vector3(ox + x, y, oz + z);
   const colliders = [];
-  // caja que estorba en el modo juego (centro y medios lados, en local)
+  // box that gets in the way in play mode (centre and half sides, local)
   const solid = (x, z, hx, hz, h) => colliders.push({ minX: ox + x - hx, maxX: ox + x + hx, minZ: oz + z - hz, maxZ: oz + z + hz, h: FLOOR_Y + h, hq: true });
   const { W, D } = L;
   const X0 = -W / 2, X1 = W / 2, Z0 = -D / 2, Z1 = D / 2;
   const F = FLOOR_Y;
 
-  const b = new Baker(); // opaco, color por vértice
-  const gl = new Baker(); // cristal
-  const lights = new Map(); // color → Baker de lo que brilla
+  const b = new Baker(); // opaque, colour per vertex
+  const gl = new Baker(); // glass
+  const lights = new Map(); // colour → Baker for what glows
   const glow = (w_, h, d, color, x, y, z) => {
     if (!S.glow) { b.box(w_, h, d, color, x, y, z); return; }
     if (!lights.has(color)) lights.set(color, new Baker());
@@ -51,20 +51,20 @@ export function createHQ(projects, city) {
   };
   const lampBk = new Baker();
 
-  // ---------- terreno del campus ----------
+  // ---------- campus ground ----------
   const cw = C.maxX - C.minX, cd = C.maxZ - C.minZ;
-  const gx = (C.minX + C.maxX) / 2 - ox, gz = (C.minZ + C.maxZ) / 2 - oz; // centro del campus en local
+  const gx = (C.minX + C.maxX) / 2 - ox, gz = (C.minZ + C.maxZ) / 2 - oz; // centre of the campus, local
   const edgeS = C.maxZ - oz, edgeN = C.minZ - oz, edgeW = C.minX - ox, edgeE = C.maxX - ox;
   b.box(cw, 0.24, cd, S.paveB, gx, 0.12, gz);
   b.box(cw - 0.3, 0.262, cd - 0.3, S.pave, gx, 0.131, gz);
   const lawn = (x0, x1, z0, z1) => { if (x1 - x0 > 1 && z1 - z0 > 1) b.box(x1 - x0, 0.03, z1 - z0, S.lawn, (x0 + x1) / 2, 0.268, (z0 + z1) / 2); };
   const hallX = L.hallX, spine = L.mainSpine;
-  const front = Z1 + 2.6; // paseo pegado a la fachada
+  const front = Z1 + 2.6; // walkway along the facade
   lawn(edgeW + 2.2, hallX - 4.4, front, edgeS - 2.2);
   lawn(X1 + 4.2, edgeE - 2.2, Math.max(COURT.L / 2 + 2.2, front), edgeS - 2.2);
   lawn(edgeW + 2.2, X0 - 1.6, edgeN + 2.2, front);
 
-  // ---------- suelo ----------
+  // ---------- floor ----------
   b.box(W + 0.9, F - 0.03, D + 0.9, S.base, 0, (F - 0.03) / 2, 0);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), floorMaterial(W, D));
   floor.position.y = F;
@@ -76,11 +76,11 @@ export function createHQ(projects, city) {
   }
   b.box(3, 0.02, D - 0.6, S.hall, hallX, F + 0.006, 0);
 
-  // ---------- paredes: por lados, para poder bajar las de delante ----------
+  // ---------- walls: by side, so the front ones can go down ----------
   const glassMat = new THREE.MeshStandardMaterial({ color: T.glass.color, transparent: true, opacity: T.glass.opacity, roughness: 0.05, metalness: 0.3, emissive: T.glass.emissive, emissiveIntensity: 0.25, depthWrite: false });
   const walls = {};
   const accentW = S.glow ? SPACE.cyan : S.trim;
-  // tramo de pared del estilo activo (la misma fachada que las oficinas de antes)
+  // wall section of the active style (the same facade the old offices had)
   const stretch = (side, a, c) => {
     if (c - a < 0.4) return;
     const seg = T.officeWall(c - a, { OFFICE_H: WALL_H, WALL_T, accent: accentW, facade: S.facade, glassMat, r });
@@ -92,14 +92,14 @@ export function createHQ(projects, city) {
     else solid(side[0] === '+' ? X1 : X0, m, WALL_T / 2, (c - a) / 2, WALL_H);
   };
   for (const k of ['+x', '-x', '+z', '-z']) { walls[k] = new THREE.Group(); walls[k].position.y = F - 0.02; group.add(walls[k]); }
-  const DOOR = 1.7; // medio hueco de una puerta
+  const DOOR = 1.7; // half the gap of a door
   stretch('-z', X0, X1); stretch('-x', Z0, Z1);
   stretch('+z', X0, hallX - DOOR); stretch('+z', hallX + DOOR, X1);
   stretch('+x', Z0, spine - DOOR); stretch('+x', spine + DOOR, Z1);
 
-  // puertas correderas de cristal: se abren cuando alguien se acerca
+  // sliding glass doors: they open when someone gets close
   const doors = [];
-  const tall = []; // marcos y rótulos: desaparecen con la pared bajada (aplastados quedarían feos)
+  const tall = []; // frames and signs: they disappear with the lowered wall (squashed they would look ugly)
   const mkDoor = (side, x, z) => {
     const g = new THREE.Group();
     const bk = new Baker();
@@ -121,20 +121,20 @@ export function createHQ(projects, city) {
   mkDoor('+z', hallX, Z1);
   mkDoor('+x', X1, spine);
 
-  // ---------- caminos ----------
-  // Todo lugar (mesa, silla, cancha, salida) tiene `out`: los puntos desde él hasta el pasillo `s`
-  // al que da. Ir de un sitio a otro = salir por uno y entrar por el otro.
+  // ---------- paths ----------
+  // Every place (desk, chair, court, exit) has `out`: the points from it to the aisle `s`
+  // it opens onto. Going from one place to another = leaving through one and entering through the other.
   const sp = (x, s) => { const p = w(x, L.spines[s]); p.lane = 'z'; return p; };
   const hall = (z) => { const p = w(hallX, z); p.lane = 'x'; return p; };
   const mainS = L.spines.length - 1;
   function route(a, c, jit = 0) {
-    // cada uno anda por su carril: así no van en fila por la misma línea
+    // each one walks in its own lane, so they do not queue along the same line
     return [...a.out, ...join(a, c), ...[...c.out].reverse()].map((p) => { const q = p.clone(); if (p.lane) q[p.lane] += jit; return q; });
   }
   function join(a, c) {
     return a.s === c.s ? [] : [hall(L.spines[a.s]), hall(L.spines[c.s])];
   }
-  // quita los rodeos de «ir y volver» por la misma recta
+  // removes "there and back" detours along the same straight line
   function simplify(pts) {
     const same = (p, q, k) => Math.abs(p[k] - q[k]) < 0.05;
     for (let i = 1; i < pts.length;) {
@@ -146,9 +146,9 @@ export function createHQ(projects, city) {
     return pts;
   }
 
-  // ---------- zonas de los proyectos ----------
+  // ---------- project zones ----------
   const zones = new Map();
-  // el tablón de trabajo de una zona: un lienzo que pinta src/tasks.js, por las dos caras
+  // the work board of a zone: a canvas painted by src/tasks.js, on both sides
   const workBoard = (x, z, id) => {
     b.box(2.76, 1.66, 0.08, S.trim, x, F + 1.62, z);
     for (const k of [-1, 1]) { b.box(0.07, 1.6, 0.07, S.trim, x + k * 1.2, F + 0.8, z); b.box(0.08, 0.05, 0.5, S.trim, x + k * 1.2, F + 0.03, z); }
@@ -159,7 +159,7 @@ export function createHQ(projects, city) {
     solid(x, z, 1.38, 0.2, 2.4);
     return { canvas, tex, key: '', at: w(x, z) };
   };
-  const spinners = []; // hologramas de los cerebros
+  const spinners = []; // holograms of the brains
   const accents = T.accents || SPACE.accents;
   const base = new THREE.Color(), tint = new THREE.Color();
   const plant = (x, z, big = false) => {
@@ -184,7 +184,7 @@ export function createHQ(projects, city) {
     b.box(0.5, 0.02, 0.35, S.dark, x - 0.4, F + 0.8, z - 0.2); b.box(0.4, 0.02, 0.3, 0xffffff, x + 0.5, F + 0.8, z + 0.2);
     solid(x, z, len / 2, 0.65, 0.8);
   };
-  const rack = (x, z, dir, i) => { // armario de servidores con pilotos
+  const rack = (x, z, dir, i) => { // server cabinet with status lights
     b.box(0.85, 2.0, 0.7, S.dark, x, F + 1.0, z);
     for (let k = 0; k < 6; k++) {
       b.box(0.72, 0.2, 0.03, S.leg === 0xe3e7ee ? 0x3a4252 : S.leg, x, F + 0.35 + k * 0.28, z - dir * 0.36);
@@ -193,7 +193,7 @@ export function createHQ(projects, city) {
     }
     solid(x, z, 0.43, 0.36, 2.0);
   };
-  const board = (x, z, dir) => { // pizarra con notas de colores
+  const board = (x, z, dir) => { // whiteboard with coloured notes
     b.box(2.3, 1.3, 0.08, S.facade, x, F + 1.45, z); b.box(2.16, 1.16, 0.09, 0xffffff, x, F + 1.45, z - dir * 0.01);
     for (const k of [-1, 1]) b.box(0.07, 1.6, 0.4, S.leg, x + k * 1.0, F + 0.8, z);
     for (let i = 0; i < 9; i++) b.box(0.24, 0.24, 0.02, pick([0xfacc15, 0xf472b6, 0x60a5fa, 0x4ade80], r), x - 0.8 + (i % 5) * 0.4 + r() * 0.06, F + 1.75 - Math.floor(i / 5) * 0.45, z - dir * 0.065);
@@ -206,15 +206,15 @@ export function createHQ(projects, city) {
     const project = byId.get(zn.id);
     const accent = accents[ai++ % accents.length];
     const zw = zn.x1 - zn.x0, dir = zn.dir;
-    const V = (v) => zn.edge + dir * v; // distancia desde la puerta → z
+    const V = (v) => zn.edge + dir * v; // distance from the door → z
     const mx = (zn.x0 + zn.x1) / 2, mz = (zn.z0 + zn.z1) / 2;
     const zr = rng(hash(zn.id));
-    // moqueta del color del proyecto
+    // carpet in the project's colour
     base.set(accent).lerp(tint.set(S.carpetTo), S.carpet);
     b.box(zw - 0.3, 0.03, zn.depth - 0.3, base.getHex(), mx, F + 0.012, mz);
-    b.box(1.5, 0.034, zn.depth - 1.2, base.clone().multiplyScalar(0.86).getHex(), zn.laneX, F + 0.014, V(zn.depth / 2 - 0.45)); // carril
+    b.box(1.5, 0.034, zn.depth - 1.2, base.clone().multiplyScalar(0.86).getHex(), zn.laneX, F + 0.014, V(zn.depth / 2 - 0.45)); // lane
 
-    // mamparas bajas de cristal, con remate del color del proyecto: diáfano pero separado
+    // low glass partitions, with a trim in the project's colour: open but separate
     const rail = (x0, x1, z0, z1) => {
       const lx = Math.abs(x1 - x0), lz = Math.abs(z1 - z0), len = Math.max(lx, lz);
       if (len < 0.3) return;
@@ -231,7 +231,7 @@ export function createHQ(projects, city) {
     rail(zn.x1 - i, zn.x1 - i, near, far);
     if (!zn.outer) rail(zn.x0 + i, zn.x1 - i, far, far);
 
-    // pórtico de entrada con el nombre
+    // entrance portal with the name
     const name = project.name;
     for (const k of [-1, 1]) b.box(0.12, 2.75, 0.12, S.trim, zn.laneX + k * gate, F + 1.37, near);
     glow(gate * 2 + 0.12, 0.06, 0.14, accent, zn.laneX, F + 2.72, near);
@@ -246,7 +246,7 @@ export function createHQ(projects, city) {
       m.rotation.y = k;
       fixed.add(m);
     }
-    // y en grande en el suelo del pasillo
+    // and large on the floor of the aisle
     if (zn.front) {
       const ft = textMaterial(name, { fg: S.text, px: 110, max: 1400 });
       const fw = Math.min(zw - 1, 1.45 * ft.ratio), m = new THREE.Mesh(new THREE.PlaneGeometry(fw, fw / ft.ratio).rotateX(-Math.PI / 2), ft.mat);
@@ -254,7 +254,7 @@ export function createHQ(projects, city) {
       fixed.add(m);
     }
 
-    // --- mesas enfrentadas ---
+    // --- desks facing each other ---
     const desks = [];
     const side = zn.laneRight ? -1 : 1;
     const deskX = (c) => zn.laneX + side * (0.95 + COL / 2 + 0.05 + c * COL);
@@ -263,26 +263,26 @@ export function createHQ(projects, city) {
       if (left-- <= 0) continue;
       colsUsed = c + 1;
       const x = deskX(c), vc = ROW0 + row * ROW_STEP, z = V(vc) + f * 0.42;
-      const yaw = f === 1 ? Math.PI : 0; // f = 1: la persona está en +z y mira hacia -z
-      // en local de la mesa la persona está en -z mirando a +z
+      const yaw = f === 1 ? Math.PI : 0; // f = 1: the person is at +z and looks towards -z
+      // in desk space the person is at -z looking at +z
       const P = (lx, lz) => [x + (f === 1 ? -lx : lx), z + (f === 1 ? -lz : lz)];
       const bx = (bw, h, d, col, lx, y, lz) => { const [px, pz] = P(lx, lz); b.box(bw, h, d, col, px, F + y, pz); };
       bx(1.72, 0.07, 0.82, S.desk, 0, 0.75, 0);
       for (const k of [-1, 1]) bx(0.07, 0.72, 0.7, S.leg, k * 0.8, 0.36, 0);
       { const [px, pz] = P(0, -0.42); glow(1.72, 0.03, 0.03, accent, px, F + 0.73, pz); }
-      bx(0.55, 0.02, 0.18, S.dark, -0.05, 0.8, -0.14); bx(0.1, 0.03, 0.15, S.dark, 0.38, 0.8, -0.14); // teclado y ratón
+      bx(0.55, 0.02, 0.18, S.dark, -0.05, 0.8, -0.14); bx(0.1, 0.03, 0.15, S.dark, 0.38, 0.8, -0.14); // keyboard and mouse
       bx(0.06, 0.3, 0.05, S.leg, 0, 0.93, 0.25); bx(0.34, 0.02, 0.2, S.leg, 0, 0.795, 0.25);
       bx(0.86, 0.54, 0.05, S.dark, 0, 1.28, 0.245);
       const deco = zr();
       if (deco < 0.35) { const [px, pz] = P(0.66, 0.1); b.cyl(0.05, 0.045, 0.11, 8, pick([0xffffff, 0xe07a5f, 0x3d5a80], zr), px, F + 0.85, pz); }
       else if (deco < 0.6) { const [px, pz] = P(-0.68, 0.2); b.cyl(0.08, 0.06, 0.12, 6, S.pot, px, F + 0.84, pz); b.add(icoGeo(0.12, 0), pick(S.leaf, zr), px, F + 0.98, pz); }
       else if (deco < 0.8) bx(0.3, 0.09, 0.22, pick([0xd1495b, 0x30638e, 0xedae49], zr), -0.62, 0.83, 0.05);
-      // silla
+      // chair
       bx(0.56, 0.09, 0.52, S.chair, 0, 0.45, -0.85); bx(0.54, 0.62, 0.08, S.chair, 0, 0.82, -1.12);
       { const [px, pz] = P(0, -0.85); b.cyl(0.04, 0.04, 0.4, 6, S.metal, px, F + 0.23, pz); b.cyl(0.3, 0.3, 0.04, 5, S.metal, px, F + 0.03, pz); }
       solid(x, z, 0.86, 0.41, 0.8);
 
-      const g = new THREE.Group(); // lo que cambia: pantalla y pantallas de subagentes
+      const g = new THREE.Group(); // what changes: the screen and the subagent screens
       g.position.set(x, F, z); g.rotation.y = yaw;
       const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.46), screenMaterial('idle'));
       screen.position.set(0, 1.28, 0.215); screen.rotation.y = Math.PI;
@@ -298,17 +298,17 @@ export function createHQ(projects, city) {
         setSubs(list) { syncSubScreens(this, g, list, accent); },
       });
     }
-    // --- lo que sobra de la zona se amuebla ---
+    // --- the space left in the zone gets furnished ---
     const endX = deskX(colsUsed - 1) + side * (COL / 2 + 0.3);
     const farX = side > 0 ? zn.x1 - 0.5 : zn.x0 + 0.5;
     const free = Math.abs(farX - endX), backV = zn.depth - 0.75;
     if (free > 3.2) {
-      // rincones de unos 5 m: reunión, sofás, pizarra, mesa de trabajo de pie. Ninguno se repite al lado
+      // corners of about 5 m: meeting, sofas, whiteboard, standing desk. None repeats next to itself
       const n = Math.max(1, Math.round(free / 5.4)), sw = free / n;
       const lounge = (x, v) => { sofa(x, V(v + 1.1), Math.min(3.4, sw - 0.8), dir > 0 ? Math.PI : 0, pick(S.soft, zr)); b.cyl(0.5, 0.5, 0.06, 14, S.wood, x, F + 0.42, V(v - 0.4)); b.cyl(0.05, 0.05, 0.4, 6, S.leg, x, F + 0.2, V(v - 0.4)); solid(x, V(v - 0.4), 0.4, 0.4, 0.5); };
       const table = (x, v) => meeting(x, V(v), Math.min(4.2, sw - 0.9));
       const kanban = (x, v) => { board(x, V(v + 0.7), dir); for (const k of [-0.9, 0, 0.9]) stool(x + k, V(v - 0.9)); };
-      const shelf = (x, v) => { // estantería con libros y cajas
+      const shelf = (x, v) => { // shelves with books and boxes
         const len = Math.min(3.2, sw - 1);
         for (const y of [0.05, 0.65, 1.25, 1.85]) b.box(len, 0.05, 0.42, S.wood, x, F + y, V(v));
         for (const k of [-1, 0, 1]) b.box(0.05, 1.85, 0.42, S.wood, x + (k * len) / 2, F + 0.95, V(v));
@@ -325,14 +325,14 @@ export function createHQ(projects, city) {
       }
     } else if (free > 1) { const x = (endX + farX) / 2; plant(x, V(1.0), true); if (zn.rows === 2) plant(x, V(6.4), true); }
     if (zn.rows === 2) {
-      // al fondo, un armario de servidores por cada 60.000 líneas
+      // at the back, one server cabinet per 60,000 lines
       const n = Math.min(8, Math.floor((zw - 7.6) / 0.95), Math.max(1, Math.round(zn.loc / 60_000)));
       for (let k = 0; k < n; k++) rack(farX - side * (3.15 + k * 0.95), V(backV), dir, k);
       plant(zn.laneX - side * 0.2, V(backV + 0.1), true);
     } else plant(farX, V(zn.depth - 0.6));
 
     const workboard = zn.rows === 2 ? workBoard(farX - side * 1.2, V(backV + 0.1), zn.id) : workBoard(zn.laneX + side * 3.0, V(zn.depth - 0.42), zn.id);
-    // el cerebro: una peana con un holograma; un clic y bajas a la sala del grafo
+    // the brain: a plinth with a hologram; one click and you go down to the graph room
     if (zn.brain) {
       const bxp = zn.rows === 2 ? zn.laneX + side * 1.9 : farX - side * 0.75, bz = zn.rows === 2 ? V(backV - 0.2) : V(ROW0 + 1.7);
       b.cyl(0.5, 0.62, 0.5, 8, S.dark, bxp, F + 0.25, bz);
@@ -347,7 +347,7 @@ export function createHQ(projects, city) {
       spinners.push(holo);
       solid(bxp, bz, 0.55, 0.55, 1.8);
     }
-    // aro de luz que marca la zona que estás mirando
+    // ring of light marking the zone you are looking at
     const halo = new THREE.Group();
     for (const [hw, hd, hx, hz] of [[zw, 0.12, mx, zn.z0], [zw, 0.12, mx, zn.z1], [0.12, zn.depth, zn.x0, mz], [0.12, zn.depth, zn.x1, mz]]) {
       const m = new THREE.Mesh(boxGeo(hw, 0.05, hd), neon(accent, 2)); m.position.set(hx, F + 0.05, hz); halo.add(m);
@@ -361,7 +361,7 @@ export function createHQ(projects, city) {
     });
   }
 
-  // el final de una fila que no llena ningún proyecto: sala común con mesa larga, sofás y plantas
+  // the end of a row no project fills: common room with a long table, sofas and plants
   function commonArea({ x0, x1, z0, z1, dir, edge }) {
     const cx = (x0 + x1) / 2, V = (v) => edge + dir * v, zw = x1 - x0;
     b.box(zw - 0.6, 0.03, BAND - 0.6, S.hall, cx, F + 0.012, (z0 + z1) / 2);
@@ -404,17 +404,17 @@ export function createHQ(projects, city) {
         if (Math.abs(z) + 1.6 > D / 2 || !clear(z, 2.6)) continue;
         b.cyl(0.62, 0.62, 0.06, 18, S.wood, x, F + 0.76, z); b.cyl(0.06, 0.06, 0.74, 6, S.leg, x, F + 0.38, z); b.cyl(0.34, 0.36, 0.04, 12, S.leg, x, F + 0.02, z);
         solid(x, z, 0.5, 0.5, 0.8);
-        // lámpara colgante sobre cada mesa
+        // hanging lamp over each table
         b.cyl(0.015, 0.015, 1.2, 4, S.dark, x, F + 3.5, z); b.add(coneGeo(0.34, 0.3, 12), S.trim, x, F + 2.85, z); lampBk.cyl(0.2, 0.2, 0.05, 12, S.lamp, x, F + 2.7, z);
         for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-          if ((k + c) % 2 && sx * sz > 0) continue; // unas mesas de cuatro y otras de dos
+          if ((k + c) % 2 && sx * sz > 0) continue; // some tables for four and others for two
           const px = x + sx * 0.82, pz = z + sz * 0.82, yaw = Math.atan2(-sx, -sz);
           chair(px, pz, yaw, pick(S.soft, r));
           seat(px, pz, yaw, lanes[sx < 0 ? c : c + 1], x, z);
         }
       }
     }
-    // barra con cafetera, bollería y carta
+    // bar with a coffee machine, pastries and menu
     const bx = X1 - 2.9, z0 = Z0 + 1.2, z1 = spine - 3.0, bl = z1 - z0, bz = (z0 + z1) / 2;
     b.box(0.85, 1.05, bl, S.woodDark, bx, F + 0.52, bz); b.box(1.05, 0.08, bl + 0.2, S.counter, bx, F + 1.09, bz);
     for (let k = 0; k < Math.floor(bl / 0.5); k++) b.box(0.04, 0.86, 0.36, S.wood, bx - 0.44, F + 0.5, z0 + 0.3 + k * 0.5);
@@ -422,10 +422,10 @@ export function createHQ(projects, city) {
     solid(bx, bz, 0.55, bl / 2 + 0.1, 1.1);
     b.box(0.6, 1.0, bl, S.woodDark, X1 - 0.6, F + 0.5, bz); b.box(0.66, 0.06, bl, S.counter, X1 - 0.6, F + 1.02, bz);
     for (const y of [1.9, 2.5]) { b.box(0.36, 0.05, bl - 1, S.wood, X1 - 0.4, F + y, bz); for (let k = 0; k < Math.floor(bl / 0.42) - 2; k++) if (r() < 0.8) b.cyl(0.07, 0.07, 0.2 + r() * 0.18, 7, pick([0xffffff, 0xe07a5f, 0x81b29a, 0xf2cc8f, S.metal], r), X1 - 0.4, F + y + 0.15, z0 + 0.8 + k * 0.42); }
-    // cafetera
+    // coffee machine
     b.box(0.6, 0.62, 1.2, S.metal, X1 - 0.65, F + 1.36, bz); b.box(0.5, 0.1, 1.26, 0xd1495b, X1 - 0.65, F + 1.72, bz);
     for (const k of [-1, 1]) { b.box(0.16, 0.08, 0.1, S.dark, X1 - 1.0, F + 1.3, bz + k * 0.3); lampBk.box(0.02, 0.05, 0.05, 0xff8a3d, X1 - 0.96, F + 1.55, bz + k * 0.45); }
-    // vitrina con bollería
+    // display case with pastries
     gl.box(0.7, 0.42, 1.8, 0xffffff, bx, F + 1.34, z1 - 1.2);
     for (let k = 0; k < 9; k++) b.add(icoGeo(0.11, 0), pick([0xd9974a, 0xb87333, 0xf2c6a0, 0x7a4e35], r), bx - 0.15 + (k % 3) * 0.16, F + 1.22, z1 - 1.85 + Math.floor(k / 3) * 0.55 + r() * 0.1);
     for (let k = 0; k < Math.max(1, Math.floor(bl / 1.6)); k++) {
@@ -440,7 +440,7 @@ export function createHQ(projects, city) {
     const mm = new THREE.Mesh(new THREE.PlaneGeometry(1.1 * menu.ratio, 1.1), menu.mat);
     mm.rotation.y = -Math.PI / 2; mm.position.set(X1 - 0.3, F + 3.35, bz);
     fixed.add(mm);
-    // rincón de sofás
+    // sofa corner
     const lz = (spine + 2.6 + Z1) / 2, lx = X1 - 2.5;
     b.cyl(2.5, 2.5, 0.035, 32, S.soft[0], lx - 0.1, F + 0.025, lz);
     sofa(X1 - 0.9, lz, 3.6, -Math.PI / 2, S.soft[1]);
@@ -450,7 +450,7 @@ export function createHQ(projects, city) {
     for (const [x, z] of [[X1 - 0.8, Z1 - 0.8], [CX + 3.3, Z0 + 0.8], [CX + 3.3, Z1 - 0.8], [X1 - 0.8, spine + 2.2]]) plant(x, z, true);
   }
 
-  // ---------- fuera: terraza, cartel, bicis, árboles ----------
+  // ---------- outside: terrace, sign, bikes, trees ----------
   const doorOut = w(hallX, Z1 + 1.4, GROUND_Y);
   const gatePt = new THREE.Vector3(ox + hallX, GROUND_Y, C.maxZ - 0.4);
   const exit = { s: mainS, out: [gatePt, doorOut, w(hallX, Z1 - 0.8), sp(hallX, mainS)] };
@@ -467,7 +467,7 @@ export function createHQ(projects, city) {
     colliders.push({ minX: ox + x - 0.5, maxX: ox + x + 0.5, minZ: oz + z - 0.5, maxZ: oz + z + 0.5, h: 3 });
   }
   {
-    // cartel de la sede sobre la entrada
+    // HQ sign over the entrance
     const t = textMaterial('RSC HQ', { fg: '#ffffff', bg: '#11151f', px: 150, pad: 70 });
     const h = 1.5, m = new THREE.Mesh(new THREE.PlaneGeometry(h * t.ratio, h), t.mat);
     m.position.set(hallX, WALL_H + 0.95, 0.12);
@@ -476,17 +476,17 @@ export function createHQ(projects, city) {
     const g = new THREE.Group(); g.add(bk.mesh(), m); g.position.z = Z1;
     walls['+z'].add(g);
     tall.push(['+z', g]);
-    // aparcabicis
+    // bike rack
     const bz = Z1 + 3.4;
     for (let k = 0; k < 6; k++) { const x = hallX - 6 - k * 0.9; b.box(0.05, 0.8, 0.05, S.metal, x, 0.66, bz - 0.3); b.box(0.05, 0.8, 0.05, S.metal, x, 0.66, bz + 0.3); b.box(0.05, 0.05, 0.65, S.metal, x, 1.06, bz); }
-    // árboles del jardín y setos en la fachada
+    // garden trees and hedges along the facade
     for (let x = edgeW + 4; x < hallX - 6; x += 6.5) if (edgeS - front > 6) bakeTree(b, r, x + r() * 2, 0.27, edgeS - 4 - r() * 1.5, 0.9 + r() * 0.3);
     for (let x = X1 + 7; x < edgeE - 3; x += 5) if (edgeS - COURT.L / 2 > 6) bakeTree(b, r, x, 0.27, edgeS - 4, 0.9 + r() * 0.2);
     for (let x = X0 + 1.5; x < hallX - 4; x += 2.6) { b.box(1.9, 0.5, 0.7, S.pot, x, 0.5, Z1 + 1.0); for (let k = 0; k < 3; k++) b.add(icoGeo(0.36, 0), pick(S.leaf, r), x - 0.6 + k * 0.6, 0.95, Z1 + 1.0); }
     if (X0 - edgeW > 5) for (let z = edgeN + 5; z < Z1; z += 7) bakeTree(b, r, (X0 + edgeW) / 2 - 0.4, 0.27, z, 1);
   }
 
-  // plazoleta entre la nave y la cancha: bancos y jardineras
+  // small square between the building and the court: benches and planters
   for (const z of [-D / 2 + 3, -D / 4, D / 4, D / 2 - 3]) {
     if (Math.abs(z - spine) < 3) continue;
     const x = X1 + 1.5;
@@ -495,7 +495,7 @@ export function createHQ(projects, city) {
     colliders.push({ minX: ox + x - 0.5, maxX: ox + x + 0.5, minZ: oz + z - 2.6, maxZ: oz + z + 2.6, h: 1.2 });
   }
 
-  // ---------- cancha ----------
+  // ---------- court ----------
   const courtX = X1 + COURT.gap + COURT.W / 2;
   const court = createCourt({ S, W: COURT.W, L: COURT.L, r });
   court.group.position.set(courtX, 0, 0);
@@ -505,7 +505,7 @@ export function createHQ(projects, city) {
   const courtPlace = { s: mainS, out: [w(courtX - COURT.W / 2 + 1.4, 0, GROUND_Y), w(tx, 0, GROUND_Y), w(tx, spine, GROUND_Y), w(X1 - 0.8, spine), sp(hallX, mainS)] };
   for (const c of court.colliders) colliders.push({ minX: ox + courtX + c[0] - c[2], maxX: ox + courtX + c[0] + c[2], minZ: oz + c[1] - c[3], maxZ: oz + c[1] + c[3], h: c[4] });
 
-  // ---------- hornear ----------
+  // ---------- bake ----------
   fixed.add(b.mesh());
   if (gl.parts.length) { const m = gl.mesh(glassMat, false); m.geometry.deleteAttribute('color'); fixed.add(m); }
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6) });
@@ -519,7 +519,7 @@ export function createHQ(projects, city) {
   }
   freeCpu(fixed);
 
-  // ---------- techo retráctil: dos mitades que se recogen hacia los lados ----------
+  // ---------- retractable roof: two halves that slide to the sides ----------
   const roof = new THREE.Group();
   roof.position.y = F + WALL_H;
   group.add(roof);
@@ -559,7 +559,7 @@ export function createHQ(projects, city) {
     if (!dur) { roofOpen = to; applyRoof(); return; }
     roofTw = tween(dur, (e) => { roofOpen = from + (to - from) * e; applyRoof(); }, { easing: ease.inOut });
   }
-  // paredes de delante bajadas (azIndex 0-3) o todas enteras (null: modo juego)
+  // front walls down (azIndex 0-3) or all of them whole (null: play mode)
   let wallTw = null;
   const cut = { '+x': 1, '-x': 1, '+z': 1, '-z': 1 };
   function setCut(k, dur = 0.7) {
@@ -570,7 +570,7 @@ export function createHQ(projects, city) {
     if (!dur) step(1); else wallTw = tween(dur, step, { easing: ease.inOut });
   }
 
-  // luces de dentro: solo de noche. De día no están: cada luz encarece todos los materiales y el arranque
+  // indoor lights: only at night. By day they are off: each light makes every material and the start-up more expensive
   const bulbs = [[X0 + W * 0.2, spine], [X0 + W * 0.52, L.spines[0]], [X1 - CAFE_W / 2, spine], [courtX, 0]].map(([x, z], i) => {
     const l = new THREE.PointLight(S.lamp, 0, i === 3 ? 34 : 46, 1.3);
     l.visible = false;
@@ -593,14 +593,14 @@ export function createHQ(projects, city) {
   }
 
   return {
-    key: layoutKey(projects), group, zones, colliders, seats, orders, court, bounds, inside, update, route, simplify,
+    key: layoutKey(planOf(projects)), group, zones, colliders, seats, orders, court, bounds, inside, update, route, simplify,
     exit, courtPlace, gatePt, doorOut, glassMat, H: F + WALL_H,
     spawn: w(hallX + 1.2, Z1 + 5, GROUND_Y),
     barista: { pos: w(X1 - 1.7, (Z0 + 1.2 + spine - 3.0) / 2 + 1.2), yaw: -Math.PI / 2 },
     cafe: { x: ox + X1 - CAFE_W / 2, z: oz + spine, w: CAFE_W, d: Math.min(D, 2 * BAND + HALL), minX: ox + CX, maxX: bounds.maxX, minZ: bounds.minZ, maxZ: bounds.maxZ },
     courtArea: { x: ox + courtX, z: oz, w: COURT.W, d: COURT.L, minX: ox + courtX - COURT.W / 2, maxX: ox + courtX + COURT.W / 2, minZ: oz - COURT.L / 2, maxZ: oz + COURT.L / 2 },
     campus: C,
-    // lo que tiene que caber en la vista general: la nave y la cancha
+    // what has to fit in the overview: the building and the court
     frame: { minX: bounds.minX - 1, maxX: ox + courtX + COURT.W / 2 + 1, minZ: oz - Math.max(D, COURT.L) / 2 - 1, maxZ: oz + Math.max(D, COURT.L) / 2 + 2 },
     setRoof, setCut,
     zoneAt(x, z) { for (const zn of zones.values()) if (x > zn.minX && x < zn.maxX && z > zn.minZ && z < zn.maxZ) return zn; return null; },

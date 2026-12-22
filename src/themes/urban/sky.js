@@ -1,5 +1,5 @@
-// Cielo de día: nubes low poly que van a la deriva, pegadas a la cámara
-// (como el fondo del espacio: no se mueven al desplazarte y ocupan siempre lo mismo).
+// Day sky: low poly clouds that drift, fixed to the camera
+// (like the space background: they do not move when you pan and always take up the same).
 import * as THREE from 'three';
 import { rng } from '../../kit.js';
 import { Baker, icoGeo } from './parts.js';
@@ -8,7 +8,7 @@ export function createSky() {
   const group = new THREE.Group();
   group.position.z = -4500;
   const r = rng(2024);
-  // nubes: blanco con sombra azulada abajo, sin niebla y sin tone mapping fuerte
+  // clouds: white with a bluish shadow below, no fog and no strong tone mapping
   const cloudMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false, emissive: 0x9fb4c8, emissiveIntensity: 0.55 });
   const clouds = [];
   const N = 14;
@@ -21,7 +21,7 @@ export function createSky() {
       const s = (1 - Math.abs(t) * 1.1) * (14 + r() * 8);
       b.add(icoGeo(1, 1), p % 2 ? 0xffffff : 0xf3f7fb, t * len, s * 0.35 + r() * 3, (r() - 0.5) * 6, 0, r() * 3, 0, s * 1.2, s * 0.85, s);
     }
-    // base plana
+    // flat base
     b.add(icoGeo(1, 1), 0xdfe8f1, 0, -2, 0, 0, 0, 0, len * 0.62, 6, 14);
     const m = b.mesh(cloudMat, false);
     m.renderOrder = -10;
@@ -32,7 +32,7 @@ export function createSky() {
     group.add(m);
     clouds.push({ m, speed: 2 + r() * 4 });
   }
-  // dos franjas muy suaves de bruma en el horizonte
+  // two very soft strips of mist on the horizon
   let t = 0;
   return {
     group,

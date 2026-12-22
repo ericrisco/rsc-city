@@ -1,7 +1,8 @@
-// Paleta, materiales compartidos, tweens y pequeñas utilidades.
+// Palette, shared materials, tweens and small helpers.
 import * as THREE from 'three';
+import { say } from './i18n.js';
 
-// Paleta del puerto espacial
+// Space port palette
 export const SPACE = {
   deck: 0x2b313d,
   deckLight: 0x3a4250,
@@ -51,7 +52,7 @@ export const COLORS = {
   },
   claude: 0xd97757,
   codex: 0x10a37f,
-  // fachadas pastel, una por proyecto
+  // pastel facades, one per project
   facades: [0xf2c6a0, 0xa8d5e2, 0xf6e3a1, 0xc9b6e4, 0xf4b6b6, 0xb7e1c1, 0xe8d3b9, 0xa9c4eb, 0xf0c9de, 0xcfe3a3],
   roofs: [0xe07a5f, 0x3d5a80, 0x81b29a, 0xf2cc8f, 0x6d597a, 0xb56576, 0x457b9d, 0x9a8c98],
   cars: [0xef476f, 0xffd166, 0x06d6a0, 0x118ab2, 0xf78c6b, 0xffffff, 0x8338ec, 0x3a86ff],
@@ -69,7 +70,7 @@ export function mat(color, opts = {}) {
   return matCache.get(key);
 }
 
-// material que brilla (lo recoge el bloom): sin luz, sin tone mapping
+// material that glows (the bloom picks it up): no light, no tone mapping
 const neonCache = new Map();
 export function neon(color, intensity = 2.2, opacity = 1) {
   const key = color + ':' + intensity + ':' + opacity;
@@ -84,7 +85,7 @@ export function neonBox(w, h, d, color, intensity) {
   return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), neon(color, intensity));
 }
 
-// marco de neón: 4 tiras finas en el borde de un cuadrado (no una placa entera)
+// neon frame: 4 thin strips on the edge of a square (not a whole plate)
 export function neonFrame(w, d, color, intensity = 1.6, t = 0.06) {
   const g = new THREE.Group();
   const m = neon(color, intensity);
@@ -96,7 +97,7 @@ export function neonFrame(w, d, color, intensity = 1.6, t = 0.06) {
   return g;
 }
 
-// planchas de cubierta: textura de paneles generada una vez
+// deck plates: panel texture generated once
 let deckTex = null;
 export function deckTexture() {
   if (deckTex) return deckTex;
@@ -149,7 +150,7 @@ export function at(obj, x, y, z) {
   return obj;
 }
 
-// número pseudoaleatorio estable a partir de un texto
+// stable pseudo-random number from a text
 export function hash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -200,7 +201,7 @@ export function updateTweens(dt) {
   }
 }
 
-// ---------- texturas de logo ----------
+// ---------- logo textures ----------
 const texCache = new Map();
 export function logoTexture(provider) {
   if (texCache.has(provider)) return texCache.get(provider);
@@ -229,18 +230,18 @@ export function logoTexture(provider) {
 
 export function timeAgo(ms) {
   const s = Math.round(ms / 1000);
-  if (s < 60) return 'ahora mismo';
+  if (s < 60) return say('just now');
   const m = Math.round(s / 60);
-  if (m < 60) return `hace ${m} min`;
+  if (m < 60) return say('{m} min ago', { m });
   const h = Math.round(m / 60);
-  if (h < 48) return `hace ${h} h`;
-  return `hace ${Math.round(h / 24)} días`;
+  if (h < 48) return say('{h} h ago', { h });
+  return say('{d} days ago', { d: Math.round(h / 24) });
 }
 
 export const STATUS_LABEL = {
-  working: 'Trabajando',
-  help: 'Necesita ayuda',
-  done: 'Ha terminado',
-  idle: 'Libre',
-  home: 'En casa',
+  working: say('Working'),
+  help: say('Needs help'),
+  done: say('Finished'),
+  idle: say('Free'),
+  home: say('At home'),
 };

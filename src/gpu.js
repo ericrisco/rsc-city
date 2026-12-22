@@ -1,10 +1,10 @@
-// Memoria: qué geometrías, materiales y texturas usa un trozo de escena, cómo soltarlos de la
-// tarjeta gráfica y cómo quitar de la RAM la copia de las piezas fijas que ya están subidas.
+// Memory: which geometries, materials and textures a piece of the scene uses, how to release them from
+// the graphics card and how to drop from RAM the copy of fixed parts that are already uploaded.
 import * as THREE from 'three';
 
 const mats = (m) => (Array.isArray(m) ? m : m ? [m] : []);
 
-// todo lo que cuelga de root: geometrías, materiales y sus texturas
+// everything hanging from root: geometries, materials and their textures
 export function gatherResources(root, set = new Set()) {
   root.traverse((o) => {
     if (o.geometry) set.add(o.geometry);
@@ -17,22 +17,22 @@ export function gatherResources(root, set = new Set()) {
   return set;
 }
 
-// suelta de la tarjeta gráfica lo que está en `gone` y no en `keep`
+// releases from the graphics card what is in `gone` and not in `keep`
 export function disposeResources(gone, keep = new Set()) {
   let n = 0;
   for (const r of gone) if (!keep.has(r) && r.dispose) { r.dispose(); n++; }
   return n;
 }
 
-// suelta todo lo de un árbol que ya no se va a usar más (y no comparte con lo que queda en `scene`)
+// releases everything in a tree that will not be used again (and is not shared with what stays in `scene`)
 export function disposeTree(root, scene) {
   const gone = gatherResources(root);
   const keep = scene ? gatherResources(scene) : new Set();
   return disposeResources(gone, keep);
 }
 
-// Las piezas fusionadas (userData.merged) no cambian nunca: cuando ya están en la tarjeta gráfica,
-// la copia de sus vértices en la RAM sobra. Se guarda su caja para los clics y el recorte de cámara.
+// Merged parts (userData.merged) never change: once they are on the graphics card,
+// the copy of their vertices in RAM is not needed. Their box is kept for clicks and camera culling.
 const _box = new THREE.Box3(), _hit = new THREE.Vector3();
 function boxRaycast(raycaster, out) {
   _box.copy(this.geometry.boundingBox).applyMatrix4(this.matrixWorld);
@@ -46,7 +46,7 @@ export let freedBytes = 0;
 export function freeCpu(root) {
   root.traverse((o) => {
     if (!o.isMesh || !o.userData.merged || o.userData.cpuFreed) return;
-    // las de alambre: three.js rehace sus aristas desde los vértices, necesitan la copia
+    // wireframe ones: three.js rebuilds their edges from the vertices, they need the copy
     if (mats(o.material).some((m) => m.wireframe)) return;
     const g = o.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
@@ -61,7 +61,7 @@ export function freeCpu(root) {
   });
 }
 
-// cuánto ocupa (aprox.) en la tarjeta gráfica lo que cuelga de root: vértices + texturas
+// how much (approx.) what hangs from root takes on the graphics card: vertices + textures
 export function gpuBytes(root) {
   const seen = new Set(); let geo = 0, tex = 0;
   root.traverse((o) => {

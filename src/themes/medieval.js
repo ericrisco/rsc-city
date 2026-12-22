@@ -1,6 +1,6 @@
-// Estilo «Medieval»: una villa amurallada a la hora dorada. Calles empedradas, antorchas,
-// casas de entramado con tejado de paja, torres del homenaje de piedra con almenas, carros
-// tirados por caballos, mercado, pozo, molino de viento y un foso alrededor de la muralla.
+// "Medieval" style: a walled town at golden hour. Cobbled streets, torches,
+// half-timbered houses with thatched roofs, stone keeps with battlements, horse-drawn
+// carts, a market, a well, a windmill and a moat around the wall.
 import * as THREE from 'three';
 import { mat, at, pick, neon, rng } from '../kit.js';
 import { Baker, bakedMat, boxGeo, cylGeo, icoGeo, coneGeo, inst } from './urban/parts.js';
@@ -18,7 +18,7 @@ const M = {
   accents: [0xb3392f, 0x2f5f9e, 0xd9a72c, 0x3f7f4a, 0x7a3f8f, 0xc8642a, 0x2a7f7f, 0x9e2f5f],
 };
 
-// ---------- texturas ----------
+// ---------- textures ----------
 function canvasTex(size, draw) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -66,7 +66,7 @@ function wallTex() {
 const cobbleMat = (rep) => { const t = cobbles().clone(); t.needsUpdate = true; t.repeat.set(rep[0], rep[1]); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }); };
 const stoneWallMat = (rx, ry, color = 0xffffff) => { const t = wallTex().clone(); t.needsUpdate = true; t.repeat.set(rx, ry); return new THREE.MeshStandardMaterial({ map: t, color, roughness: 0.95 }); };
 
-// ---------- piezas ----------
+// ---------- parts ----------
 function bakeTree(b, r, x, y, z, s = 1) {
   if (r() < 0.7) {
     const th = (1 + r() * 0.5) * s;
@@ -99,7 +99,7 @@ function bakeStall(b, r, x, z, ry) {
   let [px, pz] = P(0, 0);
   b.box(2.6, 0.9, 1.2, M.wood, px, 0.45, pz, 0, ry);
   for (const [lx, lz] of [[-1.2, -0.5], [1.2, -0.5], [-1.2, 0.5], [1.2, 0.5]]) { [px, pz] = P(lx, lz); b.box(0.1, 2.2, 0.1, M.timber, px, 1.1, pz, 0, ry); }
-  // toldo a rayas
+  // striped awning
   for (let i = 0; i < 5; i++) { [px, pz] = P(-1.2 + i * 0.6, 0.15); b.box(0.6, 0.06, 1.8, i % 2 ? 0xf2ead8 : cloth, px, 2.25, pz, -0.25, ry); }
   for (let i = 0; i < 4; i++) { [px, pz] = P(-0.9 + i * 0.6, 0); b.add(icoGeo(0.18, 0), pick([0xd94a2f, 0xe8b33a, 0x6e9e45, 0x9e5a8f], r), px, 1.0, pz); }
 }
@@ -114,21 +114,21 @@ function torch(group, x, z, flames) {
   g.add(b.mesh());
   g.position.set(x, 0.26, z);
   group.add(g);
-  flames.push([x, 0.26 + 3.05, z]); // las llamas van todas en una malla instanciada (ver lamps)
+  flames.push([x, 0.26 + 3.05, z]); // all the flames go in one instanced mesh (see lamps)
   return g;
 }
 
-// ---------- caballo con jinete (el vehículo del estilo medieval) ----------
-// Mira a +z. Las patas, el cuello y la cola se mueven (galope según la distancia recorrida).
-// userData.seat = dónde se sienta quien lo monta · userData.driver = el jinete del tráfico (se oculta al montarlo)
-// userData.mount = dónde van las armas.
+// ---------- horse with rider (the vehicle of the medieval style) ----------
+// Faces +z. The legs, the neck and the tail move (gallop depending on the distance covered).
+// userData.seat = where the rider sits · userData.driver = the traffic rider (hidden when you mount it)
+// userData.mount = where the weapons go.
 const HG = {};
 const hgeo = (k, make) => (HG[k] ||= make());
 function horseLegMesh(coat, sock, hoof, front) {
   const key = `${coat}_${sock}_${front}`;
   const geo = hgeo('leg' + key, () => {
     const b = new Baker();
-    // muslo ancho arriba, caña fina, menudillo, casco
+    // wide thigh at the top, thin cannon bone, fetlock, hoof
     b.add(icoGeo(1, 1), coat, 0, -0.12, front ? 0.02 : -0.04, 0, 0, 0, 0.12, 0.26, front ? 0.15 : 0.19);
     b.box(0.1, 0.34, 0.11, coat, 0, -0.46, front ? 0.03 : -0.07, front ? 0 : 0.12);
     b.box(0.085, 0.3, 0.09, sock, 0, -0.77, front ? 0.04 : -0.02);
@@ -149,45 +149,45 @@ function horseRider(r) {
   const hoof = 0x2a221c;
   const cloth = pick(M.cloth, r);
   const leather = 0x4a2e1a;
-  const H = 1.35; // altura del lomo
-  // --- cuerpo (fijo) ---
+  const H = 1.35; // height of the back
+  // --- body (fixed) ---
   const b = new Baker();
-  b.add(icoGeo(1, 1), coat, 0, H - 0.1, 0.05, 0, 0, 0, 0.34, 0.36, 0.82); // tronco
-  b.add(icoGeo(1, 1), coat, 0, H - 0.04, 0.55, 0, 0, 0, 0.32, 0.38, 0.36); // pecho
-  b.add(icoGeo(1, 1), coat, 0, H - 0.02, -0.5, 0, 0, 0, 0.33, 0.34, 0.34); // grupa
-  b.add(icoGeo(1, 1), coat, 0, H - 0.32, 0.05, 0, 0, 0, 0.27, 0.16, 0.62); // vientre
-  // gualdrapa (manta con el color del jinete), silla y estribos
+  b.add(icoGeo(1, 1), coat, 0, H - 0.1, 0.05, 0, 0, 0, 0.34, 0.36, 0.82); // trunk
+  b.add(icoGeo(1, 1), coat, 0, H - 0.04, 0.55, 0, 0, 0, 0.32, 0.38, 0.36); // chest
+  b.add(icoGeo(1, 1), coat, 0, H - 0.02, -0.5, 0, 0, 0, 0.33, 0.34, 0.34); // rump
+  b.add(icoGeo(1, 1), coat, 0, H - 0.32, 0.05, 0, 0, 0, 0.27, 0.16, 0.62); // belly
+  // caparison (blanket in the rider's colour), saddle and stirrups
   b.box(0.76, 0.05, 0.7, cloth, 0, H + 0.24, -0.02);
   for (const sd of [-1, 1]) {
     b.box(0.04, 0.34, 0.7, cloth, sd * 0.37, H + 0.06, -0.02, 0, 0, sd * 0.12);
-    b.box(0.045, 0.05, 0.7, 0xe8c25a, sd * 0.4, H - 0.12, -0.02); // ribete dorado
+    b.box(0.045, 0.05, 0.7, 0xe8c25a, sd * 0.4, H - 0.12, -0.02); // golden trim
     b.box(0.02, 0.42, 0.02, leather, sd * 0.33, H - 0.02, 0.05);
-    b.box(0.09, 0.03, 0.06, 0x9aa0a6, sd * 0.33, H - 0.24, 0.05); // estribo
+    b.box(0.09, 0.03, 0.06, 0x9aa0a6, sd * 0.33, H - 0.24, 0.05); // stirrup
   }
   b.box(0.42, 0.1, 0.5, leather, 0, H + 0.31, -0.02);
-  b.box(0.36, 0.14, 0.08, leather, 0, H + 0.4, 0.2); // perilla
-  b.box(0.38, 0.12, 0.08, leather, 0, H + 0.38, -0.25); // borrén
+  b.box(0.36, 0.14, 0.08, leather, 0, H + 0.4, 0.2); // pommel
+  b.box(0.38, 0.12, 0.08, leather, 0, H + 0.38, -0.25); // cantle
   g.add(b.mesh());
-  // --- cuello y cabeza (cabecean al galopar) ---
+  // --- neck and head (they nod when galloping) ---
   const neck = new THREE.Group();
   neck.position.set(0, H + 0.12, 0.66);
   const nb = new Baker();
   nb.box(0.24, 0.7, 0.34, coat, 0, 0.3, 0.14, -0.55);
-  nb.box(0.06, 0.74, 0.18, mane, 0, 0.36, 0.0, -0.55); // crin
-  nb.box(0.24, 0.26, 0.36, coat, 0, 0.66, 0.42, 0.2); // cabeza
-  nb.box(0.2, 0.2, 0.3, coat, 0, 0.55, 0.66, 0.42); // hocico
-  nb.box(0.17, 0.06, 0.07, 0x15100c, 0, 0.5, 0.82); // morro
+  nb.box(0.06, 0.74, 0.18, mane, 0, 0.36, 0.0, -0.55); // mane
+  nb.box(0.24, 0.26, 0.36, coat, 0, 0.66, 0.42, 0.2); // head
+  nb.box(0.2, 0.2, 0.3, coat, 0, 0.55, 0.66, 0.42); // muzzle
+  nb.box(0.17, 0.06, 0.07, 0x15100c, 0, 0.5, 0.82); // nose
   for (const sd of [-1, 1]) {
-    nb.box(0.06, 0.16, 0.06, coat, sd * 0.08, 0.86, 0.34, -0.2, 0, sd * 0.2); // orejas
-    nb.box(0.03, 0.06, 0.06, 0x0e0b09, sd * 0.125, 0.7, 0.5); // ojos
-    nb.box(0.02, 0.03, 0.4, leather, sd * 0.125, 0.6, 0.55, 0.3); // brida
+    nb.box(0.06, 0.16, 0.06, coat, sd * 0.08, 0.86, 0.34, -0.2, 0, sd * 0.2); // ears
+    nb.box(0.03, 0.06, 0.06, 0x0e0b09, sd * 0.125, 0.7, 0.5); // eyes
+    nb.box(0.02, 0.03, 0.4, leather, sd * 0.125, 0.6, 0.55, 0.3); // bridle
   }
-  nb.box(0.08, 0.1, 0.16, mane, 0, 0.82, 0.42); // flequillo
-  nb.add(new THREE.TorusGeometry(0.08, 0.015, 4, 8), 0x9aa0a6, 0, 0.5, 0.74, 0, Math.PI / 2); // bocado
+  nb.box(0.08, 0.1, 0.16, mane, 0, 0.82, 0.42); // forelock
+  nb.add(new THREE.TorusGeometry(0.08, 0.015, 4, 8), 0x9aa0a6, 0, 0.5, 0.74, 0, Math.PI / 2); // bit
   const neckMesh = nb.mesh();
   neck.add(neckMesh);
   g.add(neck);
-  // --- cola ---
+  // --- tail ---
   const tail = new THREE.Group();
   tail.position.set(0, H + 0.06, -0.82);
   const tb = new Baker();
@@ -195,7 +195,7 @@ function horseRider(r) {
   tb.box(0.14, 0.5, 0.12, mane, 0, -0.42, -0.2, 0.25);
   tail.add(tb.mesh());
   g.add(tail);
-  // --- patas ---
+  // --- legs ---
   const legs = [];
   for (const [lx, lz, front, ph] of [[-0.17, 0.52, 1, 0], [0.17, 0.52, 1, 0.5], [-0.17, -0.46, 0, Math.PI], [0.17, -0.46, 0, Math.PI + 0.5]]) {
     const leg = horseLegMesh(coat, sock, hoof, front);
@@ -203,7 +203,7 @@ function horseRider(r) {
     g.add(leg);
     legs.push([leg, ph, front]);
   }
-  // --- jinete del tráfico (caballero, guardia o campesino) ---
+  // --- traffic rider (knight, guard or peasant) ---
   const rider = new THREE.Group();
   const rb = new Baker();
   const kind = r();
@@ -211,30 +211,30 @@ function horseRider(r) {
   const skin = pick([0xe0b090, 0xc68c64, 0x8d5a3b, 0xf0c8a8], r);
   const y0 = H + 0.36;
   rb.box(0.38, 0.5, 0.24, tunic, 0, y0 + 0.3, -0.02); // torso
-  rb.box(0.42, 0.12, 0.28, kind < 0.35 ? 0x6b7280 : leather, 0, y0 + 0.06, -0.02); // cinturón
+  rb.box(0.42, 0.12, 0.28, kind < 0.35 ? 0x6b7280 : leather, 0, y0 + 0.06, -0.02); // belt
   for (const sd of [-1, 1]) {
-    rb.box(0.14, 0.14, 0.42, 0x3a3028, sd * 0.16, y0 + 0.02, 0.12); // muslo
-    rb.box(0.12, 0.42, 0.13, 0x3a3028, sd * 0.3, y0 - 0.2, 0.3, 0, 0, sd * 0.12); // pierna a cada lado
-    rb.box(0.13, 0.1, 0.22, 0x2a1e16, sd * 0.33, y0 - 0.44, 0.35); // bota
-    rb.box(0.11, 0.34, 0.11, tunic, sd * 0.24, y0 + 0.32, 0.12, -0.9); // brazos a las riendas
+    rb.box(0.14, 0.14, 0.42, 0x3a3028, sd * 0.16, y0 + 0.02, 0.12); // thigh
+    rb.box(0.12, 0.42, 0.13, 0x3a3028, sd * 0.3, y0 - 0.2, 0.3, 0, 0, sd * 0.12); // one leg on each side
+    rb.box(0.13, 0.1, 0.22, 0x2a1e16, sd * 0.33, y0 - 0.44, 0.35); // boot
+    rb.box(0.11, 0.34, 0.11, tunic, sd * 0.24, y0 + 0.32, 0.12, -0.9); // arms to the reins
     rb.add(icoGeo(0.06, 0), skin, sd * 0.18, y0 + 0.22, 0.32);
   }
   rb.add(icoGeo(0.16, 1), skin, 0, y0 + 0.7, -0.02);
   if (kind < 0.35) {
-    // caballero: yelmo y capa
+    // knight: helmet and cape
     rb.cyl(0.18, 0.17, 0.24, 8, 0x9aa3ad, 0, y0 + 0.74, -0.02);
     rb.box(0.2, 0.03, 0.02, 0x1a1a1a, 0, y0 + 0.74, 0.16);
     rb.box(0.44, 0.62, 0.04, cloth, 0, y0 + 0.24, -0.18, -0.12);
   } else if (kind < 0.6) {
-    rb.cyl(0.26, 0.26, 0.03, 10, 0x6a5232, 0, y0 + 0.83, -0.02); // sombrero
+    rb.cyl(0.26, 0.26, 0.03, 10, 0x6a5232, 0, y0 + 0.83, -0.02); // hat
     rb.cyl(0.14, 0.16, 0.14, 8, 0x6a5232, 0, y0 + 0.9, -0.02);
   } else {
-    rb.add(icoGeo(0.17, 1), pick([0x2a1e16, 0x5a3a22, 0xd8b070], r), 0, y0 + 0.78, -0.06); // pelo
+    rb.add(icoGeo(0.17, 1), pick([0x2a1e16, 0x5a3a22, 0xd8b070], r), 0, y0 + 0.78, -0.06); // hair
   }
-  for (const sd of [-1, 1]) rb.box(0.015, 0.015, 0.8, leather, sd * 0.13, y0 + 0.24, 0.7, 0.3); // riendas
+  for (const sd of [-1, 1]) rb.box(0.015, 0.015, 0.8, leather, sd * 0.13, y0 + 0.24, 0.7, 0.3); // reins
   rider.add(rb.mesh());
   g.add(rider);
-  // donde se sienta quien lo monta, y donde van las armas
+  // where the rider sits, and where the weapons go
   const seat = new THREE.Object3D();
   seat.position.set(0, H + 0.38, -0.05);
   g.add(seat);
@@ -244,7 +244,7 @@ function horseRider(r) {
   g.userData.seat = seat;
   g.userData.driver = rider;
   g.userData.mount = mount;
-  // galope: paso lento al ir despacio, galope (pares cruzados) a toda velocidad
+  // gallop: slow walk when going slowly, gallop (crossed pairs) at full speed
   let gait = 0, last = 0;
   g.userData.tick = (dist, dt = 1 / 60) => {
     const v = dist / Math.max(1e-3, dt);
@@ -262,14 +262,14 @@ function horseRider(r) {
   return g;
 }
 
-// ---------- instalaciones ----------
+// ---------- facilities ----------
 function createFacility(lot, r, idx, animated) {
   const g = new THREE.Group();
   g.position.set(lot.x, 0.26, lot.z);
   const b = new Baker();
   const kind = idx % 4;
   if (kind === 0) {
-    // plaza del mercado con pozo
+    // market square with a well
     g.add(at(new THREE.Mesh(boxGeo(18.6, 0.05, 18.6), cobbleMat([5, 5])), 0, 0.025, 0));
     b.cyl(1.4, 1.5, 0.9, 12, M.stone[0], 0, 0.45, 0);
     b.cyl(1.15, 1.15, 0.92, 12, 0x2a3a44, 0, 0.47, 0);
@@ -280,7 +280,7 @@ function createFacility(lot, r, idx, animated) {
     for (const [x, z, ry] of [[-5.5, -5.5, 0.3], [5.5, -5.5, -0.3], [-5.5, 5, Math.PI - 0.2], [5.5, 5, Math.PI + 0.2], [0, -7, 0], [-7.2, 0, Math.PI / 2]]) bakeStall(b, r, x, z, ry);
     for (let i = 0; i < 10; i++) { const x = (r() - 0.5) * 16, z = (r() - 0.5) * 16; if (Math.hypot(x, z) < 2.5) continue; (r() < 0.5 ? bakeBarrel : bakeCrate)(b, x, 0, z, 0.9); }
   } else if (kind === 1) {
-    // prado del pueblo con mayo de cintas que gira
+    // village green with a ribboned maypole that turns
     b.box(18.6, 0.06, 18.6, M.meadow, 0, 0.03, 0);
     b.cyl(0.14, 0.2, 7, 6, M.woodLight, 0, 3.5, 0);
     b.cyl(0.5, 0.3, 0.3, 8, 0x4f7f3a, 0, 7.0, 0);
@@ -301,7 +301,7 @@ function createFacility(lot, r, idx, animated) {
     for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; b.box(1.8, 0.45, 0.5, M.wood, Math.cos(a) * 3.6, 0.3, Math.sin(a) * 3.6, 0, -a + Math.PI / 2); }
     for (let i = 0; i < 30; i++) b.add(icoGeo(0.12, 0), pick([0xf2d64b, 0xffffff, 0xd94a6a, 0x9e7ad9], r), (r() - 0.5) * 17, 0.12, (r() - 0.5) * 17);
   } else if (kind === 2) {
-    // molino de viento entre campos de trigo
+    // windmill among wheat fields
     for (let i = 0; i < 6; i++) b.box(17, 0.35, 1.6, i % 2 ? 0xd9b85a : 0xc9a24a, 0, 0.17, -8 + i * 1.75 + 5.5);
     b.cyl(2.4, 3.0, 7, 8, M.plaster[0], -3, 3.5, -4);
     b.add(coneGeo(2.9, 2.6, 8), M.thatch[0], -3, 8.3, -4);
@@ -320,7 +320,7 @@ function createFacility(lot, r, idx, animated) {
     for (let i = 0; i < 5; i++) bakeHay(b, 3 + (r() - 0.5) * 8, 0.3, -6 + r() * 3, 0.9);
     bakeTree(b, r, 7.5, 0, -7.5, 1.2);
   } else {
-    // patio de armas: dianas, maniquí de entrenamiento y armería
+    // training yard: targets, a training dummy and an armoury
     b.box(18.6, 0.05, 18.6, M.dirt, 0, 0.025, 0);
     for (let i = 0; i < 3; i++) {
       const x = -5 + i * 5, z = -7;
@@ -368,7 +368,7 @@ export default {
 
   ground(ctx) {
     const { group, sw, sd, r, animated } = ctx;
-    // meseta con muralla de piedra por los lados
+    // plateau with a stone wall on the sides
     const top = new THREE.Mesh(new THREE.BoxGeometry(sw, 1.2, sd), [
       stoneWallMat(sd / 8, 0.3), stoneWallMat(sd / 8, 0.3), mat(M.grass), mat(M.stoneDark), stoneWallMat(sw / 8, 0.3), stoneWallMat(sw / 8, 0.3),
     ]);
@@ -381,12 +381,12 @@ export default {
     ]);
     wall.position.y = -1.2 - H / 2;
     group.add(wall);
-    // almenas bajas en el borde
+    // low battlements on the edge
     const merlons = [];
-    // almenas sobre el parapeto de la muralla (ver boundary)
+    // battlements on the parapet of the wall (see boundary)
     for (let x = -sw / 2 + 0.6; x <= sw / 2 - 0.6; x += 1.6) merlons.push([x, 1.65, sd / 2 - 0.25], [x, 1.65, -sd / 2 + 0.25]);
     for (let z = -sd / 2 + 0.6; z <= sd / 2 - 0.6; z += 1.6) merlons.push([sw / 2 - 0.25, 1.65, z], [-sw / 2 + 0.25, 1.65, z]);
-    // las que tapan una calle que sale al mundo van aparte: en el modo juego se esconden (exitGate)
+    // those covering a street that leads out to the world are separate: hidden in play mode (exitGate)
     const xs = [], zs = [];
     for (let k = 0; k <= ctx.n; k++) xs.push(ctx.roadX(k));
     for (let k = 0; k <= ctx.m; k++) zs.push(ctx.roadZ(k));
@@ -396,7 +396,7 @@ export default {
     const gateMerlons = inst(boxGeo(0.8, 0.7, 0.8), merlonMat, merlons.filter(onExit));
     gateMerlons.userData.exitGate = true;
     group.add(gateMerlons);
-    // torres redondas en las esquinas con banderas
+    // round towers in the corners with flags
     const flags = [];
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       const b = new Baker();
@@ -419,7 +419,7 @@ export default {
         o.f.geometry.attributes.position.needsUpdate = true;
       }
     });
-    // puerta principal con puente levadizo (lado +z)
+    // main gate with a drawbridge (+z side)
     const gb = new Baker();
     gb.box(6, 7.4, 2.4, M.stone[1], 0, -2.6, sd / 2 + 0.9);
     for (let k = 0; k < 4; k++) gb.box(0.9, 0.9, 0.9, M.stone[2], -2.3 + k * 1.53, 1.5, sd / 2 + 1.6);
@@ -427,7 +427,7 @@ export default {
     gb.box(2.8, 0.18, 7, M.wood, 0, -6.0, sd / 2 + 5.6, -0.05);
     for (const s of [-1, 1]) gb.cyl(0.03, 0.03, 7.2, 4, M.iron, s * 1.3, -3.0, sd / 2 + 4.6, -0.75);
     group.add(gb.mesh());
-    // foso y prado
+    // moat and meadow
     const moat = new THREE.Mesh(new THREE.BoxGeometry(sw + 12, 0.3, sd + 12), new THREE.MeshStandardMaterial({ color: M.water, roughness: 0.15, metalness: 0.15 }));
     moat.position.y = -6.6;
     group.add(moat);
@@ -437,19 +437,19 @@ export default {
     meadow.position.y = -6.9;
     meadow.renderOrder = -1;
     group.add(meadow);
-    // bosque alrededor
+    // forest around
     const fb = new Baker();
     for (let i = 0; i < 160; i++) {
       const a = r() * Math.PI * 2, d = Math.max(sw, sd) * (0.62 + r() * 0.7);
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.abs(x) < sw / 2 + 9 && Math.abs(z) < sd / 2 + 9) continue;
-      if (Math.abs(x) < 6 && z > 0) continue; // camino de la puerta
+      if (Math.abs(x) < 6 && z > 0) continue; // path from the gate
       bakeTree(fb, r, x, -6.9, z, 1.2 + r() * 0.9);
     }
-    // camino de tierra desde la puerta
+    // dirt road from the gate
     fb.box(3.2, 0.05, Math.max(sw, sd) * 0.9, M.dirt, 0, -6.86, sd / 2 + 8 + Math.max(sw, sd) * 0.45);
     group.add(fb.mesh());
-    // bandada de pájaros
+    // flock of birds
     const birds = new THREE.Group();
     for (let i = 0; i < 9; i++) {
       const bm = new THREE.Mesh(boxGeo(0.9, 0.05, 0.25), mat(0x2a2522));
@@ -466,8 +466,8 @@ export default {
     });
   },
 
-  // borde: parapeto de la muralla (con sus almenas encima, ver ground), torres de vigía a media
-  // muralla con antorcha y barcas que dan vueltas por el foso. No se puede salir.
+  // edge: parapet of the wall (with its battlements on top, see ground), watchtowers halfway along
+  // the wall with a torch, and boats going round the moat. No way out.
   boundary(ctx) {
     const { group, sw, sd, r, animated } = ctx;
     const H = 1.3, T = 0.9;
@@ -478,7 +478,7 @@ export default {
       m.castShadow = true; m.receiveShadow = true;
       group.add(m);
     }
-    // torres de vigía cuadradas a lo largo de la muralla
+    // square watchtowers along the wall
     const b = new Baker();
     const flames = [];
     const towersAt = [];
@@ -486,7 +486,7 @@ export default {
     for (let x = -sw / 2 + stepX; x < sw / 2 - 1; x += stepX) towersAt.push([x, sd / 2], [x, -sd / 2]);
     for (let z = -sd / 2 + stepZ; z < sd / 2 - 1; z += stepZ) towersAt.push([sw / 2, z], [-sw / 2, z]);
     for (const [x, z] of towersAt) {
-      if (Math.abs(x) < 8 && z > 0) continue; // la puerta principal
+      if (Math.abs(x) < 8 && z > 0) continue; // the main gate
       b.box(4.2, 12, 4.2, M.stone[1], x, 0.0, z);
       b.box(4.6, 0.4, 4.6, M.stoneDark, x, 6.2, z);
       for (let k = 0; k < 4; k++) for (const s of [-1, 1]) {
@@ -502,7 +502,7 @@ export default {
     const o = new THREE.Object3D();
     const flick = (t) => flames.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.scale.set(1, 1 + Math.sin(t * 11 + i) * 0.2, 1); o.rotation.y = t + i; o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
     flick(0); im.computeBoundingSphere(); group.add(im);
-    // barcas por el foso
+    // boats on the moat
     const boats = [];
     for (let i = 0; i < 5; i++) {
       const bb = new Baker();
@@ -513,7 +513,7 @@ export default {
       const g = new THREE.Group(); g.add(bb.mesh()); group.add(g);
       boats.push({ g, s: r() * 4, sp: (0.006 + r() * 0.004) * (i % 2 ? 1 : -1) });
     }
-    // el foso es el anillo entre la muralla y su orilla: se recorre como un rectángulo
+    // the moat is the ring between the wall and its bank: it is travelled as a rectangle
     const mx = sw / 2 + 3.2, mz = sd / 2 + 3.2, per = 4 * (mx + mz);
     let fr = 0;
     animated.push((dt, t) => {
@@ -534,7 +534,7 @@ export default {
     for (let k = 0; k <= n; k++) group.add(at(new THREE.Mesh(boxGeo(ROAD, 0.1, D + ROAD), cobbleMat([ROAD / 3, (D + ROAD) / 3])), roadX(k), 0.05, 0));
     for (let k = 0; k <= m; k++) group.add(at(new THREE.Mesh(boxGeo(W + ROAD, 0.1, ROAD), cobbleMat([(W + ROAD) / 3, ROAD / 3])), 0, 0.051, roadZ(k)));
     group.children.forEach((o) => { if (o.isMesh) o.receiveShadow = true; });
-    // regueras centrales
+    // central gutters
     const gut = [];
     for (let k = 0; k <= n; k++) gut.push([roadX(k), 0.104, 0, 0, 1, 1, D + ROAD]);
     for (let k = 0; k <= m; k++) gut.push([0, 0.105, roadZ(k), Math.PI / 2, 1, 1, W + ROAD]);
@@ -558,7 +558,7 @@ export default {
       if (x > W / 2 || z > D / 2 || ctx.skipNode?.(a, b)) continue;
       lamps.push(torch(group, x, z, flames));
     }
-    // todas las llamas en una sola malla instanciada que parpadea
+    // all the flames in a single instanced mesh that flickers
     const im = new THREE.InstancedMesh(coneGeo(0.15, 0.5, 6), neon(M.fire, 3), Math.max(1, flames.length));
     im.count = flames.length;
     const o = new THREE.Object3D();
@@ -574,7 +574,7 @@ export default {
     return lamps;
   },
 
-  // cabaña de entramado con tejado de paja
+  // half-timbered cottage with a thatched roof
   house(r) {
     const g = new THREE.Group();
     const b = new Baker();
@@ -582,7 +582,7 @@ export default {
     const w = 4.6, d = 3.8, h = 2.6;
     b.box(w + 0.3, 0.4, d + 0.3, M.stone[1], 0, 0.2, 0);
     b.box(w, h, d, plaster, 0, 0.4 + h / 2, 0);
-    // vigas del entramado
+    // timber beams
     for (const s of [-1, 1]) {
       for (const x of [-w / 2, -w / 6, w / 6, w / 2]) b.box(0.16, h, 0.06, M.timber, x * 0.98, 0.4 + h / 2, s * (d / 2 + 0.03));
       b.box(w, 0.16, 0.06, M.timber, 0, 0.4 + h * 0.5, s * (d / 2 + 0.03));
@@ -590,14 +590,14 @@ export default {
       b.box(0.1, h * 0.55, 0.06, M.timber, s * w / 3, 0.4 + h * 0.75, d / 2 + 0.03, 0, 0, s * 0.7);
       for (const z of [-d / 2, 0, d / 2]) b.box(0.06, h, 0.16, M.timber, s * (w / 2 + 0.03), 0.4 + h / 2, z * 0.98);
     }
-    // tejado de paja grueso
+    // thick thatched roof
     const pitch = 0.78, half = d / 2 + 0.5, slab = half / Math.cos(pitch);
     for (const s of [-1, 1]) b.box(w + 0.7, 0.45, slab, thatch, 0, 0.4 + h + Math.sin(pitch) * slab / 2 - 0.05, s * (half / 2), s * pitch);
     const Hr = Math.tan(pitch) * d / 2;
     b.add(prismGeo(), plaster, 0, 0.4 + h + Hr / 3, 0, -Math.PI / 2, 0, Math.PI / 2, d / 2 / 0.866, w, Hr / 1.5);
     b.box(w + 0.75, 0.3, 0.5, 0xa8823e, 0, 0.4 + h + Math.tan(pitch) * half - 0.1, 0);
     b.box(0.7, 2.2, 0.7, M.stone[3], -w / 3, 0.4 + h + 1.2, -0.5);
-    // puerta, escalón, banco, leña y huerto
+    // door, step, bench, firewood and vegetable garden
     b.box(1.0, 1.85, 0.12, M.wood, 0, 0.4 + 0.92, d / 2 + 0.05);
     b.box(1.2, 0.08, 0.14, M.timber, 0, 0.4 + 1.9, d / 2 + 0.06);
     b.box(1.4, 0.2, 0.7, M.stone[0], 0, 0.3, d / 2 + 0.4);
@@ -622,7 +622,7 @@ export default {
   facility: createFacility,
   tree: (r, s = 1) => { const b = new Baker(); bakeTree(b, r, 0, 0, 0, s); const g = new THREE.Group(); g.add(b.mesh()); return g; },
 
-  // torre del homenaje de piedra
+  // stone keep
   tower({ shell, W, floors, accent, r, FLOOR_H }) {
     const facade = pick(M.stone, r);
     const winMat = new THREE.MeshStandardMaterial({ color: 0x3a2e22, roughness: 0.5, emissive: 0xffb057, emissiveIntensity: 0.45 });
@@ -634,7 +634,7 @@ export default {
       shell.add(at(new THREE.Mesh(boxGeo(W, FLOOR_H, W), wm), 0, y0 + FLOOR_H / 2, 0));
       if (f % 2 === 1 || f === floors - 1) b.box(W + 0.24, 0.18, W + 0.24, M.stoneDark, 0, y0 + FLOOR_H, 0);
       if (f > 0) {
-        // saeteras con luz cálida
+        // arrow slits with warm light
         const nW = Math.max(2, Math.floor(W / 2.4)), step = W / nW;
         for (let i = 0; i < nW; i++) {
           const p = -W / 2 + step * (i + 0.5);
@@ -649,14 +649,14 @@ export default {
     }
     const shellH = floors * FLOOR_H;
     if (floors > 0) {
-      // contrafuertes en las esquinas
+      // buttresses in the corners
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.9, shellH, 0.9, M.stoneDark, sx * (W / 2), 0.3 + shellH / 2, sz * (W / 2));
-      // portalón en arco
+      // arched gateway
       b.box(2.2, 2.0, 0.14, M.wood, 0, 0.3 + 1.0, W / 2 + 0.06);
       b.cyl(1.1, 1.1, 0.14, 12, M.wood, 0, 0.3 + 2.0, W / 2 + 0.06, Math.PI / 2);
       b.cyl(1.35, 1.35, 0.2, 12, M.stoneDark, 0, 0.3 + 2.0, W / 2 + 0.03, Math.PI / 2);
       for (const s of [-1, 1]) b.box(0.3, 2.0, 0.24, M.stoneDark, s * 1.25, 0.3 + 1.0, W / 2 + 0.08);
-      // estandarte del color del proyecto y antorchas en la puerta
+      // banner in the project's colour and torches at the door
       const banH = Math.min(shellH - 1, 5);
       if (banH > 1.5) {
         b.box(1.6, banH, 0.05, accent, 0, 0.3 + shellH - banH / 2 - 0.4, W / 2 + 0.06);
@@ -690,7 +690,7 @@ export default {
     return g;
   },
 
-  // la tapa es el adarve: losas, almenas, trampilla y mástil con la bandera del proyecto
+  // the lid is the wall walk: slabs, battlements, trapdoor and a pole with the project's flag
   roof(lid, { W, r, accent }) {
     const b = new Baker();
     b.box(W + 0.3, 0.4, W + 0.3, M.stoneDark, 0, 0.2, 0);
@@ -704,7 +704,7 @@ export default {
     b.box(1.4, 0.12, 1.4, M.wood, W / 4, 0.48, W / 4);
     b.box(1.5, 0.06, 0.12, M.iron, W / 4, 0.56, W / 4);
     if (r() < 0.6) { bakeBarrel(b, -W / 4, 0.42, W / 4, 0.8); bakeCrate(b, -W / 4 + 0.9, 0.42, W / 4 + 0.2, 0.7); }
-    // mástil y bandera
+    // pole and flag
     b.cyl(0.07, 0.09, 4.5, 6, M.timber, W / 4, 2.65, -W / 4);
     b.box(1.8, 1.1, 0.05, accent, W / 4 + 0.95, 4.3, -W / 4);
     b.add(icoGeo(0.14, 0), 0xf2d64b, W / 4, 4.95, -W / 4);

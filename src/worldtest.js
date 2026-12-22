@@ -1,5 +1,5 @@
-// Banco de pruebas del mundo exterior: la ciudad de verdad (sin edificios) + el mundo procedural,
-// un coche sencillo y una cámara de persecución. /world.html?theme=urban|medieval|mars|space|wasteland
+// Test bench of the outside world: the real city (without buildings) + the procedural world,
+// a simple car and a chase camera. /world.html?theme=urban|medieval|mars|space|wasteland
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -8,9 +8,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const q = new URLSearchParams(location.search);
 const themeId = q.get('theme') || q.get('style') || 'urban';
-// theme.js elige el estilo con ?style=: lo ponemos antes de importarlo
+// theme.js picks the style from ?style=: we set it before importing it
 if (q.get('style') !== themeId) { q.set('style', themeId); history.replaceState(null, '', '?' + q.toString()); }
-// el páramo es un mundo aparte (no es un estilo de la ciudad): su propio aspecto y su fortín en el centro
+// the wasteland is a world apart (not a style of the city): its own look and its fort in the middle
 const WASTE = themeId === 'wasteland' ? await import('./themes/wasteland/world.js') : null;
 const T = WASTE ? (await import('./themes/wasteland.js')).default : (await import('./theme.js')).T;
 const { createCity } = await import('./city.js');
@@ -50,7 +50,7 @@ sun.shadow.normalBias = 0.05;
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 500 });
 scene.add(sun, sun.target);
 
-// ciudad real (sin torres) y su borde; en el páramo, el fortín de chatarra
+// real city (without towers) and its edge; in the wasteland, the scrap fort
 let city, bounds, exits, restore, world;
 if (WASTE) {
   const wl = WASTE.createWasteland({ scene, seed: Number(q.get('seed') || 1234) });
@@ -68,14 +68,14 @@ if (WASTE) {
   scene.add(world.group);
 }
 
-// coche
+// car
 const car = T.vehicle(rng(3));
 car.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 scene.add(car);
-const VY = (T.vehicleY ?? 0.3) - 0.1; // altura del vehículo sobre la calzada
+const VY = (T.vehicleY ?? 0.3) - 0.1; // height of the vehicle above the roadway
 const st = { x: exits[1].x + 1.4, z: bounds.maxZ - 10, heading: 0, v: 0, steer: 0, vy: 0, y: 0 };
 const keys = new Set();
-const NOKEYS = q.has('nokeys'); // pruebas automáticas: el teclado real no cuenta
+const NOKEYS = q.has('nokeys'); // automatic tests: the real keyboard does not count
 addEventListener('keydown', (e) => {
   if (NOKEYS) return;
   keys.add(e.code);
@@ -85,7 +85,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (!NOKEYS) keys.delete(e.code); });
 addEventListener('blur', () => keys.clear());
 const k = (...c) => c.some((x) => keys.has(x));
-let camMode = 0; // 0 persecución, 1 alta, 2 libre (ratón)
+let camMode = 0; // 0 chase, 1 high, 2 free (mouse)
 let camYaw = 0, camPitch = 0.25, drag = null;
 addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; });
 addEventListener('pointerup', () => { drag = null; });
@@ -129,7 +129,7 @@ function frame() {
   if (!window.__pause) drive(dt);
   const gy = world.heightAt(st.x, st.z);
   st.y = gy + VY + (T.hover ? Math.sin(clock.getElapsed() * 3) * 0.1 : 0);
-  // cabeceo según la pendiente
+  // pitch following the slope
   const f = 1.6;
   const yf = world.heightAt(st.x + Math.sin(st.heading) * f, st.z + Math.cos(st.heading) * f), yb = world.heightAt(st.x - Math.sin(st.heading) * f, st.z - Math.cos(st.heading) * f);
   car.position.set(st.x, st.y, st.z);
@@ -142,7 +142,7 @@ function frame() {
   world.update(st.x, st.z, dt);
   city.updateCars(dt);
 
-  // cámara
+  // camera
   if (camMode === 0) {
     const back = 13 + Math.abs(st.v) * 0.12;
     const want = v3.set(st.x - Math.sin(st.heading) * back, st.y + 5.5, st.z - Math.cos(st.heading) * back);
@@ -160,7 +160,7 @@ function frame() {
   if (window.__camOverride) window.__camOverride(cam, look);
   cam.lookAt(look);
   backdrop?.update(dt, 1, 4500 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
-  // el sol (y su sombra) siguen al coche
+  // the sun (and its shadow) follow the car
   sun.target.position.set(st.x, st.y, st.z);
   sun.position.set(st.x + 60, st.y + 160, st.z + 90);
 
@@ -173,7 +173,7 @@ function frame() {
   if (now - lastDbg > 200) {
     lastDbg = now;
     const s = world.stats;
-    dbg.textContent = `${T.id}  fps ${fps.toFixed(0)}\nchunks ${s.chunks} (pendientes ${s.pending})\ngen ${s.genCount ? (s.genMs / s.genCount).toFixed(1) : '-'} ms/trozo (último ${s.lastGenMs.toFixed(1)})\ndraw calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\npos ${st.x.toFixed(0)}, ${st.z.toFixed(0)}  y ${gy.toFixed(2)}  ${world.surfaceAt(st.x, st.z)}\n${(Math.abs(st.v) * 3.6).toFixed(0)} km/h`;
+    dbg.textContent = `${T.id}  fps ${fps.toFixed(0)}\nchunks ${s.chunks} (pending ${s.pending})\ngen ${s.genCount ? (s.genMs / s.genCount).toFixed(1) : '-'} ms/chunk (last ${s.lastGenMs.toFixed(1)})\ndraw calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\npos ${st.x.toFixed(0)}, ${st.z.toFixed(0)}  y ${gy.toFixed(2)}  ${world.surfaceAt(st.x, st.z)}\n${(Math.abs(st.v) * 3.6).toFixed(0)} km/h`;
     drawMini();
   }
   requestAnimationFrame(frame);
@@ -201,7 +201,7 @@ function drawMini() {
 addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
 frame();
 
-// ganchos para pruebas automáticas
+// hooks for automatic tests
 window.__world = {
   world, st, T, city, bounds, exits, restore, keys,
   teleport(x, z, heading = st.heading) { st.x = x; st.z = z; st.heading = heading; st.v = 0; },
@@ -211,7 +211,7 @@ window.__world = {
   info: () => ({ ...world.stats, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, fps }),
 };
 
-// pruebas: ponerse en una carretera a ~dist m de la ciudad (en el nodo n-ésimo más cercano con pueblo)
+// tests: stand on a road ~dist m from the city (at the n-th nearest node with a town)
 window.__world.goNode = (k = 0, back = 14, filter = (n) => true) => {
   const net = world._net;
   const list = [...net.nodes.values()].filter((n) => n.ok && filter(n)).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));

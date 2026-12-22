@@ -1,5 +1,5 @@
-// Texturas pintadas en canvas una sola vez (cacheadas): grano de regolito, paneles de composite,
-// solares con planchas, calzada con rodadas, células solares, rótulos y halos.
+// Textures painted on canvas only once (cached): regolith grain, composite panels,
+// lots with plates, roadway with wheel tracks, solar cells, signs and halos.
 import * as THREE from 'three';
 import { rng } from '../../kit.js';
 
@@ -18,7 +18,7 @@ function canvasTex(key, w, h, draw, { wrap = true, srgb = true, aniso = 8 } = {}
   return t;
 }
 
-// textura con otra repetición (comparte la imagen)
+// texture with another repeat (shares the image)
 export function repeated(tex, rx, ry) {
   const t = tex.clone();
   t.repeat.set(rx, ry);
@@ -35,7 +35,7 @@ function speckle(g, w, h, r, n, cols, size = [1, 3]) {
   }
 }
 
-// grano gris (multiplica el color del vértice del terreno)
+// grey grain (multiplies the vertex colour of the terrain)
 export function grainTex() {
   return canvasTex('grain', 256, 256, (g, w, h) => {
     const r = rng(11);
@@ -49,7 +49,7 @@ export function grainTex() {
   }, { srgb: false });
 }
 
-// panel de composite: dos paneles por tesela (4 m), juntas, remaches y algo de polvo abajo
+// composite panel: two panels per tile (4 m), joints, rivets and some dust at the bottom
 export function panelTex() {
   return canvasTex('panel', 256, 256, (g, w, h) => {
     const r = rng(5);
@@ -60,7 +60,7 @@ export function panelTex() {
       g.fillStyle = `rgb(${v},${v - 2},${v - 6})`;
       g.fillRect(p * 128 + 3, 3, 122, h - 6);
     }
-    // polvo marciano que sube desde abajo
+    // Martian dust rising from the bottom
     const grd = g.createLinearGradient(0, h, 0, h * 0.45);
     grd.addColorStop(0, 'rgba(170,90,50,.32)');
     grd.addColorStop(1, 'rgba(170,90,50,0)');
@@ -74,7 +74,7 @@ export function panelTex() {
     for (const y of [h * 0.5]) for (let p = 0; p < 2; p++) { g.beginPath(); g.moveTo(p * 128 + 8, y); g.lineTo(p * 128 + 120, y); g.stroke(); }
     g.fillStyle = 'rgba(40,36,34,.5)';
     for (let p = 0; p < 2; p++) for (const y of [10, 64, 118, 138, 192, 246]) for (const x of [9, 119]) g.fillRect(p * 128 + x - 1, y - 1, 3, 3);
-    // pequeñas marcas de plantilla
+    // small stencil marks
     g.fillStyle = 'rgba(224,98,42,.85)';
     g.fillRect(18, 24, 18, 4);
     g.fillStyle = 'rgba(40,36,34,.45)';
@@ -82,7 +82,7 @@ export function panelTex() {
   });
 }
 
-// plancha metálica genérica (tapas, caminos)
+// generic metal plate (lids, paths)
 export function plateTex() {
   return canvasTex('plate', 128, 128, (g, w, h) => {
     const r = rng(17);
@@ -94,7 +94,7 @@ export function plateTex() {
       g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
       g.fillStyle = 'rgba(0,0,0,.35)';
       for (const [dx, dy] of [[5, 5], [57, 5], [5, 57], [57, 57]]) g.fillRect(x * 64 + dx, y * 64 + dy, 3, 3);
-      // estrías antideslizantes
+      // anti-slip ridges
       g.strokeStyle = 'rgba(0,0,0,.12)';
       g.lineWidth = 2;
       for (let k = 0; k < 6; k++) { g.beginPath(); const a = x * 64 + 10 + k * 8, b = y * 64 + 12 + (k % 2) * 20; g.moveTo(a, b); g.lineTo(a + 6, b + 6); g.stroke(); }
@@ -109,7 +109,7 @@ function regolithBase(g, w, h, r, base = '#9b5434') {
   g.fillStyle = base;
   g.fillRect(0, 0, w, h);
   speckle(g, w, h, r, w * h / 30, ['rgba(70,25,10,.22)', 'rgba(230,150,100,.20)', 'rgba(120,50,25,.25)'], [1, 3]);
-  // manchas suaves
+  // soft stains
   for (let i = 0; i < 18; i++) {
     const x = r() * w, y = r() * h, rad = 20 + r() * 60;
     const grd = g.createRadialGradient(x, y, 0, x, y, rad);
@@ -127,7 +127,7 @@ function plates(g, x0, y0, cols, rows, size, r) {
     const px = x0 + x * size, py = y0 + y * size;
     g.fillStyle = `rgb(${v + 6},${v},${v - 6})`;
     g.fillRect(px + 1, py + 1, size - 2, size - 2);
-    // óxido y polvo en los bordes
+    // rust and dust on the edges
     g.fillStyle = 'rgba(160,80,40,.22)';
     if (r() < 0.6) g.fillRect(px + 1, py + size - 6, size - 2, 5);
     g.fillStyle = 'rgba(255,255,255,.08)';
@@ -150,12 +150,12 @@ function hazard(g, x, y, w, h, s = 10) {
   g.restore();
 }
 
-// solar nivelado: regolito compactado + planchas metálicas (canvas y = +z, canvas x = +x)
+// levelled lot: compacted regolith + metal plates (canvas y = +z, canvas x = +x)
 export function padTex(residential) {
   return canvasTex('pad' + residential, 512, 512, (g, w, h) => {
     const r = rng(residential ? 23 : 31);
     regolithBase(g, w, h, r, residential ? '#a65c3b' : '#9c5536');
-    const S = w / 21.2; // px por metro
+    const S = w / 21.2; // px per metre
     const P = (m) => w / 2 + m * S;
     if (!residential) {
       const size = Math.round(1.8 * S);
@@ -163,14 +163,14 @@ export function padTex(residential) {
       plates(g, x0, x0, n, n, size, r);
       g.strokeStyle = '#e0622a'; g.lineWidth = 3;
       g.strokeRect(x0 - 6, x0 - 6, n * size + 12, n * size + 12);
-      // flechas de esquina
+      // corner arrows
       g.fillStyle = '#e8b62c';
       for (const [cx, cy, a] of [[18, 18, 0], [w - 18, 18, 1], [w - 18, h - 18, 2], [18, h - 18, 3]]) {
         g.save(); g.translate(cx, cy); g.rotate(a * Math.PI / 2);
         g.beginPath(); g.moveTo(-10, -10); g.lineTo(14, -10); g.lineTo(-10, 14); g.fill(); g.restore();
       }
     } else {
-      // losas redondas bajo las casas y pasarelas hasta las calles
+      // round slabs under the houses and walkways to the streets
       for (const [x, z] of [[-5, -4.5], [5, -4.5], [-5, 5], [5, 5]]) {
         g.fillStyle = 'rgba(70,30,18,.35)';
         g.beginPath(); g.arc(P(x), P(z), 3.4 * S, 0, Math.PI * 2); g.fill();
@@ -192,19 +192,19 @@ export function padTex(residential) {
           g.fillRect(P(x) - 0.75 * S, top + k + 2, 1.5 * S, step - 4);
         }
       }
-      // grava y piedras de jardín zen marciano en el centro
+      // gravel and stones of a Martian zen garden in the middle
       speckle(g, w, h, r, 500, ['rgba(60,25,12,.5)', 'rgba(200,130,90,.5)'], [2, 4]);
     }
   });
 }
 
-// calzada: regolito compactado con cuatro rodadas a lo largo (v = largo de la calle)
+// roadway: compacted regolith with four wheel tracks along it (v = length of the street)
 export function roadTex() {
   return canvasTex('road', 128, 512, (g, w, h) => {
     const r = rng(41);
     regolithBase(g, w, h, r, '#7a3f28');
     const S = w / 6;
-    // bordes de tierra suelta
+    // edges of loose earth
     for (const side of [0, 1]) {
       const grd = g.createLinearGradient(side ? w : 0, 0, side ? w - 0.7 * S : 0.7 * S, 0);
       grd.addColorStop(0, 'rgba(190,110,70,.55)');
@@ -212,7 +212,7 @@ export function roadTex() {
       g.fillStyle = grd;
       g.fillRect(side ? w - 0.7 * S : 0, 0, 0.7 * S, h);
     }
-    // rodadas: carril a ±1,4 m del eje, ruedas a ±0,78 m del carril
+    // wheel tracks: lane at ±1.4 m from the axis, wheels at ±0.78 m from the lane
     for (const lane of [-1.4, 1.4]) for (const wh of [-0.78, 0.78]) {
       const cx = w / 2 + (lane + wh) * S;
       const tw = 0.36 * S;
@@ -223,13 +223,13 @@ export function roadTex() {
       g.fillStyle = 'rgba(210,140,95,.25)';
       g.fillRect(cx - tw / 2 - 2, 0, 2, h); g.fillRect(cx + tw / 2, 0, 2, h);
     }
-    // eje: línea de guijarros
+    // axis: a line of pebbles
     g.fillStyle = 'rgba(200,130,85,.35)';
     for (let y = 0; y < h; y += 14) g.fillRect(w / 2 - 1, y, 2, 7);
   });
 }
 
-// cruce: rodadas en las dos direcciones y una tapa metálica
+// crossing: wheel tracks in both directions and a metal cover
 export function crossTex() {
   return canvasTex('cross', 256, 256, (g, w, h) => {
     const r = rng(43);
@@ -245,7 +245,7 @@ export function crossTex() {
       }
       g.restore();
     }
-    // curvas de giro
+    // turning curves
     g.strokeStyle = 'rgba(55,22,12,.25)';
     g.lineWidth = 0.36 * S;
     for (const [cx, cy] of [[0, 0], [w, 0], [0, h], [w, h]]) { g.beginPath(); g.arc(cx, cy, 1.6 * S, 0, Math.PI * 2); g.stroke(); }
@@ -257,32 +257,32 @@ export function crossTex() {
   });
 }
 
-// plataforma de aterrizaje: anillo de peligro, quemadura del motor y marcas
+// landing pad: danger ring, engine burn and marks
 export function landingTex() {
   return canvasTex('landing', 512, 512, (g, w, h) => {
     const r = rng(51);
     g.fillStyle = '#8e8984';
     g.fillRect(0, 0, w, h);
     speckle(g, w, h, r, 4000, ['rgba(0,0,0,.12)', 'rgba(255,255,255,.08)'], [1, 3]);
-    // juntas de losas
+    // joints between slabs
     g.strokeStyle = 'rgba(30,25,22,.35)'; g.lineWidth = 2;
     for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
-    // polvo rojo hacia el borde
+    // red dust towards the edge
     let grd = g.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.5);
     grd.addColorStop(0, 'rgba(170,80,45,0)'); grd.addColorStop(1, 'rgba(170,80,45,.55)');
     g.fillStyle = grd; g.fillRect(0, 0, w, h);
-    // quemadura central
+    // burn in the middle
     grd = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.22);
     grd.addColorStop(0, 'rgba(20,14,12,.85)'); grd.addColorStop(0.6, 'rgba(40,24,18,.45)'); grd.addColorStop(1, 'rgba(40,24,18,0)');
     g.fillStyle = grd; g.fillRect(0, 0, w, h);
-    // anillo de peligro
+    // danger ring
     g.save();
     g.beginPath(); g.arc(w / 2, h / 2, w * 0.44, 0, Math.PI * 2); g.arc(w / 2, h / 2, w * 0.40, 0, Math.PI * 2, true); g.clip();
     hazard(g, 0, 0, w, h, 16);
     g.restore();
     g.strokeStyle = '#f2efe8'; g.lineWidth = 6;
     g.beginPath(); g.arc(w / 2, h / 2, w * 0.3, 0, Math.PI * 2); g.stroke();
-    // marcas de alineación
+    // alignment marks
     g.fillStyle = '#f2efe8';
     for (let a = 0; a < 4; a++) {
       g.save(); g.translate(w / 2, h / 2); g.rotate(a * Math.PI / 2);
@@ -292,7 +292,7 @@ export function landingTex() {
   }, { wrap: false });
 }
 
-// células solares (repetible)
+// solar cells (repeatable)
 export function solarTex() {
   return canvasTex('solar', 128, 128, (g, w, h) => {
     g.fillStyle = '#0e1730';
@@ -310,7 +310,7 @@ export function solarTex() {
   });
 }
 
-// rótulo estarcido con el nombre del proyecto (no se cachea)
+// stencilled sign with the name of the project (not cached)
 export function labelTex(text, accent) {
   return canvasTex(null, 512, 128, (g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -327,7 +327,7 @@ export function labelTex(text, accent) {
   }, { wrap: false });
 }
 
-// halo radial (sprites del cielo, columnas de polvo, nubes de vapor)
+// radial halo (sky sprites, dust columns, steam clouds)
 export function glowTex(key, stops, size = 256) {
   return canvasTex('glow:' + key, size, size, (g, w) => {
     const grd = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
@@ -337,7 +337,7 @@ export function glowTex(key, stops, size = 256) {
   }, { wrap: false });
 }
 
-// textura de nube de polvo irregular
+// irregular dust cloud texture
 export function dustCloudTex() {
   return canvasTex('dustcloud', 256, 128, (g, w, h) => {
     const r = rng(77);

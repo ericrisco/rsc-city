@@ -1,7 +1,7 @@
-// Piezas horneables del «Páramo» (se usan en la ciudad y como plantillas del mundo exterior):
-// bidones, neumáticos, chatarra, coches desguazados, calaveras de res, bombas de viento,
-// árboles secos, cactus, matojos, torres de vigía y contenedores.
-// Todas se dibujan en un Baker a través de xf(): un marco local con posición, giro en Y y escala.
+// Bakeable parts of the "Wasteland" (used in the city and as templates of the outside world):
+// barrels, tyres, scrap, wrecked cars, cattle skulls, wind pumps,
+// dead trees, cacti, scrub, watchtowers and containers.
+// All are drawn in a Baker through xf(): a local frame with position, turn on Y and scale.
 import * as THREE from 'three';
 import { boxGeo, cylGeo, icoGeo, coneGeo } from '../urban/parts.js';
 import { WL } from './palette.js';
@@ -13,7 +13,7 @@ export function torusGeo(R, t, rs = 6, ts = 12) {
   return geos.get(k);
 }
 
-// marco local: lo que se dibuja con él va girado (Y) y escalado (S) alrededor de (ox, oy, oz)
+// local frame: what is drawn with it is turned (Y) and scaled (S) around (ox, oy, oz)
 export function xf(b, ox = 0, oy = 0, oz = 0, Y = 0, S = 1) {
   const c = Math.cos(Y), s = Math.sin(Y);
   const f = {
@@ -27,7 +27,7 @@ export function xf(b, ox = 0, oy = 0, oz = 0, Y = 0, S = 1) {
   return f;
 }
 
-// bidón de aceite (de pie o tumbado)
+// oil barrel (standing or lying)
 export function bakeDrum(b, x, y, z, col = WL.rust, s = 1, tipped = false, ry = 0) {
   const f = xf(b, x, y, z, ry, s);
   if (tipped) {
@@ -40,7 +40,7 @@ export function bakeDrum(b, x, y, z, col = WL.rust, s = 1, tipped = false, ry = 
   }
 }
 
-// neumático (tumbado por defecto; rx = π/2 lo pone de canto)
+// tyre (lying by default; rx = π/2 puts it on edge)
 export function bakeTyre(b, x, y, z, s = 1, rx = Math.PI / 2, ry = 0) {
   b.add(torusGeo(0.42, 0.17, 6, 12), WL.tyre, x, y + 0.17 * s, z, rx, ry, 0, s, s, s);
 }
@@ -48,7 +48,7 @@ export function bakeTyreStack(b, x, y, z, n = 3, s = 1, r = Math.random) {
   for (let i = 0; i < n; i++) bakeTyre(b, x + (r() - 0.5) * 0.12 * s, y + i * 0.3 * s, z + (r() - 0.5) * 0.12 * s, s);
 }
 
-// coche desguazado: carrocería oxidada, sin ruedas o con una, cristales rotos; a veces boca abajo
+// wrecked car: rusty bodywork, with no wheels or just one, broken windows; sometimes upside down
 export function bakeWreck(b, r, x, y, z, ry = 0, s = 1, col = null) {
   const color = col ?? [WL.rust, WL.rustDark, 0x7a5a3a, 0x5a5e58, 0x8a3a22][Math.floor(r() * 5)];
   const flip = r() < 0.2;
@@ -60,17 +60,17 @@ export function bakeWreck(b, r, x, y, z, ry = 0, s = 1, col = null) {
   f.box(1.45, 0.45, 1.7, color, 0, yc, -0.25, 0, 0, rz);
   f.box(1.3, 0.36, 1.5, WL.glassDark, 0, yc + (flip ? -0.02 : 0.02), -0.25, 0, 0, rz);
   if (!flip) {
-    f.box(1.2, 0.08, 1.0, WL.rustDark, 0, 0.72, 1.3, -0.25); // capó abierto/hundido
+    f.box(1.2, 0.08, 1.0, WL.rustDark, 0, 0.72, 1.3, -0.25); // bonnet open/sunken
     if (r() < 0.6) f.add(torusGeo(0.34, 0.14, 6, 10), WL.tyre, 0.8, 0.34, 1.15, 0, 0, Math.PI / 2);
     if (r() < 0.5) f.add(torusGeo(0.34, 0.14, 6, 10), WL.tyre, -0.8, 0.34, -1.2, 0, 0, Math.PI / 2);
   } else {
     for (const [wx, wz] of [[0.8, 1.15], [-0.8, 1.15], [0.8, -1.2]]) f.add(torusGeo(0.34, 0.14, 6, 10), WL.tyre, wx, 1.4, wz, 0, 0, Math.PI / 2);
   }
-  // arena que se le ha metido por un lado
+  // sand that got in on one side
   f.add(icoGeo(1, 0), WL.sandDark, 0.9, 0.05, 0.2, 0, 0.4, 0, 0.9, 0.35, 1.6);
 }
 
-// montón de chatarra: duna de arena con planchas, vigas, neumáticos y bidones
+// pile of scrap: a sand dune with metal plates, beams, tyres and barrels
 export function bakeScrapPile(b, r, x, y, z, s = 1) {
   const f = xf(b, x, y, z, r() * 6, s);
   f.add(coneGeo(2.2, 1.3, 7), WL.sandDark, 0, 0.5, 0);
@@ -84,25 +84,25 @@ export function bakeScrapPile(b, r, x, y, z, s = 1) {
   if (r() < 0.6) f.cyl(0.32, 0.32, 0.9, 10, WL.rust, -1.4, 0.32, -0.6, 0, 0.7, Math.PI / 2);
 }
 
-// calavera de una res grande con cuernos (huesos limpios, nada de sangre)
+// skull of a large horned steer (clean bones, no blood at all)
 export function bakeSkull(b, x, y, z, ry = 0, s = 1) {
   const f = xf(b, x, y, z, ry, s);
   f.add(icoGeo(0.34, 1), WL.bone, 0, 0.3, 0, 0, 0, 0, 1, 0.85, 1.05);
-  f.box(0.34, 0.24, 0.6, WL.bone, 0, 0.2, 0.38, 0.2); // hocico
+  f.box(0.34, 0.24, 0.6, WL.bone, 0, 0.2, 0.38, 0.2); // muzzle
   for (const sd of [-1, 1]) {
-    f.box(0.1, 0.1, 0.1, WL.glassDark, sd * 0.14, 0.34, 0.25); // cuencas
-    f.box(0.5, 0.1, 0.1, WL.boneDark, sd * 0.45, 0.42, -0.05, 0, 0, sd * 0.25); // cuernos
+    f.box(0.1, 0.1, 0.1, WL.glassDark, sd * 0.14, 0.34, 0.25); // eye sockets
+    f.box(0.5, 0.1, 0.1, WL.boneDark, sd * 0.45, 0.42, -0.05, 0, 0, sd * 0.25); // horns
     f.box(0.32, 0.08, 0.08, WL.boneDark, sd * 0.78, 0.6, -0.05, 0, 0, sd * 1.1);
   }
 }
-// costillar medio enterrado
+// half-buried rib cage
 export function bakeRibs(b, x, y, z, ry = 0, s = 1) {
   const f = xf(b, x, y, z, ry, s);
   f.box(0.12, 0.12, 2.4, WL.boneDark, 0, 0.12, 0);
   for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) f.box(0.07, 0.9 - Math.abs(i - 2.5) * 0.08, 0.07, WL.bone, sd * 0.32, 0.42, -0.95 + i * 0.38, 0, 0, sd * -0.45);
 }
 
-// bomba de viento (molino de agua): torre de celosía y depósito; la rueda va aparte (windRotorGeo)
+// wind pump (water windmill): lattice tower and tank; the wheel is separate (windRotorGeo)
 export const WINDPUMP_HUB = 7.4;
 export function bakeWindPump(b, x, y, z, ry = 0, s = 1) {
   const f = xf(b, x, y, z, ry, s);
@@ -114,8 +114,8 @@ export function bakeWindPump(b, x, y, z, ry = 0, s = 1) {
     f.box(0.06, 0.06, w * 2, WL.ironDark, w, yy, 0); f.box(0.06, 0.06, w * 2, WL.ironDark, -w, yy, 0);
   }
   f.box(0.3, 0.3, 0.9, WL.ironDark, 0, H, -0.2);
-  f.box(0.05, 0.9, 1.4, WL.rust, 0, H, -1.2); // veleta
-  // depósito de agua de chapa y abrevadero
+  f.box(0.05, 0.9, 1.4, WL.rust, 0, H, -1.2); // wind vane
+  // sheet-metal water tank and trough
   f.cyl(1.1, 1.1, 1.1, 12, WL.galv, 2.0, 0.55, 0.8);
   f.cyl(1.13, 1.13, 0.06, 12, WL.ironDark, 2.0, 1.1, 0.8);
   f.box(2.2, 0.4, 0.6, WL.iron, 1.6, 0.2, -1.2);
@@ -134,7 +134,7 @@ export function windRotorGeo(Baker) {
   return _rotor;
 }
 
-// árbol seco retorcido
+// twisted dead tree
 export function bakeDeadTree(b, r, x, y, z, s = 1) {
   const f = xf(b, x, y, z, r() * 6, s);
   const h = 2.2 + r() * 1.4;
@@ -145,7 +145,7 @@ export function bakeDeadTree(b, r, x, y, z, s = 1) {
     f.cyl(0.03, 0.07, L, 4, WL.deadwood, Math.cos(a) * L * 0.35, yy + L * 0.3, Math.sin(a) * L * 0.35, Math.sin(a) * tilt, 0, -Math.cos(a) * tilt);
   }
 }
-// cactus columnar con brazos
+// columnar cactus with arms
 export function bakeCactus(b, r, x, y, z, s = 1) {
   const f = xf(b, x, y, z, r() * 6, s);
   const h = 1.8 + r() * 1.6, col = r() < 0.5 ? WL.cactus : WL.cactusDark;
@@ -159,13 +159,13 @@ export function bakeCactus(b, r, x, y, z, s = 1) {
     f.add(icoGeo(0.13, 0), col, sd * (L + 0.12), yy + up, 0);
   }
 }
-// matojo seco
+// dry scrub
 export function bakeScrub(b, r, x, y, z, s = 1) {
   const col = r() < 0.5 ? WL.scrub : WL.scrubDark;
   b.add(icoGeo(1, 0), col, x, y + 0.3 * s, z, r(), r() * 3, r(), 0.55 * s, 0.4 * s, 0.55 * s);
 }
 
-// torre de vigía: cuatro patas de madera con aspas, plataforma, garita de chapa y escalera
+// watchtower: four wooden legs with cross braces, platform, sheet-metal booth and ladder
 export function bakeWatchtower(b, r, x, y, z, ry = 0, s = 1, H = 6) {
   const f = xf(b, x, y, z, ry, s);
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) f.box(0.22, H + 0.4, 0.22, WL.plankDark, sx * 1.1, H / 2, sz * 1.1, sz * 0.05, 0, -sx * 0.05);
@@ -174,18 +174,18 @@ export function bakeWatchtower(b, r, x, y, z, ry = 0, s = 1, H = 6) {
     for (const sd of [-1, 1]) { f.box(0.1, 0.1, 3.0, WL.plank, sd * 1.1, yy - H / 6, 0, 0.9); f.box(3.0, 0.1, 0.1, WL.plank, 0, yy - H / 6, sd * 1.1, 0, 0, 0.9); }
   }
   f.box(3.2, 0.18, 3.2, WL.plank, 0, H, 0);
-  // parapeto de chapa a media altura y garita
+  // half-height sheet-metal parapet and booth
   for (const [w, d, px, pz] of [[3.2, 0.06, 0, 1.6], [3.2, 0.06, 0, -1.6], [0.06, 3.2, 1.6, 0], [0.06, 3.2, -1.6, 0]]) f.box(w, 0.8, d, r() < 0.5 ? WL.rust : WL.galv, px, H + 0.5, pz);
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) f.box(0.1, 1.9, 0.1, WL.plankDark, sx * 1.5, H + 1.0, sz * 1.5);
   f.box(3.6, 0.08, 3.6, WL.rust, 0, H + 2.0, 0, 0.12);
-  // escalera
+  // ladder
   f.box(0.06, H, 0.06, WL.plankDark, -0.3, H / 2, 1.55, -0.12); f.box(0.06, H, 0.06, WL.plankDark, 0.3, H / 2, 1.55, -0.12);
   for (let k = 0.4; k < H; k += 0.5) f.box(0.6, 0.05, 0.05, WL.plank, 0, k, 1.55 + (H / 2 - k) * 0.12);
-  // trapo en un mástil
+  // rag on a pole
   f.cyl(0.03, 0.03, 2.2, 4, WL.ironDark, 1.5, H + 3.0, 1.5);
 }
 
-// contenedor macizo con costillas (para las plantillas del mundo, sin textura)
+// solid container with ribs (for the world templates, no texture)
 export function bakeContainer(b, x, y, z, ry, col, L = 6, H = 2.6, W = 2.44) {
   const f = xf(b, x, y, z, ry);
   f.box(W, H, L, col, 0, H / 2, 0);

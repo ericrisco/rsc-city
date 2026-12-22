@@ -1,12 +1,12 @@
-// Lo que ocupa un solar vacío en la ciudad: parque con fuente, plaza con quiosco y banderas,
-// cancha de baloncesto, aparcamiento y parque infantil. Casi todo horneado en una malla;
-// solo lo que se mueve va aparte.
+// What fills an empty lot in the city: a park with a fountain, a square with a kiosk and flags,
+// a basketball court, a car park and a playground. Almost everything baked into one mesh;
+// only what moves is separate.
 import * as THREE from 'three';
 import { mat, neon, pick } from '../../kit.js';
 import { U, Baker, bakedMat, boxGeo, cylGeo, icoGeo, coneGeo, bakeTree, bakeBush, bakeBench, bakeFlowerBed, paveMat, asphaltMat } from './parts.js';
 import { makeVehicle } from './vehicles.js';
 
-const HALF = 9.3; // medio lado útil (dentro de la acera)
+const HALF = 9.3; // half the usable side (inside the pavement)
 
 const torusGeo = (() => {
   const c = new Map();
@@ -17,7 +17,7 @@ const torusGeo = (() => {
   };
 })();
 
-// farola de parque horneada (la bombilla brilla aparte)
+// baked park lamp (the bulb glows separately)
 function bakeParkLamp(b, x, z, bulbs) {
   b.cyl(0.07, 0.1, 3.0, 6, U.dark, x, 1.5, z);
   b.cyl(0.18, 0.22, 0.2, 6, U.dark, x, 0.1, z);
@@ -50,9 +50,9 @@ export function createFacility(lot, r, idx, animated) {
   return g;
 }
 
-// ---------- parque con fuente ----------
+// ---------- park with a fountain ----------
 function park(g, b, r, animated, bulbs) {
-  // camino en anillo + 4 brazos
+  // ring path + 4 arms
   const ring = new THREE.Mesh(new THREE.RingGeometry(4.4, 5.9, 48), paveMat(U.path, 1.5));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.025;
@@ -65,7 +65,7 @@ function park(g, b, r, animated, bulbs) {
     p.receiveShadow = true;
     g.add(p);
   }
-  // fuente: pilón, platos y columna
+  // fountain: basin, bowls and column
   b.cyl(3.0, 3.1, 0.55, 20, U.stone, 0, 0.27, 0);
   b.cyl(2.75, 2.75, 0.1, 20, 0xd8d2c6, 0, 0.56, 0);
   b.cyl(0.32, 0.42, 1.5, 10, U.stone, 0, 1.1, 0);
@@ -108,19 +108,19 @@ function park(g, b, r, animated, bulbs) {
       m.material.opacity = 0.45 * (1 - u);
     });
   });
-  // bancos mirando a la fuente y farolas
+  // benches facing the fountain and lamps
   for (let i = 0; i < 4; i++) {
     const a = Math.PI / 4 + (i * Math.PI) / 2;
     bakeBench(b, Math.sin(a) * 6.6, 0, Math.cos(a) * 6.6, a + Math.PI);
     const la = a + 0.42;
     bakeParkLamp(b, Math.sin(la) * 6.5, Math.cos(la) * 6.5, bulbs);
   }
-  // macizos de flores dentro del anillo
+  // flower beds inside the ring
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2 + Math.PI / 4;
     bakeFlowerBed(b, r, Math.sin(a) * 3.7, 0, Math.cos(a) * 3.7, 1.4, 0.7);
   }
-  // árboles en las cuatro esquinas, arbustos en los bordes
+  // trees in the four corners, bushes along the edges
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     bakeTree(b, r, sx * 7.4, 0, sz * 7.4, 1.25);
     bakeTree(b, r, sx * (7.6 - r() * 0.6), 0, sz * (3.6 + r()), 0.95);
@@ -130,20 +130,20 @@ function park(g, b, r, animated, bulbs) {
   }
 }
 
-// ---------- plaza con quiosco, terraza y banderas ----------
+// ---------- square with a kiosk, a terrace and flags ----------
 function plaza(g, b, r, animated, bulbs) {
   const floor = new THREE.Mesh(boxGeo(2 * HALF, 0.05, 2 * HALF), paveMat(0xf4efe4, 5));
   floor.position.y = 0.025;
   floor.receiveShadow = true;
   g.add(floor);
-  // rosetón central
+  // rosette in the middle
   b.cyl(4.6, 4.6, 0.06, 32, 0xcfc5b3, 0, 0.05, 0);
   b.cyl(4.0, 4.0, 0.07, 32, 0xe9e2d4, 0, 0.055, 0);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     b.box(0.25, 0.075, 3.6, 0xcfc5b3, Math.sin(a) * 2.2, 0.06, Math.cos(a) * 2.2, 0, a);
   }
-  // escultura: aro inclinado sobre pedestal
+  // sculpture: a tilted hoop on a pedestal
   b.box(1.8, 0.9, 1.8, 0xd9d2c4, 0, 0.45, 0);
   b.box(2.0, 0.12, 2.0, U.stone, 0, 0.92, 0);
   const sculpt = new THREE.Mesh(torusGeo(1.25, 0.32, 6, 18), mat(0xe76f51, { roughness: 0.5, metalness: 0.2 }));
@@ -152,7 +152,7 @@ function plaza(g, b, r, animated, bulbs) {
   g.add(sculpt);
   animated.push((dt) => { sculpt.rotation.y += dt * 0.25; });
 
-  // quiosco de prensa
+  // newspaper kiosk
   const kx = -5.6, kz = -5.6;
   b.box(2.6, 2.1, 2.0, 0x2f5d62, kx, 1.05, kz);
   b.box(3.0, 0.16, 2.4, 0x24484c, kx, 2.2, kz);
@@ -160,7 +160,7 @@ function plaza(g, b, r, animated, bulbs) {
   b.box(2.0, 0.35, 0.05, 0xf4f1e8, kx, 2.5, kz + 0.92);
   for (let i = 0; i < 6; i++) b.box(0.46, 0.06, 0.7, i % 2 ? 0xf4f1e8 : 0xe76f51, kx - 1.15 + i * 0.46, 1.86, kz + 1.32, -0.45, 0, 0);
   for (let i = 0; i < 5; i++) b.box(0.32, 0.42, 0.04, pick([0xe9c46a, 0xe76f51, 0x457b9d, 0xf4f1e8, 0x8ab17d], r), kx - 0.9 + i * 0.45, 1.1, kz + 1.02, -0.2);
-  // terraza: mesas con sombrilla
+  // terrace: tables with parasols
   const umbrellaCols = [0xe76f51, 0xf4f1e8, 0x2a9d8f];
   for (const [x, z, c] of [[4.2, -5.6, 0], [7.0, -3.2, 1], [4.4, -1.6, 2]]) {
     b.cyl(0.45, 0.45, 0.05, 10, U.white, x, 0.75, z);
@@ -171,7 +171,7 @@ function plaza(g, b, r, animated, bulbs) {
       b.box(0.4, 0.45, 0.4, U.dark, x + Math.cos(ca) * 0.85, 0.22, z + Math.sin(ca) * 0.85);
     }
   }
-  // árboles en alcorques y bancos en los bordes
+  // trees in tree pits and benches along the edges
   for (const [x, z] of [[-7.6, 7.6], [7.6, 7.6], [7.6, -7.8], [-7.8, 0]]) {
     b.box(1.6, 0.25, 1.6, U.stone, x, 0.12, z);
     b.box(1.3, 0.05, 1.3, 0x6b4f3a, x, 0.26, z);
@@ -185,7 +185,7 @@ function plaza(g, b, r, animated, bulbs) {
   bakeParkLamp(b, -4.6, 4.6, bulbs);
   bakeParkLamp(b, 4.6, 4.6, bulbs);
 
-  // banderas al viento
+  // flags in the wind
   const flagCols = [0x457b9d, 0xe9c46a, 0xe76f51];
   const flags = [];
   for (let i = 0; i < 3; i++) {
@@ -216,7 +216,7 @@ function plaza(g, b, r, animated, bulbs) {
   });
 }
 
-// ---------- cancha de baloncesto ----------
+// ---------- basketball court ----------
 function court(g, b, r, animated) {
   const L = 15, Wd = 9;
   b.box(L + 2, 0.08, Wd + 2, 0x4e8f86, 0, 0.04, 0);
@@ -227,12 +227,12 @@ function court(g, b, r, animated) {
   b.box(0.1, 0.02, Wd, line, 0, y, 0);
   b.add(torusGeo(1.3, 0.05, 3, 28), line, 0, y, 0, Math.PI / 2);
   for (const s of [-1, 1]) {
-    b.box(3.2, 0.095, 2.6, 0xb4583a, s * (L / 2 - 1.6), 0.048, 0); // zona
+    b.box(3.2, 0.095, 2.6, 0xb4583a, s * (L / 2 - 1.6), 0.048, 0); // key
     b.box(0.08, 0.02, 2.6, line, s * (L / 2 - 3.2), y, 0);
     b.box(3.2, 0.02, 0.08, line, s * (L / 2 - 1.6), y, 1.3);
     b.box(3.2, 0.02, 0.08, line, s * (L / 2 - 1.6), y, -1.3);
     b.add(torusGeo(3.6, 0.05, 3, 32, Math.PI), line, s * (L / 2 - 0.4), y, 0, Math.PI / 2, s > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
-    // canasta
+    // hoop
     const px = s * (L / 2 + 0.55);
     b.cyl(0.1, 0.12, 3.3, 8, U.metal, px, 1.65, 0);
     b.box(0.7, 0.1, 0.1, U.metal, s * (L / 2 + 0.2), 3.1, 0);
@@ -240,7 +240,7 @@ function court(g, b, r, animated) {
     b.box(0.09, 0.4, 0.55, 0xc96a45, s * (L / 2 - 0.16), 2.95, 0);
     b.add(torusGeo(0.27, 0.035, 4, 14), 0xe76f51, s * (L / 2 - 0.48), 2.82, 0, Math.PI / 2);
   }
-  // valla: alta solo en los lados de atrás (no tapa la cancha a la cámara)
+  // fence: tall only on the back sides (it does not hide the court from the camera)
   const fx = L / 2 + 1.0, fz = Wd / 2 + 1.0;
   const posts = [];
   for (let x = -fx; x <= fx + 0.01; x += (2 * fx) / 6) posts.push([x, -fz, 3.2], [x, fz, 0.9]);
@@ -255,12 +255,12 @@ function court(g, b, r, animated) {
     p.rotation.y = ry;
     g.add(p);
   }
-  // gradas pequeñas
+  // small stands
   for (let i = 0; i < 3; i++) b.box(6, 0.4, 0.7, i % 2 ? 0x457b9d : 0x5c8fb8, -1, 0.2 + i * 0.4, -fz - 0.6 - i * 0.7 + 1.4 - 1.4);
   bakeTree(b, r, -fx + 0.2, 0, fz + 2.0, 1.0);
   bakeTree(b, r, fx - 0.4, 0, -fz - 2.2, 1.1);
   bakeBush(b, r, fx + 0.6, 0, fz + 1.8, 0.9);
-  // balón que bota
+  // bouncing ball
   const ball = new THREE.Mesh(icoGeo(0.24, 1), mat(0xe07a3f, { roughness: 0.7 }));
   ball.castShadow = true;
   g.add(ball);
@@ -271,7 +271,7 @@ function court(g, b, r, animated) {
   });
 }
 
-// ---------- aparcamiento ----------
+// ---------- car park ----------
 function parking(g, b, r, animated, bulbs) {
   const pad = new THREE.Mesh(boxGeo(2 * HALF, 0.06, 2 * HALF), asphaltMat());
   pad.position.y = 0.03;
@@ -283,7 +283,7 @@ function parking(g, b, r, animated, bulbs) {
     const zc = row * 5.6;
     for (let i = 0; i <= nS; i++) b.box(0.1, 0.02, 4.4, line, x0 - stall / 2 + i * stall, 0.07, zc);
     b.box(nS * stall, 0.02, 0.1, line, x0 + ((nS - 1) / 2) * stall, 0.07, zc - row * 2.2 * -1 * -1 + row * 0);
-    // coches aparcados
+    // parked cars
     for (let i = 0; i < nS; i++) {
       if (r() < 0.35) continue;
       const car = makeVehicle(r, r() < 0.15 ? 'van' : 'sedan');
@@ -291,18 +291,18 @@ function parking(g, b, r, animated, bulbs) {
       car.rotation.y = row < 0 ? Math.PI : 0;
       g.add(car);
     }
-    // isleta con árboles al final de la fila
+    // island with trees at the end of the row
     b.box(2.2, 0.22, 4.4, U.kerb, 7.6, 0.11, zc);
     b.box(1.9, 0.05, 4.1, U.grass, 7.6, 0.24, zc);
     bakeTree(b, r, 7.6, 0.24, zc - 0.9, 0.95);
     bakeBush(b, r, 7.6, 0.24, zc + 1.2, 0.7);
   }
-  // flechas del pasillo
+  // arrows of the aisle
   for (const x of [-4, 2]) {
     b.box(1.4, 0.02, 0.18, line, x, 0.07, 0);
     b.add(coneGeo(0.35, 0.6, 3), line, x + 0.9, 0.07, 0, 0, 0, -Math.PI / 2);
   }
-  // caseta y barrera de salida
+  // booth and exit barrier
   b.box(1.4, 2.0, 1.4, 0xf4f1e8, 8.0, 1.0, -0.8 - 1.6);
   b.box(1.6, 0.15, 1.6, 0x30638e, 8.0, 2.08, -2.4);
   b.box(1.42, 0.5, 1.0, U.glass, 8.0, 1.45, -2.4);
@@ -318,7 +318,7 @@ function parking(g, b, r, animated, bulbs) {
     const u = (t % 14) / 14;
     arm.rotation.x = u > 0.6 && u < 0.85 ? -Math.min(1.3, Math.sin(((u - 0.6) / 0.25) * Math.PI) * 2) : 0;
   });
-  // cargadores eléctricos y farolas
+  // electric chargers and lamps
   for (const x of [-6, -3.4]) {
     b.box(0.45, 1.3, 0.3, 0xf4f1e8, x, 0.65, -8.6);
     b.box(0.3, 0.25, 0.05, 0x2a9d8f, x, 1.0, -8.44);
@@ -327,15 +327,15 @@ function parking(g, b, r, animated, bulbs) {
   bakeParkLamp(b, 3.0, 0, bulbs);
 }
 
-// ---------- parque infantil ----------
+// ---------- playground ----------
 function playground(g, b, r, animated) {
-  b.box(13, 0.07, 11, 0xe9a27b, -0.5, 0.035, -0.5); // suelo de caucho
+  b.box(13, 0.07, 11, 0xe9a27b, -0.5, 0.035, -0.5); // rubber floor
   b.box(4.2, 0.08, 3.6, 0x7fb3a8, 3.6, 0.04, 2.6);
-  b.cyl(2.0, 2.0, 0.12, 14, U.wood, -4.2, 0.06, 3.0); // arenero
+  b.cyl(2.0, 2.0, 0.12, 14, U.wood, -4.2, 0.06, 3.0); // sandpit
   b.cyl(1.8, 1.8, 0.13, 14, 0xf1dfb0, -4.2, 0.07, 3.0);
   b.add(coneGeo(0.35, 0.4, 6), 0xe76f51, -4.0, 0.3, 2.6);
   b.box(0.5, 0.3, 0.5, 0x457b9d, -4.8, 0.25, 3.4);
-  // tobogán: torre, rampa y escalera
+  // slide: tower, ramp and ladder
   const tx = -3.6, tz = -3.4;
   for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) b.box(0.16, 2.6, 0.16, 0xe9c46a, tx + dx, 1.3, tz + dz);
   b.box(1.8, 0.14, 1.8, U.wood, tx, 1.6, tz);
@@ -344,7 +344,7 @@ function playground(g, b, r, animated) {
   b.box(3.4, 0.08, 0.9, 0x2a9d8f, tx + 2.25, 0.85, tz, 0, 0, -0.5);
   for (const s of [-1, 1]) b.box(3.4, 0.25, 0.06, 0x2a9d8f, tx + 2.25, 0.98, tz + s * 0.45, 0, 0, -0.5);
   for (let i = 0; i < 5; i++) b.box(0.9, 0.06, 0.1, U.woodDark, tx, 0.3 + i * 0.3, tz - 1.0 - (i * 0.05));
-  // columpios
+  // swings
   const sx = 3.2, sz = -4.0;
   for (const s of [-1, 1]) {
     b.box(0.14, 3.0, 0.14, 0x457b9d, sx + s * 2.0, 1.5, sz - 0.6, 0.2);
@@ -363,7 +363,7 @@ function playground(g, b, r, animated) {
     g.add(piv);
     swings.push(piv);
   }
-  // balancín
+  // seesaw
   b.box(0.3, 0.45, 0.3, U.dark, 3.6, 0.22, 2.6);
   const see = new THREE.Mesh(boxGeo(3.4, 0.1, 0.35), mat(0xe9c46a));
   see.position.set(3.6, 0.5, 2.6);
@@ -374,7 +374,7 @@ function playground(g, b, r, animated) {
     swings[1].rotation.x = Math.sin(t * 1.9 + 2.2) * 0.4;
     see.rotation.z = Math.sin(t * 1.3) * 0.22;
   });
-  // bancos para los padres, árboles y valla baja
+  // benches for the parents, trees and a low fence
   bakeBench(b, -1.0, 0, 7.4, Math.PI);
   bakeBench(b, 7.6, 0, -0.6, -Math.PI / 2);
   for (const [x, z, s] of [[-7.8, -7.8, 1.25], [7.8, 7.8, 1.1], [-7.8, 7.6, 1.0], [7.9, -7.9, 1.0], [0.8, -8.2, 0.9]]) bakeTree(b, r, x, 0, z, s);

@@ -1,12 +1,13 @@
-// La cancha: suelo, canastas, marcador y el partido. Juegan los agentes que no están trabajando:
-// uno solo tira a canasta; de dos en adelante se reparten en dos equipos, botan, pasan, tiran,
-// fallan y van al rebote. El marcador cuenta de verdad.
+// The court: floor, hoops, scoreboard and the game. The agents who are not working play:
+// one alone shoots hoops; from two up they split into two teams, dribble, pass, shoot,
+// miss and go for the rebound. The scoreboard really counts.
 import * as THREE from 'three';
 import { SPACE, mat, neon } from '../kit.js';
 import { Baker } from '../themes/urban/parts.js';
+import { say } from '../i18n.js';
 
-const Y = 0.26 + 0.05; // suelo de la pista
-const RIM_Y = 3.95; // aro (a la escala de las personas)
+const Y = 0.26 + 0.05; // floor of the court
+const RIM_Y = 3.95; // rim (at the scale of the people)
 const BALL_R = 0.21;
 const G = 15;
 export const MAX_PLAYERS = 6;
@@ -16,11 +17,11 @@ export function createCourt({ S, W, L, r }) {
   const group = new THREE.Group();
   const hw = W / 2, hl = L / 2;
   const b = new Baker(), ln = new Baker();
-  const colliders = []; // [x, z, medio ancho, medio fondo, alto]
+  const colliders = []; // [x, z, half width, half depth, height]
   const line = (w, d, x, z) => ln.box(w, 0.012, d, S.line, x, Y + 0.006, z);
   b.box(W, 0.05, L, S.courtB, 0, Y - 0.025, 0);
   b.box(W - 2.4, 0.052, L - 2.6, S.court, 0, Y - 0.024, 0);
-  const pw = hw - 1.2, pl = hl - 1.3; // líneas de banda y de fondo
+  const pw = hw - 1.2, pl = hl - 1.3; // sidelines and baselines
   for (const s of [-1, 1]) { line(0.1, pl * 2, s * pw, 0); line(pw * 2 + 0.1, 0.1, 0, s * pl); }
   line(pw * 2, 0.1, 0, 0);
   const arc = (cx, cz, R, a0, a1, n) => {
@@ -31,12 +32,12 @@ export function createCourt({ S, W, L, r }) {
   const nets = [];
   for (const s of [-1, 1]) {
     const hz = s * (pl - 1.25);
-    b.box(4.4, 0.054, 5.4, S.courtB, 0, Y - 0.023, s * (pl - 2.7)); // la zona
+    b.box(4.4, 0.054, 5.4, S.courtB, 0, Y - 0.023, s * (pl - 2.7)); // the key
     for (const k of [-1, 1]) line(0.1, 5.4, k * 2.2, s * (pl - 2.7));
     line(4.5, 0.1, 0, s * (pl - 5.4));
     arc(0, s * (pl - 5.4), 1.8, s > 0 ? Math.PI : 0, s > 0 ? Math.PI * 2 : Math.PI, 16);
-    arc(0, hz, 5.7, s > 0 ? Math.PI + 0.12 : 0.12, s > 0 ? Math.PI * 2 - 0.12 : Math.PI - 0.12, 34); // triple
-    // canasta: poste, brazo, tablero, aro y red
+    arc(0, hz, 5.7, s > 0 ? Math.PI + 0.12 : 0.12, s > 0 ? Math.PI * 2 - 0.12 : Math.PI - 0.12, 34); // three-point line
+    // hoop: post, arm, backboard, rim and net
     b.box(0.3, 3.9, 0.3, S.trim, 0, Y + 1.95, s * (pl + 0.75)); b.box(0.9, 0.9, 0.7, S.soft[0], 0, Y + 0.75, s * (pl + 0.75));
     b.box(0.16, 0.16, 1.5, S.trim, 0, Y + 3.8, s * (pl + 0.1));
     b.box(2.3, 1.5, 0.08, 0xffffff, 0, Y + RIM_Y + 0.35, s * (pl - 0.68));
@@ -51,7 +52,7 @@ export function createCourt({ S, W, L, r }) {
     hoops.push({ x: 0, z: hz }); nets.push({ net, kick: 0 });
     colliders.push([0, s * (pl + 0.75), 0.45, 0.4, 4]);
   }
-  // valla baja con hueco de entrada en el lado de la nave, banquillo y focos
+  // low fence with an entrance gap on the building side, bench and floodlights
   const fence = (x, z, w, d) => { b.box(w, 0.06, d, S.trim, x, Y + 1.05, z); b.box(w, 0.05, d, S.trim, x, Y + 0.45, z); const n = Math.max(1, Math.round(Math.max(w, d) / 1.6)); for (let i = 0; i <= n; i++) b.box(0.07, 1.1, 0.07, S.trim, x + (w > d ? -w / 2 + (w / n) * i : 0), Y + 0.55, z + (d > w ? -d / 2 + (d / n) * i : 0)); colliders.push([x, z, w / 2, d / 2, 1.1]); };
   fence(0, -hl, W, 0.06); fence(0, hl, W, 0.06); fence(hw, 0, 0.06, L);
   fence(-hw, -(hl + 1.4) / 2, 0.06, hl - 1.4); fence(-hw, (hl + 1.4) / 2, 0.06, hl - 1.4);
@@ -60,12 +61,12 @@ export function createCourt({ S, W, L, r }) {
   const lamps = new Baker();
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { b.cyl(0.09, 0.13, 7.4, 8, S.trim, sx * (hw + 0.5), 3.9, sz * (hl - 3)); b.box(0.35, 0.3, 1.5, S.trim, sx * (hw + 0.3), 7.6, sz * (hl - 3), 0, 0, sx * 0.4); lamps.box(0.3, 0.05, 1.35, S.lamp, sx * (hw + 0.2), 7.44, sz * (hl - 3), 0, 0, sx * 0.4); }
 
-  // marcador
+  // scoreboard
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 256;
   const cx = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const bm = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-  // detrás de la canasta del fondo, de cara a la pista
+  // behind the far hoop, facing the court
   const sb = new THREE.Group();
   const sbk = new Baker();
   sbk.box(4.7, 1.7, 0.2, S.trim, 0, 0, 0); for (const k of [-1, 1]) sbk.box(0.14, 3.6, 0.14, S.trim, k * 1.6, -2.5, 0);
@@ -74,7 +75,7 @@ export function createCourt({ S, W, L, r }) {
   sb.position.set(-hw + 3.2, 4.6, -hl - 0.9);
   group.add(sb);
   const score = [0, 0];
-  let names = ['Libre', ''];
+  let names = [say('Free'), ''];
   function drawBoard() {
     cx.fillStyle = '#0d1220'; cx.fillRect(0, 0, 768, 256);
     cx.textAlign = 'center'; cx.textBaseline = 'middle';
@@ -85,8 +86,8 @@ export function createCourt({ S, W, L, r }) {
       cx.fillText(n, x + w / 2, 72);
       cx.fillStyle = '#ffd76a'; cx.font = '800 130px "SF Mono", Menlo, monospace'; cx.fillText(String(v), x + w / 2, 176);
     };
-    if (!players.length) { cx.fillStyle = '#8f9bbd'; cx.font = '700 60px Inter, system-ui, sans-serif'; cx.fillText('PISTA LIBRE', 384, 128); }
-    else if (solo) cell(0, 768, `${names[0]} · canastas`, score[0], '#ff8a3d');
+    if (!players.length) { cx.fillStyle = '#8f9bbd'; cx.font = '700 60px Inter, system-ui, sans-serif'; cx.fillText(say('COURT FREE'), 384, 128); }
+    else if (solo) cell(0, 768, `${names[0]} · ${say('baskets')}`, score[0], '#ff8a3d');
     else { cell(0, 384, names[0], score[0], '#ff8a3d'); cell(384, 384, names[1], score[1], '#38bdf8'); }
     tex.needsUpdate = true;
   }
@@ -95,7 +96,7 @@ export function createCourt({ S, W, L, r }) {
   group.add(ln.mesh(S.glow ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(1.2, 1.2, 1.2) }) : undefined, false));
   group.add(lamps.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) }), false));
 
-  // ---------- balón ----------
+  // ---------- ball ----------
   const ball = new THREE.Group();
   const skin = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 16, 12), mat(0xe8702a, { flatShading: false, roughness: 0.7 }));
   skin.castShadow = true;
@@ -106,8 +107,8 @@ export function createCourt({ S, W, L, r }) {
   bp.set(0, Y + BALL_R, 0);
   let state = 'loose', holder = null, air = null, dribble = 0;
 
-  // ---------- partido ----------
-  // jugador: { id, name, person, team, pos (local), jump, think, spot }
+  // ---------- game ----------
+  // player: { id, name, person, team, pos (local), jump, think, spot }
   const players = [];
   let O = { x: 0, z: 0 };
   function teams(reset) {
@@ -133,7 +134,7 @@ export function createCourt({ S, W, L, r }) {
     if (air?.to === p) { air = null; state = 'loose'; bv.set(0, 0, 0); }
     teams(players.length < 2);
   }
-  const target = (p) => (players.length < 2 ? hoops[p.side ?? 1] : hoops[p.team ? 0 : 1]); // a qué aro ataca
+  const target = (p) => (players.length < 2 ? hoops[p.side ?? 1] : hoops[p.team ? 0 : 1]); // which rim it attacks
   const dist = (a, x, z) => Math.hypot(a.x - x, a.z - z);
   function give(p) { holder = p; state = 'held'; air = null; p.think = 0.8 + r() * 1.6; if (players.length < 2 && r() < 0.35) p.side = p.side === 0 ? 1 : 0; }
   function throwTo(x, y, z, dur, extra) {
@@ -170,7 +171,7 @@ export function createCourt({ S, W, L, r }) {
   function update(dt) {
     time += dt;
     for (const n of nets) { n.kick = Math.max(0, n.kick - dt * 2.5); n.net.scale.set(1 - n.kick * 0.25, 1 + n.kick * 0.5, 1 - n.kick * 0.25); }
-    // --- balón ---
+    // --- ball ---
     if (state === 'air') {
       air.t += dt;
       const e = Math.min(1, air.t / air.dur);
@@ -187,7 +188,7 @@ export function createCourt({ S, W, L, r }) {
           if (players.includes(a.by) && r() < 0.6) a.by.person.playOnce?.('dance', { upper: true });
           drawBoard();
           state = 'loose'; air = null; bv.set(0, -2, 0); bp.x = hoops[a.hoop].x; bp.z = hoops[a.hoop].z;
-          loose.next = 1 - team; // saca el otro equipo
+          loose.next = 1 - team; // the other team restarts
         } else {
           const s = Math.sign(hoops[a.hoop].z);
           state = 'loose'; air = null; bv.set((r() - 0.5) * 6, 3 + r() * 2.5, -s * (1.5 + r() * 4)); loose.next = null;
@@ -203,7 +204,7 @@ export function createCourt({ S, W, L, r }) {
     }
     if (!players.length) return;
 
-    // --- quién hace qué ---
+    // --- who does what ---
     let chaser = null;
     if (state === 'loose') {
       let bd = Infinity;
@@ -215,7 +216,7 @@ export function createCourt({ S, W, L, r }) {
       if (p === holder) {
         const h = target(p);
         p.think -= dt;
-        // busca un sitio de tiro: gira alrededor del aro al que ataca
+        // looks for a shooting spot: circles around the rim it attacks
         const R = 2.6 + (Math.sin(p.spot * 3.1) * 0.5 + 0.5) * 3.6, a = (h.z > 0 ? -Math.PI / 2 : Math.PI / 2) + Math.sin(p.spot) * 1.05;
         const tx = h.x + Math.cos(a) * R, tz = h.z + Math.sin(a) * R;
         move(p, tx, tz, 4.3, dt, h);
@@ -227,17 +228,17 @@ export function createCourt({ S, W, L, r }) {
         }
       } else if (p === chaser) move(p, bp.x + bv.x * 0.25, bp.z + bv.z * 0.25, 4.8, dt, bp);
       else if (attack >= 0 && p.team !== attack) {
-        // defensa: entre su par y el aro que protege
+        // defence: between its opponent and the rim it protects
         const foes = players.filter((q) => q.team === attack), mates = players.filter((q) => q.team === p.team);
         const m = foes[mates.indexOf(p) % Math.max(1, foes.length)], h = hoops[attack ? 0 : 1];
         if (m) move(p, m.x + (h.x - m.x) * 0.3 + 0.4, m.z + (h.z - m.z) * 0.3, 4.0, dt, m);
       } else {
-        // ataque sin balón: se abre a un lado
+        // attack without the ball: it opens up to one side
         const h = target(p), i = players.indexOf(p), a = (h.z > 0 ? -Math.PI / 2 : Math.PI / 2) + (i % 4 < 2 ? -1 : 1) * (0.75 + Math.sin(time * 0.35 + i) * 0.35);
         move(p, h.x + Math.cos(a) * 5.2, h.z + Math.sin(a) * 5.2, 3.6, dt, bp);
       }
     }
-    // que no se atraviesen
+    // so they do not walk through each other
     for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
       const p = players[i], q = players[j], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 0.01;
       if (d < 0.85) { const k = (0.85 - d) / 2 / d; p.x -= dx * k; p.z -= dz * k; q.x += dx * k; q.z += dz * k; }
@@ -249,7 +250,7 @@ export function createCourt({ S, W, L, r }) {
       p.person.setPose(p.jump > 0 ? 'stand' : p.pose || 'stand');
     }
     if (state === 'held' && holder) {
-      // bote junto a la mano derecha
+      // bounce next to the right hand
       dribble += dt * (holder.pose === 'run' ? 7.6 : 6);
       const sn = Math.sin(holder.yaw), cs = Math.cos(holder.yaw);
       const bx = holder.x + sn * 0.5 - cs * 0.34, bz = holder.z + cs * 0.5 + sn * 0.34;
@@ -265,6 +266,6 @@ export function createCourt({ S, W, L, r }) {
     setOrigin(x, z) { O = { x, z }; },
     get count() { return players.length; },
     get full() { return players.length >= MAX_PLAYERS; },
-    get text() { return players.length > 1 ? `${score[0]} – ${score[1]}` : players.length ? `${score[0]} canastas` : 'libre'; },
+    get text() { return players.length > 1 ? `${score[0]} – ${score[1]}` : players.length ? say('{n} baskets', { n: score[0] }) : say('free'); },
   };
 }

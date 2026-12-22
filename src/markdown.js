@@ -1,19 +1,19 @@
-// Texto de los agentes y de las notas → HTML.
+// Text from agents and notes → HTML.
 import { icon } from './icons.js';
 
-// &apos; y no &#39;: la # se confundiría con la sección de un enlace entre notas
+// &apos; and not &#39;: the # would be mistaken for the section of a link between notes
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 
-// ---------- markdown mínimo y seguro (se escapa todo antes de dar formato) ----------
+// ---------- minimal and safe markdown (everything is escaped before formatting) ----------
 export function markdown(src) {
   const blocks = [];
-  // el carácter nulo marca los trozos apartados: si viene en el texto, se quita
+  // the null character marks the pieces set aside: if the text brings one, it is removed
   const text = String(src || '').replaceAll('\u0000', '').replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
     blocks.push(`<pre><code>${esc(code.replace(/\n$/, ''))}</code></pre>`);
     return `\u0000${blocks.length - 1}\u0000`;
   });
-  // Los enlaces y el código ya hechos se apartan: ninguna regla posterior vuelve a mirar dentro. Si una lo hiciera,
-  // un texto preparado podría salirse de un atributo y ejecutar código en la página, que tiene el token.
+  // Finished links and code are set aside: no later rule looks inside them again. If one did,
+  // a crafted text could break out of an attribute and run code in the page, which holds the token.
   const keep = (html) => `\u0000${blocks.push(html) - 1}\u0000`;
   const inline = (s) => esc(s)
     .replace(/`([^`]+)`/g, (_, code) => keep(`<code>${code}</code>`))
@@ -60,7 +60,7 @@ export function markdown(src) {
     if (line.trim()) out.push(`<p>${inline(line)}</p>`);
   }
   flush();
-  // un enlace puede llevar código dentro de su texto: se devuelve de fuera hacia dentro
+  // a link can carry code inside its text: they are put back from the outside in
   const back = (html) => html.replace(/\u0000(\d+)\u0000/g, (_, i) => back(blocks[i]));
   return back(out.join('\n'));
 }

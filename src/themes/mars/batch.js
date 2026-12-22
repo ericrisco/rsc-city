@@ -1,4 +1,4 @@
-// Junta muchas piezas pequeñas en una malla por material (menos llamadas de dibujo).
+// Merges many small parts into one mesh per material (fewer draw calls).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -10,7 +10,7 @@ const _s = new THREE.Vector3();
 
 export class Batch {
   constructor() { this.parts = new Map(); }
-  // geo se clona; rot = [rx, ry, rz], scale = número o [sx, sy, sz]
+  // geo is cloned; rot = [rx, ry, rz], scale = number or [sx, sy, sz]
   add(geo, material, x = 0, y = 0, z = 0, rot = null, scale = null) {
     const g = (geo.index ? geo : geo).clone();
     _p.set(x, y, z);
@@ -24,7 +24,7 @@ export class Batch {
     this.parts.get(material).push(g);
     return this;
   }
-  // geometría ya transformada a mano
+  // geometry already transformed by hand
   addRaw(g, material) {
     if (!this.parts.has(material)) this.parts.set(material, []);
     this.parts.get(material).push(g);
@@ -46,7 +46,7 @@ export class Batch {
   }
 }
 
-// geometrías compartidas (se clonan al añadirlas al lote)
+// shared geometries (cloned when added to the batch)
 const geoCache = new Map();
 export function G(key, make) {
   if (!geoCache.has(key)) geoCache.set(key, make());

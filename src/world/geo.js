@@ -1,12 +1,12 @@
-// Geometría rápida para el mundo exterior: «plantillas» (piezas horneadas una vez con color por vértice)
-// que se estampan muchas veces en un búfer por trozo. Nada de clonar geometrías por cada árbol:
-// estampar es girar en Y, escalar y trasladar números en un Float32Array.
+// Fast geometry for the outside world: "templates" (parts baked once with vertex colours)
+// that are stamped many times into one buffer per chunk. No cloning a geometry for every tree:
+// stamping is turning on Y, scaling and translating numbers in a Float32Array.
 import * as THREE from 'three';
 import { Baker } from '../themes/urban/parts.js';
 
 const _c = new THREE.Color();
 
-// búfer creciente de triángulos sueltos (posición, normal, color)
+// growing buffer of loose triangles (position, normal, colour)
 export class Buf {
   constructor(cap = 4096) { this.p = new Float32Array(cap * 3); this.n = new Float32Array(cap * 3); this.c = new Float32Array(cap * 3); this.len = 0; }
   grow(extra) {
@@ -16,7 +16,7 @@ export class Buf {
     while (cap < need) cap *= 2;
     for (const k of ['p', 'n', 'c']) { const a = new Float32Array(cap); a.set(this[k]); this[k] = a; }
   }
-  // un triángulo con color plano; la normal se calcula
+  // a triangle with a flat colour; the normal is computed
   tri(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b) {
     this.grow(3);
     const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
@@ -31,19 +31,19 @@ export class Buf {
     for (let k = 0; k < 9; k += 3) { N[o + k] = nx; N[o + k + 1] = ny; N[o + k + 2] = nz; C[o + k] = r; C[o + k + 1] = g; C[o + k + 2] = b; }
     this.len += 3;
   }
-  // cuadrilátero a-b-c-d (en orden), cara hacia donde mira la regla de la mano derecha
+  // quad a-b-c-d (in order), facing where the right-hand rule points
   quad(a, b, c, d, col) {
     this.tri(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], col[0], col[1], col[2]);
     this.tri(a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2], col[0], col[1], col[2]);
   }
-  // cuadrilátero orientado hacia fuera de un punto de referencia (el interior del sólido)
+  // quad facing away from a reference point (the inside of the solid)
   quadOut(a, b, c, d, col, ref) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const mx = (a[0] + c[0]) / 2 - ref[0], my = (a[1] + c[1]) / 2 - ref[1], mz = (a[2] + c[2]) / 2 - ref[2];
     if (nx * mx + ny * my + nz * mz >= 0) this.quad(a, b, c, d, col); else this.quad(d, c, b, a, col);
   }
-  // estampa una plantilla: giro en Y, escala (s o sx/sy/sz), traslación y tinte opcional
+  // stamps a template: turn on Y, scale (s or sx/sy/sz), translation and optional tint
   stamp(tpl, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, tint = null) {
     const n = tpl.count;
     this.grow(n);
@@ -56,7 +56,7 @@ export class Buf {
       P[o + i] = x + px * cs + pz * sn;
       P[o + i + 1] = y + py;
       P[o + i + 2] = z - px * sn + pz * cs;
-      // normales: escala inversa y giro (aproximado, sin renormalizar caro)
+      // normals: inverse scale and turn (approximate, without a costly renormalisation)
       let nx = tn[i] / sx, ny = tn[i + 1] / sy, nz = tn[i + 2] / sz;
       const l = Math.hypot(nx, ny, nz) || 1;
       nx /= l; ny /= l; nz /= l;
@@ -79,7 +79,7 @@ export class Buf {
   }
 }
 
-// plantilla desde un Baker (se hornea una sola vez y se guarda)
+// template from a Baker (baked only once and kept)
 const tpls = new Map();
 export function template(key, build) {
   let t = tpls.get(key);
@@ -96,12 +96,12 @@ export function template(key, build) {
 }
 
 export function rgb(hex) { _c.set(hex); return [_c.r, _c.g, _c.b]; }
-// tinte suave alrededor de 1 (variación de color por instancia)
+// soft tint around 1 (colour variation per instance)
 export function tintOf(r, k = 0.12) { const v = 1 - k + r() * k * 2; return [v * (1 - k / 2 + r() * k), v, v * (1 - k / 2 + r() * k)]; }
 export function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 
-// material con «niebla» propia: el mundo se funde con el color del horizonte según la distancia
-// a la cámara (los estilos no usan scene.fog y no queremos tocar la ciudad).
+// material with its own "fog": the world melts into the colour of the horizon depending on the distance
+// to the camera (the styles do not use scene.fog and we do not want to touch the city).
 export function fadeMaterial(material, fade) {
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uFadeColor = fade.color;

@@ -1,6 +1,6 @@
-// Biblioteca de personajes: carga una vez los modelos (GLB con esqueleto) y las animaciones de
-// cada familia de families.js, mide cada modelo (alto, cadera, pecho, cabeza, color de la ropa)
-// y los clona con su esqueleto para cada persona. Geometría y materiales compartidos.
+// Character library: loads once the models (GLB with skeleton) and the animations of
+// each family in families.js, measures each model (height, hips, chest, head, clothes colour)
+// and clones them with their skeleton for each person. Geometry and materials are shared.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -16,7 +16,7 @@ let loading = null;
 export const peopleReady = () => lib.ready;
 
 const clean = (n) => THREE.PropertyBinding.sanitizeNodeName(n || '');
-// busca un hueso por nombre (con el saneado de three: «UpperLeg.L» → «UpperLegL»)
+// finds a bone by name (with three's sanitising: "UpperLeg.L" → "UpperLegL")
 export function findBone(scene, name) {
   if (!name) return null;
   const n = clean(name);
@@ -34,7 +34,7 @@ function tuneMaterial(m) {
   return m;
 }
 
-// ---- medidas de un modelo en reposo (unidades del archivo) ----
+// ---- measures of a model at rest (file units) ----
 const _p = new THREE.Vector3();
 const _m4 = new THREE.Matrix4();
 function paletteReader(map) {
@@ -59,7 +59,7 @@ function measure(id, scene, fam) {
   const h = box.max.y - box.min.y || 1;
   const pos = (name) => { const b = findBone(scene, name); return b ? b.getWorldPosition(new THREE.Vector3()) : null; };
   const hipP = pos(fam.bones.legL), chestP = pos(fam.bones.chest), headP = pos(fam.bones.head);
-  // pecho (para el logo) y cara (gafas): vértices delante en una franja de altura
+  // chest (for the logo) and face (glasses): front vertices in a band of heights
   const bodies = [], heads = [];
   scene.traverse((o) => { if (!o.isSkinnedMesh) return; const n = o.name + ' ' + (o.parent?.name || ''); if (/_Head\b/.test(n)) heads.push(o); else if (/_Body\b/.test(n)) bodies.push(o); });
   const front = (meshes, y0, y1, xMax) => {
@@ -67,7 +67,7 @@ function measure(id, scene, fam) {
     for (const m of meshes) {
       const a = m.geometry.attributes.position;
       for (let i = 0; i < a.count; i++) {
-        m.getVertexPosition(i, _p).applyMatrix4(m.matrixWorld); // con piel: gltfpack mete la descuantización en el bind
+        m.getVertexPosition(i, _p).applyMatrix4(m.matrixWorld); // with skin: gltfpack puts the dequantisation in the bind
         top = Math.max(top, _p.y);
         if (_p.y < y0 || _p.y > y1) continue;
         xr = Math.max(xr, Math.abs(_p.x));
@@ -81,10 +81,10 @@ function measure(id, scene, fam) {
   const chest = front(bodies, cy - h * 0.015, cy + h * 0.015, h * 0.05);
   const hy0 = headP ? headP.y : box.min.y + h * 0.85;
   const headAll = front(heads, hy0, box.max.y, h);
-  const eyeY = hy0 + 0.116; // los ojos, a altura fija sobre el hueso (los sombreros no cuentan)
+  const eyeY = hy0 + 0.116; // the eyes, at a fixed height over the bone (hats do not count)
   const face = front(heads, eyeY - h * 0.01, eyeY + h * 0.01, h * 0.03);
 
-  // color de la ropa de arriba: el más repetido en el torso que no sea la piel (la piel = manos)
+  // colour of the top garment: the most repeated on the torso that is not skin (skin = hands)
   let shirt = MODELS[id].shirt ?? null;
   let palette = null;
   for (const m of bodies) {
@@ -118,7 +118,7 @@ function measure(id, scene, fam) {
   };
 }
 
-// carga todo una vez (idempotente). Resuelve cuando ya se pueden crear personas.
+// loads everything once (idempotent). Resolves when people can be created.
 export function loadPeople() {
   if (loading) return loading;
   const loader = new GLTFLoader();
@@ -129,7 +129,7 @@ export function loadPeople() {
       if (!fam.animFile) return;
       const g = await loader.loadAsync(fam.base + fam.animFile);
       famClips[fam.id] = g.animations;
-      // tramos en bucle sacados de un clip (p. ej. el saludo solo con la mano arriba)
+      // looping stretches taken from a clip (e.g. the wave only with the hand up)
       for (const [name, [src, t0, t1]] of Object.entries(fam.subclips || {})) {
         const c = g.animations.find((a) => a.name === src);
         if (c) famClips[fam.id].push(THREE.AnimationUtils.subclip(c, name, Math.round(t0 * 30), Math.round(t1 * 30), 30));
@@ -143,7 +143,7 @@ export function loadPeople() {
     ids.forEach((id, i) => {
       const fam = FAMILIES[MODELS[id].family];
       const scene = gltfs[i].scene;
-      // armas del paquete: guardadas como objeto (con su agarre en la mano) y fuera del personaje
+      // weapons of the pack: kept as an object (with their grip in the hand) and out of the character
       scene.traverse((o) => {
         if (fam.hideNodes && fam.hideNodes.test(o.name)) o.visible = false;
       });
@@ -156,14 +156,14 @@ export function loadPeople() {
         o.receiveShadow = false;
       });
       const meta = measure(id, scene, fam);
-      // esfera de recorte holgada: cubre cualquier postura (sentado, tumbado, brazos arriba)
+      // loose clipping sphere: covers any pose (sitting, lying, arms up)
       const sphere = new THREE.Sphere(new THREE.Vector3(0, meta.floor + meta.height * 0.5, 0), meta.height * 0.9);
       scene.traverse((o) => { if (o.isSkinnedMesh) { o.boundingSphere = sphere; o.frustumCulled = true; } });
       const clips = {};
       for (const c of famClips[fam.id] || gltfs[i].animations) clips[c.name] = c;
       lib.models[id] = { scene, clips, fam, sphere, ...meta };
     });
-    // armas del paquete (espada y pistola), con la posición en la mano que traen sus archivos
+    // weapons of the pack (sword and gun), with the position in the hand their files bring
     for (const fam of Object.values(FAMILIES)) {
       for (const [kind, w] of Object.entries(fam.weapons || {})) {
         if (lib.weapons[kind]) continue;
@@ -177,7 +177,7 @@ export function loadPeople() {
         lib.weapons[kind] = { proto, parent: node.parent?.name };
       }
     }
-    // menos piezas por persona: fuera las armas escondidas y una sola malla por material
+    // fewer parts per person: no hidden weapons and a single mesh per material
     for (const id of ids) {
       const m = lib.models[id];
       const hidden = [];
@@ -190,14 +190,14 @@ export function loadPeople() {
         const g = await loader.loadAsync(p.file);
         g.scene.traverse((o) => { if (o.isMesh) { o.material = tuneMaterial(o.material); o.castShadow = true; } });
         lib.props[k] = g.scene;
-      } catch (e) { console.warn('Objeto no cargado:', k, e); }
+      } catch (e) { console.warn('Object not loaded:', k, e); }
     }));
     lib.ready = true;
   })();
   return loading;
 }
 
-// copia sin cuantizar (cada pieza del paquete viene cuantizada a su manera y así no se pueden juntar)
+// unquantised copy (each part of the pack comes quantised in its own way and cannot be merged like that)
 function plainGeometry(g, mat) {
   const out = new THREE.BufferGeometry();
   out.setIndex(Array.from(g.index.array));
@@ -211,8 +211,8 @@ function plainGeometry(g, mat) {
   return out;
 }
 
-// junta las mallas con piel que comparten material y esqueleto (el paquete trae ~11 por personaje):
-// de ~16 llamadas de dibujo por persona a 1-2, y un solo esqueleto que actualizar
+// merges the skinned meshes that share material and skeleton (the pack brings ~11 per character):
+// from ~16 draw calls per person to 1-2, and a single skeleton to update
 function mergeSkinned(scene, sphere) {
   const groups = new Map();
   scene.traverse((o) => {
@@ -228,8 +228,8 @@ function mergeSkinned(scene, sphere) {
     if (list.length < 2) continue;
     const first = list[0];
     if (list.some((o) => !o.bindMatrix.equals(first.bindMatrix) || o.skeleton.bones.some((b, i) => b !== first.skeleton.bones[i]))) continue;
-    // gltfpack mete la descuantización de cada pieza en sus matrices inversas: inv(ref)·propia = D, igual
-    // para todos los huesos. Con los vértices pasados por D, todas las piezas usan el esqueleto de la primera
+    // gltfpack puts the dequantisation of each part in its inverse matrices: inv(ref)·own = D, the same
+    // for every bone. With the vertices passed through D, all the parts use the skeleton of the first
     const refInv = first.skeleton.boneInverses;
     const toRef = (o) => {
       const inv = o.skeleton.boneInverses;
@@ -262,10 +262,10 @@ function mergeSkinned(scene, sphere) {
 }
 
 export function assertReady() {
-  if (!lib.ready) throw new Error('createPerson: llama antes a await loadPeople()');
+  if (!lib.ready) throw new Error('createPerson: call await loadPeople() first');
 }
 
-// copia de un personaje con su propio esqueleto (geometría y materiales compartidos)
+// copy of a character with its own skeleton (shared geometry and materials)
 export function cloneModel(id) {
   const m = lib.models[id] || lib.models[ROLE_MODELS.fallback] || Object.values(lib.models)[0];
   const scene = SkeletonUtils.clone(m.scene);
@@ -274,7 +274,7 @@ export function cloneModel(id) {
     if (o.isBone) allBones.push(o);
     if (o.isSkinnedMesh) { meshes.push(o); o.boundingSphere = m.sphere || o.boundingSphere; }
   });
-  // las mallas del mismo personaje comparten huesos: un esqueleto para todas (se calcula una vez por fotograma)
+  // the meshes of the same character share bones: one skeleton for all (computed once per frame)
   const sk = meshes[0]?.skeleton;
   for (const o of meshes) if (o.skeleton !== sk && o.skeleton.bones.length === sk.bones.length && o.skeleton.bones.every((b, i) => b === sk.bones[i]) && o.skeleton.boneInverses.every((m, i) => m.equals(sk.boneInverses[i]))) o.skeleton = sk;
   const bones = {};
@@ -284,7 +284,7 @@ export function cloneModel(id) {
     const A = findBone(scene, a), Bc = b ? findBone(scene, b) : null;
     if (A) chains[k] = [A, Bc && Bc.parent === A ? Bc : null];
   }
-  // pies con IK: [espinilla, pie, largo de la espinilla en el mundo del archivo]
+  // feet with IK: [shin, foot, length of the shin in file space]
   const feet = [];
   scene.updateMatrixWorld(true);
   for (const [a, b] of m.fam.ikFeet || []) {
@@ -299,13 +299,13 @@ export function cloneProp(kind) {
   return p ? p.clone() : null;
 }
 export const propInfo = (kind) => PROPS[kind];
-// arma del paquete: un clon y el nombre del hueso del que cuelga
+// weapon of the pack: a clone and the name of the bone it hangs from
 export function cloneWeapon(kind) {
   const w = lib.weapons[kind];
   return w ? { obj: w.proto.clone(true), parent: w.parent } : null;
 }
 
-// material con la ropa de arriba teñida: copia la paleta del modelo y repinta ese color
+// material with the top garment tinted: copies the model's palette and repaints that colour
 export function tintedMaterial(modelId, base, color) {
   const m = lib.models[modelId];
   if (color == null || !m || m.shirt == null || !m.palette || !base.map) return base;

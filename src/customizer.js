@@ -1,30 +1,31 @@
-// Personalizador del muñeco del jugador: elige personaje (galería con miniaturas renderizadas),
-// color de la ropa, gafas y maleta, y lo ves en 3D en vivo (se gira arrastrando) con botones
-// para probar posturas. El look se guarda en localStorage («rsc-player-look»).
+// Customizer for the player's character: pick a character (gallery with rendered thumbnails),
+// clothes colour, glasses and briefcase, and see it live in 3D (drag to rotate) with buttons
+// to try poses. The look is saved in localStorage ("rsc-player-look").
 import * as THREE from 'three';
 import { createPerson, LOOK_OPTIONS, DEFAULT_PLAYER_LOOK, randomLook, normLook, loadPeople, peopleReady, KIND_LABELS } from './person.js';
 import { MODELS } from './people/families.js';
 import { icon } from './icons.js';
+import { say } from './i18n.js';
 
 const KEY = 'rsc-player-look';
 
 export function loadPlayerLook() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const l = JSON.parse(raw); if (l && typeof l === 'object') return normLook(l, 'jugador'); }
-  } catch { /* look guardado roto: el de serie */ }
+    if (raw) { const l = JSON.parse(raw); if (l && typeof l === 'object') return normLook(l, 'player'); }
+  } catch { /* broken saved look: the default one */ }
   return { ...DEFAULT_PLAYER_LOOK };
 }
 
 const POSES = [
-  ['stand', 'Quieto', 'user'], ['walk', 'Andar', 'compass'], ['run', 'Correr', 'zap'],
-  ['attack', 'Ataque', 'sword'], ['shoot', 'Disparo', 'siren'], ['hand', 'Saludo', 'hand'], ['dance', 'Bailar', 'star'],
+  ['stand', say('Still'), 'user'], ['walk', say('Walk'), 'compass'], ['run', say('Run'), 'zap'],
+  ['attack', say('Attack'), 'sword'], ['shoot', say('Shot'), 'siren'], ['hand', say('Wave'), 'hand'], ['dance', say('Dance'), 'star'],
 ];
-const KINDS = [['all', 'Todos'], ...Object.entries(KIND_LABELS)];
+const KINDS = [['all', say('All')], ...Object.entries(KIND_LABELS)];
 const ic = (name, o) => { try { return icon(name, o); } catch { return ''; } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const thumbs = new Map(); // miniaturas de cada personaje (dataURL), se hacen una vez
+const thumbs = new Map(); // thumbnail of each character (dataURL), made once
 let openOne = null;
 
 export function openCustomizer({ onSave, onClose } = {}) {
@@ -36,23 +37,23 @@ export function openCustomizer({ onSave, onClose } = {}) {
   const back = document.createElement('div');
   back.className = 'mback cz-back';
   back.innerHTML = `
-    <div class="modal cz" role="dialog" aria-modal="true" aria-label="Personaliza tu muñeco" tabindex="-1">
+    <div class="modal cz" role="dialog" aria-modal="true" aria-label="${say('Customize your character')}" tabindex="-1">
       <header class="mhead">
         <div class="mtitle">
-          <div class="mname">${ic('palette', { size: 20 })}<b>Tu muñeco</b></div>
-          <div class="msub">Así te verán por la ciudad. Arrastra para girarlo.</div>
+          <div class="mname">${ic('palette', { size: 20 })}<b>${say('Your character')}</b></div>
+          <div class="msub">${say('This is how the city will see you. Drag to turn it.')}</div>
         </div>
         <div class="mactions">
-          <button class="btn cz-rand" title="Un look al azar">${ic('shuffle', { size: 14 })} Aleatorio</button>
-          <button class="btn cz-save">${ic('save', { size: 14 })} Guardar</button>
-          <button class="x" title="Cerrar (Esc)">${ic('x', { size: 16 })}</button>
+          <button class="btn cz-rand" title="${say('A random look')}">${ic('shuffle', { size: 14 })} ${say('Random')}</button>
+          <button class="btn cz-save">${ic('save', { size: 14 })} ${say('Save')}</button>
+          <button class="x" title="${say('Close (Esc)')}">${ic('x', { size: 16 })}</button>
         </div>
       </header>
       <div class="cz-body">
         <div class="cz-stage">
           <canvas></canvas>
           <div class="cz-name"><b></b><span></span></div>
-          <div class="cz-loading">Cargando personajes…</div>
+          <div class="cz-loading">${say('Loading characters…')}</div>
           <div class="cz-poses">${POSES.map(([id, l, i]) => `<button data-pose="${id}" class="${id === pose ? 'on' : ''}" title="${l}">${ic(i, { size: 15 })}<span>${l}</span></button>`).join('')}</div>
         </div>
         <div class="cz-side">
@@ -71,7 +72,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
   const stage = back.querySelector('.cz-stage');
   const nameEl = back.querySelector('.cz-name');
 
-  // ---------- vista 3D ----------
+  // ---------- 3D view ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.shadowMap.enabled = true;
@@ -111,7 +112,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
   function rebuild() {
     if (!peopleReady()) return;
     if (person) turn.remove(person.root);
-    person = createPerson('jugador', 'claude', { look, logo: false, small: true });
+    person = createPerson('player', 'claude', { look, logo: false, small: true });
     person.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const box = new THREE.Box3().setFromObject(person.root);
     height = box.max.y - box.min.y || 1.6;
@@ -125,7 +126,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     nameEl.querySelector('span').textContent = KINDS.find(([k]) => k === m?.kind)?.[1] || '';
   }
 
-  // miniaturas: cada personaje de frente, renderizado una vez con esta misma escena
+  // thumbnails: each character from the front, rendered once with this same scene
   function makeThumbs() {
     const ids = Object.keys(MODELS).filter((id) => !thumbs.has(id));
     if (!ids.length) return;
@@ -156,7 +157,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     rt.forceContextLoss();
   }
 
-  // girar arrastrando (con inercia)
+  // drag to rotate (with inertia)
   let yaw = 0.35, vel = 0, drag = null;
   const onDown = (e) => { drag = { x: e.clientX }; canvas.setPointerCapture(e.pointerId); vel = 0; };
   const onMove = (e) => { if (!drag) return; const d = (e.clientX - drag.x) * 0.012; drag.x = e.clientX; yaw += d; vel = d * 30; };
@@ -185,7 +186,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     if (!drag) { yaw += vel * dt; vel *= Math.pow(0.04, dt); }
     turn.rotation.y = yaw;
     if (person) {
-      person.update(dt, t); // quieto en el sitio: andar y correr van a su ritmo natural
+      person.update(dt, t); // standing still: walking and running keep their natural pace
       if (pose === 'attack' && t > nextHit) { person.attack(); nextHit = t + 1.0; }
       if (pose === 'shoot' && t > nextHit) { person.shoot(); nextHit = t + 0.45; }
       if (pose === 'dance' && t > nextHit) { nextHit = t + person.playOnce('dance', { speed: 1.15 }) + 0.05; }
@@ -193,12 +194,12 @@ export function openCustomizer({ onSave, onClose } = {}) {
     renderer.render(scene, cam);
   });
 
-  // ---------- controles ----------
+  // ---------- controls ----------
   function renderGrid() {
     const ids = Object.keys(MODELS).filter((id) => kind === 'all' || MODELS[id].kind === kind);
     gridEl.innerHTML = ids.map((id) => `<button class="cz-card ${id === look.model ? 'on' : ''}" data-model="${id}" title="${esc(MODELS[id].label)}">
       ${thumbs.has(id) ? `<img src="${thumbs.get(id)}" alt="">` : `<span class="cz-ph">${ic('user', { size: 26 })}</span>`}
-      <span>${esc(MODELS[id].label)}</span></button>`).join('') || '<p class="cz-empty">Nada en esta categoría.</p>';
+      <span>${esc(MODELS[id].label)}</span></button>`).join('') || `<p class="cz-empty">${say('Nothing in this category.')}</p>`;
     back.querySelectorAll('.cz-kinds button').forEach((b) => b.classList.toggle('on', b.dataset.kind === kind));
   }
   function renderOpts() {
@@ -209,10 +210,10 @@ export function openCustomizer({ onSave, onClose } = {}) {
       ${canTint ? `<section><h4>${ic('shirt', { size: 13 })}${esc(o.tint.label)}</h4><div class="cz-sw">
         <button data-k="tint" data-v="" class="none ${!look.tint ? 'on' : ''}" title="${esc(o.tint.none)}"></button>
         ${o.tint.colors.map((c) => `<button data-k="tint" data-v="${c}" class="${c === cur ? 'on' : ''}" style="--c:${c}" title="${c}"></button>`).join('')}
-        <label class="cz-pick ${look.tint && !o.tint.colors.includes(cur) ? 'on' : ''}" title="Otro color" style="--c:${look.tint && !o.tint.colors.includes(cur) ? esc(cur) : 'transparent'}">${ic('palette', { size: 13 })}<input type="color" data-k="tint" value="${esc(cur || '#888888')}"></label>
+        <label class="cz-pick ${look.tint && !o.tint.colors.includes(cur) ? 'on' : ''}" title="${say('Another colour')}" style="--c:${look.tint && !o.tint.colors.includes(cur) ? esc(cur) : 'transparent'}">${ic('palette', { size: 13 })}<input type="color" data-k="tint" value="${esc(cur || '#888888')}"></label>
       </div></section>` : ''}
       <section><h4>${ic('glasses', { size: 13 })}${esc(o.glasses.label)}</h4><div class="cz-chips">${o.glasses.choices.map((c) => `<button data-k="glasses" data-v="${c.id}" class="${c.id === look.glasses ? 'on' : ''}">${esc(c.label)}</button>`).join('')}</div></section>
-      <section><h4>${ic('box', { size: 13 })}${esc(o.bag.label)}</h4><div class="cz-chips"><button data-k="bag" data-v="0" class="${!look.bag ? 'on' : ''}">Sin maleta</button><button data-k="bag" data-v="1" class="${look.bag ? 'on' : ''}">Con maleta</button></div></section>`;
+      <section><h4>${ic('box', { size: 13 })}${esc(o.bag.label)}</h4><div class="cz-chips"><button data-k="bag" data-v="0" class="${!look.bag ? 'on' : ''}">${say('No case')}</button><button data-k="bag" data-v="1" class="${look.bag ? 'on' : ''}">${say('With a case')}</button></div></section>`;
   }
   const set = (k, v) => { look = { ...look, [k]: v }; rebuild(); renderOpts(); renderGrid(); };
 
@@ -249,14 +250,14 @@ export function openCustomizer({ onSave, onClose } = {}) {
   });
   back.querySelector('.cz-rand').addEventListener('click', () => { look = randomLook(); rebuild(); renderOpts(); renderGrid(); });
   back.querySelector('.cz-save').addEventListener('click', () => {
-    try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* sin almacenamiento: solo esta sesión */ }
+    try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* no storage: this session only */ }
     onSave?.({ ...look });
     close();
   });
   back.querySelector('.x').addEventListener('click', () => close());
   back.addEventListener('pointerdown', (e) => { if (e.target === back) close(); });
 
-  // el modo juego escucha WASD/F/G/Esc en window: mientras esté abierto, el teclado es nuestro
+  // play mode listens to WASD/F/G/Esc on window: while this is open, the keyboard is ours
   const onKey = (e) => {
     if (e.type === 'keydown' && e.key === 'Escape') { e.preventDefault(); close(); }
     e.stopPropagation();
@@ -274,7 +275,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     rebuild();
     renderGrid();
     renderOpts();
-    // las miniaturas, sin bloquear la apertura
+    // the thumbnails, without blocking the opening
     setTimeout(() => { if (!closed) { makeThumbs(); renderGrid(); } }, 30);
   });
   renderGrid();
@@ -288,7 +289,7 @@ export function openCustomizer({ onSave, onClose } = {}) {
     window.removeEventListener('keyup', onKey, true);
     ro.disconnect();
     renderer.setAnimationLoop(null);
-    // las geometrías y materiales de las personas son compartidos: solo se suelta lo propio de esta vista
+    // people's geometries and materials are shared: only what belongs to this view is released
     discGeo.dispose(); discMat.dispose(); ringGeo.dispose(); ringMat.dispose();
     renderer.dispose();
     renderer.forceContextLoss();

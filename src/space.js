@@ -1,5 +1,5 @@
-// Fondo del espacio: va pegado a la cámara (no se mueve al desplazarte)
-// y se escala con el zoom para que siempre ocupe lo mismo en pantalla.
+// Space background: fixed to the camera (it does not move when you pan)
+// and scaled with the zoom so it always takes up the same on screen.
 import * as THREE from 'three';
 import { rng } from './kit.js';
 
@@ -29,7 +29,7 @@ function planetTexture() {
     g.fillRect(0, y, 1024, h);
     y += h;
   }
-  // remolinos suaves
+  // soft swirls
   g.globalAlpha = 0.25;
   for (let i = 0; i < 60; i++) {
     g.fillStyle = r() < 0.5 ? '#9fb4ff' : '#1d2a6b';
@@ -45,10 +45,10 @@ function planetTexture() {
 
 export function createBackdrop() {
   const group = new THREE.Group();
-  group.position.z = -4500; // muy lejos, detrás de todo
+  group.position.z = -4500; // very far, behind everything
   const r = rng(42);
 
-  // estrellas en tres capas de tamaño
+  // stars in three size layers
   for (const [count, size, spread] of [[1400, 1.6, 1], [320, 2.8, 1], [60, 4.4, 1]]) {
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
@@ -67,7 +67,7 @@ export function createBackdrop() {
     group.add(pts);
   }
 
-  // nebulosas
+  // nebulae
   const neb = [
     [[0, 'rgba(139,92,246,0.55)'], [0.5, 'rgba(99,60,200,0.18)'], [1, 'rgba(0,0,0,0)'], -260, 120, 520],
     [[0, 'rgba(56,225,255,0.35)'], [0.5, 'rgba(30,120,200,0.12)'], [1, 'rgba(0,0,0,0)'], 260, 160, 440],
@@ -80,7 +80,7 @@ export function createBackdrop() {
     group.add(sp);
   }
 
-  // planeta gigante abajo a la izquierda, con atmósfera y anillos
+  // giant planet at the bottom left, with atmosphere and rings
   const planet = new THREE.Group();
   planet.position.set(-330, -250, 40);
   const body = new THREE.Mesh(new THREE.SphereGeometry(150, 64, 32), new THREE.MeshStandardMaterial({ map: planetTexture(), roughness: 0.9 }));
@@ -99,7 +99,7 @@ export function createBackdrop() {
   planet.add(rings);
   group.add(planet);
 
-  // luna pequeña
+  // small moon
   const moon = new THREE.Mesh(new THREE.SphereGeometry(22, 24, 12), new THREE.MeshStandardMaterial({ color: 0xb9b2c9, roughness: 1, flatShading: true }));
   moon.position.set(330, 210, 40);
   group.add(moon);
@@ -107,7 +107,7 @@ export function createBackdrop() {
   let t = 0;
   return {
     group,
-    // halfHeight: media altura visible en unidades de mundo (sin zoom)
+    // halfHeight: half the visible height in world units (without zoom)
     update(dt, zoom, halfHeight = 260) {
       t += dt;
       group.scale.setScalar(halfHeight / 260 / zoom);

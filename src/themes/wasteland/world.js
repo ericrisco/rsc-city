@@ -1,17 +1,17 @@
-// El «Páramo» como mundo aparte del modo juego: un desierto procedural sin fin y, en el origen,
-// en lugar de la ciudad de agentes, un fortín de chatarra (calles de asfalto roto, torres de
-// contenedores, mercado, pozo, pista de carreras, depósito de combustible, desguace, chabolas,
-// muralla con huecos y pórticos en cada salida, torres de vigía y bidones ardiendo).
+// The "Wasteland" as play mode's world apart: an endless procedural desert and, at the origin,
+// instead of the agents' city, a scrap fort (streets of broken asphalt, towers of
+// containers, a market, a well, a race track, a fuel depot, a scrapyard, shacks,
+// a wall with openings and gateways at each exit, watchtowers and burning barrels).
 //
 //   import { createWasteland } from './themes/wasteland/world.js';
 //   const wl = createWasteland({ scene, seed: 1234 });
-//   wl.applyLook({ renderer, hemi, rim, sun, bloom, camera });   // luces, cielo y bloom del páramo
-//   cada fotograma: wl.update(x, z, dt, { zoom, halfHeight }) · wl.world.heightAt(x, z) · wl.world.obstacles(x, z, r)
-//   al salir: wl.restoreLook(); wl.dispose();
+//   wl.applyLook({ renderer, hemi, rim, sun, bloom, camera });   // lights, sky and bloom of the wasteland
+//   every frame: wl.update(x, z, dt, { zoom, halfHeight }) · wl.world.heightAt(x, z) · wl.world.obstacles(x, z, r)
+//   on leaving: wl.restoreLook(); wl.dispose();
 //
-// wl.world tiene la misma interfaz que createWorld() (heightAt, surfaceAt, obstacles, roadsNear,
-// nearestRoad, update, warm, stats, group) pero incluye el fortín: dentro, heightAt da el suelo
-// del fortín (0,26 en los solares, 0,06 en las calles) y obstacles suma sus colisiones.
+// wl.world has the same interface as createWorld() (heightAt, surfaceAt, obstacles, roadsNear,
+// nearestRoad, update, warm, stats, group) but includes the fort: inside, heightAt gives the ground
+// of the fort (0.26 on the lots, 0.06 on the streets) and obstacles adds its collisions.
 import * as THREE from 'three';
 import { rng, pick } from '../../kit.js';
 import { createWorld, CHUNK } from '../../world.js';
@@ -21,13 +21,13 @@ import { WL } from './palette.js';
 
 const LOT = 22, ROAD = 6, P = LOT + ROAD, FLOOR_H = 2.6;
 
-// el fortín: una rejilla n × m de solares como la de la ciudad, con la muralla en el borde
+// the fort: an n × m grid of lots like the one of the city, with the wall on the edge
 export function createHub({ seed = 1234, n = 3, m = 3 } = {}) {
   const group = new THREE.Group();
   group.name = 'wasteland-hub';
   const r = rng(seed);
   const animated = [];
-  const col = []; // colisiones {x, z, r}
+  const col = []; // collisions {x, z, r}
   const W = n * P, D = m * P;
   const lotX = (i) => (i - (n - 1) / 2) * P;
   const lotZ = (j) => (j - (m - 1) / 2) * P;
@@ -42,7 +42,7 @@ export function createHub({ seed = 1234, n = 3, m = 3 } = {}) {
   T.lamps(ctx, col);
   const gates = T.walls(ctx, col);
 
-  // qué va en cada solar: el torreón en el centro, instalaciones y torres alrededor, un barrio de chabolas
+  // what goes on each lot: the keep in the middle, facilities and towers around, a district of shacks
   const lots = [];
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) lots.push({ i, j, x: lotX(i), z: lotZ(j) });
   lots.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
@@ -63,13 +63,13 @@ export function createHub({ seed = 1234, n = 3, m = 3 } = {}) {
       shell.add(lid);
       group.add(shell);
       T.decorateLot(group, lot, Wt, r, animated, col);
-      // contorno: torre + muro de neumáticos + andamio
+      // outline: tower + tyre wall + scaffolding
       const step = 1.2, half = Wt / 2 + 1.3;
       for (let s = -half; s <= half + 0.01; s += step) {
         col.push({ x: lot.x + s, z: lot.z - half, r: 0.9 }, { x: lot.x - half, z: lot.z + s, r: 0.9 }, { x: lot.x + half, z: lot.z + s, r: 0.9 });
         if (Math.abs(s) > 2.6) col.push({ x: lot.x + s, z: lot.z + half - 0.6, r: 0.9 });
       }
-      for (let s = -Wt / 2 + 1; s <= Wt / 2 - 1; s += 1.6) col.push({ x: lot.x + s, z: lot.z + Wt / 2 - 0.6, r: 0.9 }); // la fachada (detrás del portón)
+      for (let s = -Wt / 2 + 1; s <= Wt / 2 - 1; s += 1.6) col.push({ x: lot.x + s, z: lot.z + Wt / 2 - 0.6, r: 0.9 }); // the facade (behind the gate)
       col.push({ x: lot.x - 2.1, z: lot.z + Wt / 2 + 0.6, r: 0.45 }, { x: lot.x + 2.1, z: lot.z + Wt / 2 + 0.5, r: 0.45 });
       towers.push({ x: lot.x, z: lot.z, W: Wt, floors, height: 0.3 + floors * FLOOR_H + 4, door: new THREE.Vector3(lot.x, 0.26, lot.z + Wt / 2 + 1.6) });
     } else if (what === 'shacks') {
@@ -88,7 +88,7 @@ export function createHub({ seed = 1234, n = 3, m = 3 } = {}) {
     }
   });
 
-  // trastos y coches aparcados en los márgenes de las calles
+  // junk and cars parked along the sides of the streets
   const parked = [];
   for (let k = 0; k < 7; k++) {
     const vert = r() < 0.5;
@@ -97,7 +97,7 @@ export function createHub({ seed = 1234, n = 3, m = 3 } = {}) {
     const side = r() < 0.5 ? -1 : 1;
     const x = vert ? roadX(a) + side * (ROAD / 2 - 0.9) : along, z = vert ? along : roadZ(a) + side * (ROAD / 2 - 0.9);
     if (parked.some((p) => Math.hypot(p.position.x - x, p.position.z - z) < 8)) continue;
-    // lejos de los cruces
+    // away from the crossings
     const near = (v, f, kk) => { for (let q = 0; q <= kk; q++) if (Math.abs(v - f(q)) < ROAD) return true; return false; };
     if (vert ? near(z, roadZ, m) : near(x, roadX, n)) continue;
     const v = makeVehicle(rng(seed + k * 31));
@@ -112,7 +112,7 @@ export function createHub({ seed = 1234, n = 3, m = 3 } = {}) {
   const exits = [];
   for (let k = 0; k <= n; k++) exits.push({ x: roadX(k), z: bounds.minZ, dx: 0, dz: -1 }, { x: roadX(k), z: bounds.maxZ, dx: 0, dz: 1 });
   for (let k = 0; k <= m; k++) exits.push({ x: bounds.minX, z: roadZ(k), dx: -1, dz: 0 }, { x: bounds.maxX, z: roadZ(k), dx: 1, dz: 0 });
-  // puntos de aparición: cruces de las calles del fortín (mirando a +z) y las puertas (mirando hacia fuera)
+  // spawn points: crossings of the fort's streets (facing +z) and the gates (facing out)
   const spawnPoints = [];
   for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) spawnPoints.push({ x: roadX(a), z: roadZ(b), heading: 0, kind: 'cross' });
   for (const e of exits) spawnPoints.push({ x: e.x - e.dx * 3, z: e.z - e.dz * 3, heading: Math.atan2(e.dx, e.dz), kind: 'gate' });
@@ -127,10 +127,10 @@ export function createHub({ seed = 1234, n = 3, m = 3 } = {}) {
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) if (Math.abs(x - lotX(i)) < LOT / 2 && Math.abs(z - lotZ(j)) < LOT / 2) return true;
     return false;
   };
-  // suelo del fortín: 0,26 en los solares, 0,06 en las calles, la arena (0) en el margen
+  // ground of the fort: 0.26 on the lots, 0.06 on the streets, the sand (0) on the margin
   const groundY = (x, z) => (onLot(x, z) ? 0.26 : onRoad(x, z) ? 0.06 : 0);
 
-  // colisiones en una rejilla de 16 m
+  // collisions in a 16 m grid
   const G = 16, grid = new Map();
   for (const c of col) {
     const k = Math.floor(c.x / G) + ',' + Math.floor(c.z / G);
@@ -158,7 +158,7 @@ export function createHub({ seed = 1234, n = 3, m = 3 } = {}) {
   };
 }
 
-// el mundo entero: fortín + desierto + aspecto (luces, cielo, bloom)
+// the whole world: fort + desert + look (lights, sky, bloom)
 export function createWasteland({ scene = null, seed = 1234 } = {}) {
   const hub = createHub({ seed });
   const raw = createWorld({ scene, theme: 'wasteland', bounds: hub.bounds, exits: hub.exits, seed });
@@ -189,7 +189,7 @@ export function createWasteland({ scene = null, seed = 1234 } = {}) {
     _raw: raw,
   };
 
-  // ---------- aspecto: se aplica sobre las luces y el bloom de quien lo integra ----------
+  // ---------- look: applied over the lights and the bloom of whoever integrates it ----------
   let saved = null, sky = null;
   function applyLook({ renderer, hemi, rim, sun, bloom, camera, scene: sc = scene, hide = [] } = {}) {
     if (saved) restoreLook();
@@ -221,7 +221,7 @@ export function createWasteland({ scene = null, seed = 1234 } = {}) {
     for (const [o, v] of s.hide) o.visible = v;
     if (sky) { s.camera?.remove(sky.group); sky.dispose?.(); sky = null; }
   }
-  // applyLook guarda los valores de los objetos que le pasas; restoreLook necesita los mismos objetos
+  // applyLook keeps the values of the objects you pass it; restoreLook needs the same objects
   let lookTargets = null;
   const apply = (targets = {}) => { lookTargets = targets; applyLook(targets); };
   const restore = () => restoreLook(lookTargets || {});

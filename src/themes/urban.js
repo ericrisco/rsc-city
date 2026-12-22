@@ -1,6 +1,6 @@
-// Estilo «Ciudad»: una ciudad de día en una isla con playa. Asfalto con pasos de cebra, aceras,
-// torres de ladrillo, hormigón y cristal, depósitos de agua en las azoteas, casas con jardín,
-// coches, taxis, furgonetas y autobuses. Barcos de vela alrededor y una avioneta.
+// "City" style: a daytime city on an island with a beach. Asphalt with zebra crossings, pavements,
+// towers of brick, concrete and glass, water tanks on the rooftops, houses with gardens,
+// cars, taxis, vans and buses. Sailing boats around and a light aircraft.
 import * as THREE from 'three';
 import { mat, at, pick, neon } from '../kit.js';
 import { U, Baker, bakedMat, boxGeo, cylGeo, icoGeo, coneGeo, bakeTree, bakeBush, bakeBench, bakeFlowerBed, paveMat, asphaltMat, makeTree, inst } from './urban/parts.js';
@@ -8,11 +8,12 @@ import { makeVehicle } from './urban/vehicles.js';
 import { createFacility } from './urban/facilities.js';
 import { createSky } from './urban/sky.js';
 import { windowRing } from './space.js';
+import { say } from '../i18n.js';
 
 const LOT = 22, ROAD = 6;
 
-// el borde de la ciudad partido en tramos: los macizos y los que cortan una calle que sale al
-// mundo (los «gates»). Cada tramo: [x, z, largo, vaAlolargoDeX]. gap = media anchura del hueco.
+// the edge of the city split into stretches: the solid ones and those that cut a street leading out to
+// the world (the "gates"). Each stretch: [x, z, length, runsAlongX]. gap = half the width of the opening.
 export function edgeRuns({ sw, sd, n, m, roadX, roadZ }, gap = 3.8) {
   const solid = [], gates = [];
   const side = (len, cuts, put) => {
@@ -32,8 +33,8 @@ export function edgeRuns({ sw, sd, n, m, roadX, roadZ }, gap = 3.8) {
   return { solid, gates };
 }
 
-// prisma triangular: con giro (-π/2, 0, π/2) en el horneador, el eje va en x y el vértice arriba.
-// Escala (medio fondo / 0,866, largo, alto / 1,5); la base queda a −alto/3 del centro.
+// triangular prism: with the turn (-π/2, 0, π/2) in the baker, the axis runs along x and the apex points up.
+// Scale (half depth / 0.866, length, height / 1.5); the base ends up at −height/3 from the centre.
 let _prism = null;
 export const prismGeo = () => (_prism ||= new THREE.CylinderGeometry(1, 1, 1, 3));
 
@@ -79,11 +80,11 @@ function plane() {
 
 export default {
   id: 'urban',
-  name: 'Ciudad',
+  name: say('City'),
   icon: 'city',
   css: 'linear-gradient(180deg, #7dbbe8 0%, #b9dcf3 45%, #e8f3fa 100%)',
   lights: { hemi: [0xe6f3ff, 0x7c8c5a, 1.35], rim: [0xffffff, 0.35], sun: [0xfff1d8, 3.1], exposure: 1.0 },
-  bloom: [0.28, 0.4, 1.1], // umbral alto: la pintura blanca al sol no se quema; las farolas sí brillan
+  bloom: [0.28, 0.4, 1.1], // high threshold: white paint in the sun does not burn; the street lamps do glow
   fog: null,
   backdrop: createSky,
   vehicleY: 0.08,
@@ -93,7 +94,7 @@ export default {
 
   ground(ctx) {
     const { group, sw, sd, r, animated } = ctx;
-    // isla: césped arriba, tierra en capas por los lados
+    // island: grass on top, layered earth on the sides
     const top = new THREE.Mesh(new THREE.BoxGeometry(sw, 1.2, sd), [
       mat(U.earth), mat(U.earth), mat(U.grass), mat(U.earthDeep), mat(U.earth), mat(U.earth),
     ]);
@@ -101,8 +102,8 @@ export default {
     top.receiveShadow = true;
     group.add(top);
     group.add(at(new THREE.Mesh(boxGeo(sw - 0.6, 1.6, sd - 0.6), mat(U.earthDeep)), 0, -2.0, 0));
-    // bordillo de piedra alrededor de la isla, con los tramos de las salidas aparte: en el modo
-    // juego se esconden (exitGate) y las calles salen al mundo sin escalón
+    // stone kerb around the island, with the stretches of the exits apart: in play
+    // mode they are hidden (exitGate) and the streets lead out to the world without a step
     const kerb = edgeRuns(ctx, 3.8);
     const stone = mat(U.stone);
     for (const [k, list] of [['solid', kerb.solid], ['gate', kerb.gates]]) {
@@ -111,7 +112,7 @@ export default {
       if (k === 'gate') mesh.userData.exitGate = true;
       group.add(mesh);
     }
-    // playa y mar
+    // beach and sea
     const beach = new THREE.Mesh(boxGeo(sw + 10, 1, sd + 10), mat(U.sand));
     beach.position.y = -2.65;
     beach.receiveShadow = true;
@@ -128,13 +129,13 @@ export default {
     shallow.rotation.x = -Math.PI / 2;
     shallow.position.y = -2.8;
     group.add(shallow);
-    // espuma que respira en la orilla
+    // foam that breathes on the shore
     const foam = new THREE.Mesh(new THREE.PlaneGeometry(sw + 19, sd + 19), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
     foam.rotation.x = -Math.PI / 2;
     foam.position.y = -2.78;
     group.add(foam);
     animated.push((dt, t) => { const k = 1 + Math.sin(t * 0.9) * 0.012; foam.scale.set(k, k, 1); foam.material.opacity = 0.22 + Math.sin(t * 0.9) * 0.1; });
-    // palmeras y sombrillas en la playa
+    // palm trees and parasols on the beach
     const b = new Baker();
     for (let i = 0; i < 26; i++) {
       const side = i % 4, t = (r() - 0.5) * 0.9;
@@ -151,7 +152,7 @@ export default {
       }
     }
     group.add(b.mesh());
-    // barcos de vela alrededor y una avioneta
+    // sailing boats around and a light aircraft
     const boats = [];
     for (let i = 0; i < 4; i++) {
       const s = sailboat(pick([0xe76f51, 0x2a9d8f, 0xe9c46a, 0x457b9d], r));
@@ -174,8 +175,8 @@ export default {
     });
   },
 
-  // borde de la ciudad: malecón con barandilla todo alrededor, puerto con pantalanes y barcos
-  // amarrados en el lado sur (+z), un faro y un ferry que va y viene. No se puede salir.
+  // edge of the city: seafront with a railing all around, a harbour with jetties and boats
+  // moored on the south side (+z), a lighthouse and a ferry that comes and goes. No way out.
   boundary(ctx) {
     const { group, sw, sd, r, animated } = ctx;
     const posts = [], rails = [];
@@ -188,7 +189,7 @@ export default {
     }
     group.add(inst(boxGeo(0.1, 1.0, 0.1), mat(U.dark), posts));
     group.add(inst(boxGeo(1, 0.07, 0.07), mat(U.metalLight, { metalness: 0.5, roughness: 0.4 }), rails));
-    // puerto: pantalanes de madera hacia el mar, con norays y barcos amarrados que se mecen
+    // harbour: wooden jetties towards the sea, with bollards and moored boats that sway
     const b = new Baker();
     const moored = [];
     const nP = Math.max(3, Math.round(sw / 70));
@@ -202,7 +203,7 @@ export default {
         if (r() < 0.75) moored.push({ x: x + s * 3.6, z: sd / 2 + z, ph: r() * 6, s: sailboat(pick([0xe76f51, 0x2a9d8f, 0xe9c46a, 0x457b9d, 0xf4f1e8], r)) });
       }
     }
-    // faro en la esquina
+    // lighthouse in the corner
     const lx = sw / 2 + 6, lz = sd / 2 + 6;
     b.cyl(2.6, 3.0, 1.2, 12, U.stone, lx, -2.2, lz);
     for (let i = 0; i < 5; i++) b.cyl(1.3 - i * 0.1, 1.4 - i * 0.1, 2.4, 12, i % 2 ? 0xd1495b : 0xf7f4ee, lx, -0.4 + i * 2.4, lz);
@@ -216,7 +217,7 @@ export default {
     lamp.position.set(lx, 11.8, lz);
     group.add(lamp);
     for (const o of moored) { o.s.scale.setScalar(0.9); group.add(o.s); }
-    // ferry: del puerto a mar abierto y vuelta
+    // ferry: from the harbour to open sea and back
     const ferry = new THREE.Group();
     const fb = new Baker();
     fb.box(4, 1.2, 11, 0xf7f4ee, 0, 0.6, 0); fb.box(4.1, 0.3, 11.1, 0x30638e, 0, 0.15, 0);
@@ -228,7 +229,7 @@ export default {
     animated.push((dt, t) => {
       for (const o of moored) o.s.position.set(o.x, -2.85 + Math.sin(t * 1.4 + o.ph) * 0.1, o.z), o.s.rotation.z = Math.sin(t * 1.1 + o.ph) * 0.06;
       beam.rotation.y = t * 0.8;
-      const k = (Math.sin(t * 0.06) + 1) / 2; // 0 = en el puerto, 1 = lejos
+      const k = (Math.sin(t * 0.06) + 1) / 2; // 0 = in the harbour, 1 = far away
       ferry.position.set(fx + Math.sin(t * 0.03) * 10, -2.85 + Math.sin(t * 1.2) * 0.08, sd / 2 + 32 + k * Math.max(sw, sd) * 0.45);
       ferry.rotation.y = Math.cos(t * 0.06) > 0 ? 0 : Math.PI;
     });
@@ -250,7 +251,7 @@ export default {
       for (let s = -LOT / 2 + 3.4; s <= LOT / 2 - 3.4; s += 2.6) dashes.push([lotX(i) + s, 0.112, roadZ(k), Math.PI / 2]);
       for (const sd of [-1, 1]) edges.push([lotX(i), 0.111, roadZ(k) + sd * (ROAD / 2 - 0.35), Math.PI / 2, 1, 1, LOT - 5]);
     }
-    // pasos de cebra a la salida de cada cruce
+    // zebra crossings at the exit of each crossing
     for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) {
       const x = roadX(a), z = roadZ(b);
       for (const [dx, dz, vert] of [[0, -ROAD / 2 - 1.3, true], [0, ROAD / 2 + 1.3, true], [-ROAD / 2 - 1.3, 0, false], [ROAD / 2 + 1.3, 0, false]]) {
@@ -261,7 +262,7 @@ export default {
     group.add(inst(boxGeo(0.16, 0.02, 1.3), yellow, dashes));
     group.add(inst(boxGeo(0.12, 0.02, 1), white, edges));
     group.add(inst(boxGeo(0.6, 0.02, 2.2), white, zebra));
-    // alcantarillas en los cruces
+    // manholes in the crossings
     const manholes = [];
     for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) manholes.push([roadX(a) + 1.2, 0.108, roadZ(b) - 1.1]);
     group.add(inst(cylGeo(0.45, 0.45, 0.02, 10), mat(0x3d424b), manholes));
@@ -278,7 +279,7 @@ export default {
     inner.position.set(x, 0.1325, z);
     inner.receiveShadow = true;
     g.add(inner);
-    // alcorques con árboles en la acera
+    // tree pits with trees on the pavement
     const b = new Baker();
     const r = ctx.r;
     for (const s of [-1, 1]) for (const k of [-1, 1]) {
@@ -293,7 +294,7 @@ export default {
   lamps(ctx) {
     const { group, n, m, W, D, roadX, roadZ, animated } = ctx;
     const lamps = [];
-    // farolas horneadas en una malla; bombillas y semáforos, instanciados (una malla por color)
+    // street lamps baked into one mesh; bulbs and traffic lights, instanced (one mesh per colour)
     const bk = new Baker();
     const bulbs = [], tl = [[], [], []];
     const _o = new THREE.Object3D();
@@ -307,7 +308,7 @@ export default {
       bk.add(boxGeo(0.08, 0.08, 1.4), U.dark, ...P(0, 4.15, -0.65), 0, Math.PI / 4);
       bk.add(boxGeo(0.5, 0.14, 0.7), U.dark, ...P(0, 4.1, -1.35), 0, Math.PI / 4);
       bulbs.push(P(0, 4.02, -1.35));
-      // semáforo en una de cada dos
+      // a traffic light on every other one
       if ((a + b) % 2 === 0) {
         bk.add(boxGeo(0.36, 1.0, 0.3), 0x2e333c, ...P(0.32, 2.8, 0), 0, Math.PI / 4);
         const ph = (a * 3 + b * 5) % 10;
@@ -344,7 +345,7 @@ export default {
       const sec = Math.floor(t);
       if (sec === last) return;
       last = sec;
-      // verde 5 s, ámbar 1 s, rojo 4 s (cada cruce con su fase)
+      // green 5 s, amber 1 s, red 4 s (each crossing with its own phase)
       ims.forEach((im, i) => placeAll(im, tl[i], ({ ph }) => { const k = Math.floor((t + ph) % 10); return (i === 2 && k < 5) || (i === 1 && k === 5) || (i === 0 && k > 5); }));
     };
     sync(0);
@@ -359,19 +360,19 @@ export default {
     const w = 4.6, d = 4.0, h = 2.5;
     b.box(w + 0.3, 0.3, d + 0.3, U.stoneDark, 0, 0.15, 0);
     b.box(w, h, d, wall, 0, 0.3 + h / 2, 0);
-    // tejado a dos aguas (cumbrera en x)
+    // gable roof (ridge along x)
     const pitch = 0.62, half = d / 2 + 0.35, slab = half / Math.cos(pitch);
     for (const s of [-1, 1]) b.box(w + 0.5, 0.16, slab, roof, 0, 0.3 + h + Math.sin(pitch) * slab / 2, s * (half / 2), s * pitch);
-    // hastiales
+    // gable ends
     const Hr = Math.tan(pitch) * d / 2;
     b.add(prismGeo(), wall, 0, 0.3 + h + Hr / 3, 0, -Math.PI / 2, 0, Math.PI / 2, d / 2 / 0.866, w, Hr / 1.5);
     b.box(0.55, 1.4, 0.55, 0x8c6f5a, w / 4, 0.3 + h + 1.1, -0.6);
-    // puerta, porche y camino
+    // door, porch and path
     b.box(0.95, 1.75, 0.12, door, 0, 1.18, d / 2 + 0.04);
     b.box(1.6, 0.12, 0.9, roof, 0, 2.2, d / 2 + 0.45);
     b.box(1.4, 0.2, 0.8, U.stone, 0, 0.3, d / 2 + 0.4);
     b.box(1.0, 0.04, 1.6, U.path, 0, 0.28, d / 2 + 1.6);
-    // valla baja y setos
+    // low fence and hedges
     for (let i = -5; i <= 5; i++) if (Math.abs(i) > 1) b.box(0.1, 0.6, 0.1, U.white, i * 0.55, 0.5, d / 2 + 2.4);
     for (const s of [-1, 1]) b.box(2.4, 0.08, 0.06, U.white, s * 1.95, 0.72, d / 2 + 2.4);
     bakeBush(b, r, -w / 2 + 0.3, 0.2, d / 2 + 0.7, 0.8);
@@ -393,7 +394,7 @@ export default {
   facility: createFacility,
   tree: (r, s) => makeTree(r, s),
 
-  // torre: tres estilos (ladrillo, hormigón, muro cortina)
+  // tower: three styles (brick, concrete, curtain wall)
   tower({ shell, W, floors, accent, r, FLOOR_H }) {
     const kind = r() < 0.4 ? 'brick' : r() < 0.6 ? 'glass' : 'concrete';
     const facade = kind === 'brick' ? pick(U.masonry, r) : kind === 'glass' ? pick(U.curtain, r) : pick(U.concrete, r);
@@ -413,13 +414,13 @@ export default {
         }
       } else if (f > 0) {
         windowRing(shell, W, y0 + FLOOR_H * 0.52, FLOOR_H * 0.46, winMat, false);
-        // alféizares
+        // window sills
         if (kind === 'brick') for (const s of [-1, 1]) { b.box(W - 0.4, 0.08, 0.16, trim, 0, y0 + FLOOR_H * 0.27, s * (W / 2 + 0.06)); b.box(0.16, 0.08, W - 0.4, trim, s * (W / 2 + 0.06), y0 + FLOOR_H * 0.27, 0); }
       }
     }
     const shellH = floors * FLOOR_H;
     if (floors > 0) {
-      // planta baja: escaparates y marquesina del color del proyecto
+      // ground floor: shop windows and a canopy in the project's colour
       for (const [sx, sz, w, d] of [[0, -1, W - 1.2, 0.06], [1, 0, 0.06, W - 1.2], [-1, 0, 0.06, W - 1.2]]) {
         const shop = new THREE.Mesh(boxGeo(w, FLOOR_H * 0.62, d), winMat);
         shop.position.set(sx * (W / 2 + 0.03), 0.3 + FLOOR_H * 0.42, sz * (W / 2 + 0.03));
@@ -435,7 +436,7 @@ export default {
       b.box(3.4, 0.3, 0.06, accent, 0, 0.3 + 2.32, W / 2 + 1.55);
       for (const s of [-1, 1]) b.cyl(0.05, 0.05, 2.35, 5, U.dark, s * 1.6, 0.3 + 1.17, W / 2 + 1.5);
       if (kind !== 'glass') for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.45, shellH + 0.1, 0.45, trim, sx * (W / 2), 0.3 + shellH / 2, sz * (W / 2));
-      // escalera de incendios en los de ladrillo
+      // fire escape on the brick ones
       if (kind === 'brick' && floors > 2) for (let f = 1; f < floors; f++) {
         const y = 0.3 + f * FLOOR_H + 0.05;
         b.box(2.4, 0.06, 0.9, U.dark, W / 2 + 0.45, y, -W / 4, 0, Math.PI / 2);
@@ -462,7 +463,7 @@ export default {
     return g;
   },
 
-  // azotea: grava, pretil, máquinas, depósito de agua de madera o huerto
+  // rooftop: gravel, parapet, machines, wooden water tank or vegetable garden
   roof(lid, { W, r, accent }) {
     const b = new Baker();
     b.box(W + 0.3, 0.36, W + 0.3, 0x9a9488, 0, 0.18, 0);
@@ -472,29 +473,29 @@ export default {
     b.box(0.2, rim, W + 0.3, col, W / 2 + 0.05, 0.36 + rim / 2, 0);
     b.box(0.2, rim, W + 0.3, col, -W / 2 - 0.05, 0.36 + rim / 2, 0);
     b.box(W + 0.4, 0.06, W + 0.4, accent, 0, 0.62 + rim - 0.27, 0);
-    // casetón de escalera
+    // stairwell hut
     b.box(2.2, 1.6, 2.0, col, -W / 2 + 1.6, 1.16, -W / 2 + 1.5);
     b.box(0.8, 1.2, 0.06, U.dark, -W / 2 + 1.6, 0.96, -W / 2 + 2.52);
     const kind = r();
     if (kind < 0.45 && W > 6) {
-      // depósito de agua de madera sobre patas
+      // wooden water tank on legs
       const x = W / 4, z = -W / 4;
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.12, 1.6, 0.12, U.dark, x + sx * 0.8, 1.16, z + sz * 0.8);
       b.cyl(1.15, 1.15, 1.8, 12, U.woodDark, x, 2.85, z);
       for (const y of [2.2, 2.85, 3.5]) b.cyl(1.18, 1.18, 0.07, 12, U.dark, x, y, z);
       b.add(coneGeo(1.3, 0.8, 12), U.dark, x, 4.15, z);
     } else if (kind < 0.75) {
-      // huerto en la azotea
+      // vegetable garden on the rooftop
       for (let i = 0; i < 3; i++) {
         b.box(W * 0.5, 0.4, 0.9, U.woodDark, W / 6, 0.56, -W / 4 + i * 1.3);
         b.box(W * 0.48, 0.08, 0.8, 0x6b4f3a, W / 6, 0.78, -W / 4 + i * 1.3);
         for (let k = 0; k < 5; k++) b.add(icoGeo(0.22, 0), pick(U.leaf, r), W / 6 - W * 0.2 + k * W * 0.1, 0.95, -W / 4 + i * 1.3);
       }
     } else {
-      // placas solares
+      // solar panels
       for (let i = 0; i < 3; i++) b.box(W * 0.45, 0.08, 1.1, 0x1e3a5f, W / 6, 0.9, -W / 4 + i * 1.4, -0.4);
     }
-    // máquinas de aire
+    // air conditioning units
     const nAC = 1 + Math.floor(r() * 2);
     for (let i = 0; i < nAC; i++) {
       const x = W / 2 - 1.3, z = W / 2 - 1.4 - i * 1.5;

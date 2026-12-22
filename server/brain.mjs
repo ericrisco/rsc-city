@@ -1,5 +1,5 @@
-// El «cerebro» de un proyecto RSC: el vault de Obsidian en 02-DOCS.
-// Devuelve las notas de la wiki y sus enlaces para dibujar el grafo.
+// The "brain" of an RSC project: the Obsidian vault in 02-DOCS.
+// Returns the wiki notes and their links to draw the graph.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -96,7 +96,7 @@ export async function brainGraph(root) {
     for (const m of n.text.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) targets.add(m[1].trim());
     for (const m of n.text.matchAll(/\]\(([^)\s]+?\.md)(?:#[^)]*)?\)/g)) {
       let t = m[1];
-      try { t = decodeURIComponent(t); } catch { /* un % suelto en el nombre: vale tal cual */ }
+      try { t = decodeURIComponent(t); } catch { /* a stray % in the name: use it as it is */ }
       if (/^https?:/.test(t)) continue;
       targets.add(path.normalize(path.join(path.dirname(n.id), t)).replace(/\.md$/, ''));
     }
@@ -119,9 +119,9 @@ export async function brainGraph(root) {
   return { dir, notes, links };
 }
 
-const graphs = new Map(); // root → último grafo leído (para la ficha de cada nota)
+const graphs = new Map(); // root → last graph read (for the card of each note)
 
-// Ficha completa de una nota: solo notas que están en el grafo (nunca rutas arbitrarias).
+// Full card of a note: only notes that are in the graph (never arbitrary paths).
 export async function noteDetail(root, id) {
   let g = graphs.get(root);
   if (!g || Date.now() - g.at > 60_000) { await brainGraph(root); g = graphs.get(root); }

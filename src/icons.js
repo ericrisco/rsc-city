@@ -1,5 +1,5 @@
-// Iconos de la interfaz: trazos de Lucide (licencia ISC) convertidos a SVG en línea.
-// Nada de emojis como iconos: se ven distintos en cada sistema y no heredan el color.
+// Interface icons: Lucide strokes (ISC licence) turned into inline SVG.
+// No emojis as icons: they look different on each system and do not inherit the colour.
 import {
   Brain, Gamepad2, MessageSquare, Megaphone, Eraser, Trash2, X, Volume2, VolumeX, Mic, SendHorizontal, Square,
   Wrench, TriangleAlert, Check, Folder, ExternalLink, ArrowLeft, ArrowUp, ArrowDown, GitBranch, Rocket, Building2,
@@ -22,12 +22,12 @@ const SET = {
 const attrs = (o) => Object.entries(o).map(([k, v]) => `${k}="${v}"`).join(' ');
 const cache = new Map();
 
-// icon('brain') → '<svg …>' · size en px, stroke = grosor del trazo
+// icon('brain') → '<svg …>' · size in px, stroke = line width
 export function icon(name, { size = 16, stroke = 2, cls = '' } = {}) {
   const key = `${name}:${size}:${stroke}:${cls}`;
   if (cache.has(key)) return cache.get(key);
   const node = SET[name];
-  if (!node) throw new Error(`Icono desconocido: ${name}`);
+  if (!node) throw new Error(`Unknown icon: ${name}`);
   const inner = node.map(([tag, a]) => `<${tag} ${attrs(a)}/>`).join('');
   const svg = `<svg class="ico ${cls}" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   cache.set(key, svg);

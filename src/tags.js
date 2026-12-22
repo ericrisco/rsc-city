@@ -1,11 +1,12 @@
-// Etiquetas de los agentes: a qué se dedica cada uno. Se ponen al crearlo y se cambian con un clic.
+// Agent tags: what each one works on. Set when creating it and changed with a click.
 import { icon } from './icons.js';
+import { say } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const TAG_MAX = 28;
-const IDEAS = ['Frontend', 'Backend', 'Tests', 'Diseño', 'Datos', 'Infra', 'Revisión', 'Docs'];
+const IDEAS = ['Frontend', 'Backend', 'Tests', say('Design'), say('Data'), 'Infra', say('Review'), 'Docs'];
 
-// el mismo texto, siempre el mismo color
+// the same text always gets the same colour
 export function tagHue(tag) {
   let h = 7;
   for (const c of String(tag).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -13,14 +14,14 @@ export function tagHue(tag) {
 }
 export const tagChip = (tag) => (tag ? `<span class="tagc" style="--h:${tagHue(tag)}">${esc(tag)}</span>` : '');
 
-// las que ya usas primero; luego, ideas
+// the ones you already use first; then, ideas
 let used = [];
 export function setUsedTags(list) { used = [...new Set(list.filter(Boolean))]; }
 export const tagIdeas = () => [...new Set([...used, ...IDEAS])].slice(0, 12);
 
-// campo + sugerencias (se usa en la ventana de agente nuevo y en la de editar)
+// field + suggestions (used in the new agent window and in the edit one)
 export function tagField(value = '') {
-  return `<input class="taginput" maxlength="${TAG_MAX}" value="${esc(value)}" placeholder="Ej.: Frontend, Tests, Documentación…" aria-label="Etiqueta">
+  return `<input class="taginput" maxlength="${TAG_MAX}" value="${esc(value)}" placeholder="${say('E.g. Frontend, Tests, Docs…')}" aria-label="${say('Tag')}">
     <div class="tagideas">${tagIdeas().map((t) => `<button type="button" data-tag="${esc(t)}">${tagChip(t)}</button>`).join('')}</div>`;
 }
 export function wireTagField(root, onPick) {
@@ -29,7 +30,7 @@ export function wireTagField(root, onPick) {
   return input;
 }
 
-// ventanita junto al botón que la abre. onSave(tag) guarda ('' la quita)
+// small window next to the button that opens it. onSave(tag) saves ('' removes it)
 let open = null;
 export function closeTagEditor() { if (!open) return false; open(); return true; }
 export function openTagEditor(anchor, { name, value = '', onSave }) {
@@ -38,9 +39,9 @@ export function openTagEditor(anchor, { name, value = '', onSave }) {
   const el = document.createElement('div');
   el.className = 'tagpop';
   el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', `Etiqueta de ${name}`);
-  el.innerHTML = `<h5>${icon('tag', { size: 13 })} ¿A qué se dedica ${esc(name)}?</h5>${tagField(value)}
-    <div class="tagbtns">${value ? '<button class="mini rm">Quitar</button>' : ''}<button class="mini ok">Guardar</button></div>`;
+  el.setAttribute('aria-label', say('Tag for {name}', { name }));
+  el.innerHTML = `<h5>${icon('tag', { size: 13 })} ${say('What does {name} work on?', { name: esc(name) })}</h5>${tagField(value)}
+    <div class="tagbtns">${value ? `<button class="mini rm">${say('Remove')}</button>` : ''}<button class="mini ok">${say('Save')}</button></div>`;
   document.body.appendChild(el);
   el.style.left = Math.max(12, Math.min(innerWidth - el.offsetWidth - 12, box.left)) + 'px';
   el.style.top = (box.bottom + el.offsetHeight + 12 > innerHeight ? Math.max(12, box.top - el.offsetHeight - 8) : box.bottom + 8) + 'px';

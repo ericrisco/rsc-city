@@ -1,32 +1,33 @@
-// Estilo «Puerto espacial»: plataforma flotante, carriles de luz, lanzaderas,
-// cápsulas habitacionales, cúpulas, plataformas de aterrizaje y anillo orbital.
-// Es el estilo de referencia: los demás implementan las mismas funciones (ver themes/README.md).
+// "Spaceport" style: floating platform, lanes of light, shuttles,
+// housing pods, domes, landing pads and an orbital ring.
+// It is the reference style: the others implement the same functions (see themes/README.md).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS, SPACE, mat, box, cyl, at, pick, neon, neonBox, neonFrame, deckMat } from '../kit.js';
 import { createBackdrop } from '../space.js';
 import { inst } from './urban/parts.js';
+import { say } from '../i18n.js';
 
 const LOT = 22, ROAD = 6;
 
 export default {
   id: 'space',
-  name: 'Puerto espacial',
+  name: say('Spaceport'),
   icon: 'orbit',
-  // --- escena ---
+  // --- scene ---
   css: 'radial-gradient(120% 90% at 60% 30%, #141a3a, #03040b)',
   lights: { hemi: [0xb8c8ff, 0x2a1d4a, 1.1], rim: [0x5ad1ff, 0.9], sun: [0xfff0dc, 2.6], exposure: 1.0 },
-  bloom: [0.6, 0.5, 0.95], // neón vivo sin quemar los faros ni el suelo
+  bloom: [0.6, 0.5, 0.95], // vivid neon without burning the headlights or the ground
   fog: null,
   backdrop: createBackdrop,
-  // vehículos: altura sobre el suelo y si flotan (se mecen y se inclinan en las curvas)
+  // vehicles: height above the ground and whether they float (they sway and lean in the curves)
   vehicleY: 1.9,
   hover: true,
   accents: SPACE.accents,
 
   ground(ctx) {
     const { group, W, D, r, animated } = ctx;
-    // --- plataforma ---
+    // --- platform ---
     const margin = 7;
     const sw = W + margin * 2, sd = D + margin * 2;
     const top = new THREE.Mesh(new THREE.BoxGeometry(sw, 1.2, sd), [
@@ -35,21 +36,21 @@ export default {
     top.position.y = -0.6;
     top.receiveShadow = true;
     group.add(top);
-    // bordes de luz alrededor de la cubierta
+    // edges of light around the deck
     const edge = (len, x, z, ry, y, col, k) => { const e = neonBox(len, 0.12, 0.12, col, k); e.position.set(x, y, z); e.rotation.y = ry; group.add(e); };
     for (const [y, col, k] of [[0.02, SPACE.cyan, 2.2], [-1.05, SPACE.orange, 1.6]]) {
       edge(sw, 0, sd / 2 + 0.02, 0, y, col, k); edge(sw, 0, -sd / 2 - 0.02, 0, y, col, k);
       edge(sd, sw / 2 + 0.02, 0, Math.PI / 2, y, col, k); edge(sd, -sw / 2 - 0.02, 0, Math.PI / 2, y, col, k);
     }
 
-    // casco inferior escalonado con detalles
+    // stepped lower hull with details
     const layers = [[sw - 1.5, 2.6, sd - 1.5, -2.5, 0x232935], [sw - 9, 3.2, sd - 9, -5.4, 0x1c212b], [sw * 0.45, 4.5, sd * 0.45, -9.2, 0x161a22]];
     for (const [w, h, d, y, c] of layers) {
       const l = box(w, h, d, c, { metalness: 0.5, roughness: 0.5 });
       l.position.y = y;
       group.add(l);
     }
-    // rejillas de luz y tuberías en los costados del casco
+    // grids of light and pipes on the sides of the hull
     const l1w = sw - 1.5, l1d = sd - 1.5;
     for (let i = 0; i < 44; i++) {
       const side = i % 4;
@@ -65,7 +66,7 @@ export default {
       g.position.set(x, -2.2 - r() * 1.4, z);
       group.add(g);
     }
-    // motores bajo la plataforma
+    // engines under the platform
     const engineGlow = [];
     for (const [ex, ez] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) {
       const e = cyl(2.2, 1.6, 2.2, 16, 0x2a303c, { metalness: 0.7 });
@@ -79,7 +80,7 @@ export default {
     }
     animated.push((dt, t) => { const k = 2.6 + Math.sin(t * 7) * 0.4; for (const g of engineGlow) g.material.color.setRGB(0.22 * k, 0.88 * k, 1 * k); });
 
-    // anillo orbital alrededor del puerto (gira despacio)
+    // orbital ring around the port (turns slowly)
     const ringR = Math.max(sw, sd) * 0.8;
     const ring = new THREE.Group();
     ring.position.y = -3.5;
@@ -104,7 +105,7 @@ export default {
     }
     group.add(ring);
     animated.push((dt) => { ring.rotation.y += dt * 0.03; });
-    // naves grandes que cruzan el cielo
+    // big ships crossing the sky
     const flyers = [];
     for (let i = 0; i < 2; i++) {
       const ship = createFreighter(i);
@@ -122,8 +123,8 @@ export default {
     });
   },
 
-  // borde: campo de fuerza alrededor de la plataforma (emisores en las esquinas y cada pocos
-  // metros, cortina de luz que ondula) y naves que atracan en los muelles del borde. No se sale.
+  // edge: force field around the platform (emitters in the corners and every few
+  // metres, a curtain of light that ripples) and ships docking at the edge. No way out.
   boundary(ctx) {
     const { group, sw, sd, r, animated } = ctx;
     const H = 6;
@@ -150,7 +151,7 @@ export default {
       wall.renderOrder = 2;
       group.add(wall);
     }
-    // emisores
+    // emitters
     const posts = [];
     for (let x = -sw / 2 + 0.4; x <= sw / 2 - 0.4 + 0.01; x += 14) posts.push([x, sd / 2 - 0.4], [x, -sd / 2 + 0.4]);
     for (let z = -sd / 2 + 14.4; z < sd / 2 - 7; z += 14) posts.push([sw / 2 - 0.4, z], [-sw / 2 + 0.4, z]);
@@ -158,7 +159,7 @@ export default {
     const tipIm = inst(new THREE.OctahedronGeometry(0.28, 0), neon(SPACE.cyan, 3), posts.map(([x, z]) => [x, 1.85, z]));
     group.add(tipIm);
     group.add(inst(new THREE.BoxGeometry(0.12, 0.12, 1), neon(SPACE.cyan, 2.6), [[0, H + 0.2, sd / 2 - 0.4, Math.PI / 2, 1, 1, sw], [0, H + 0.2, -sd / 2 + 0.4, Math.PI / 2, 1, 1, sw], [sw / 2 - 0.4, H + 0.2, 0, 0, 1, 1, sd], [-sw / 2 + 0.4, H + 0.2, 0, 0, 1, 1, sd]]));
-    // muelles en el borde con lanzaderas que llegan, se posan y se van
+    // docks on the edge with shuttles that arrive, land and leave
     const docks = [];
     const nD = Math.max(3, Math.round(sw / 60));
     for (let k = 0; k < nD; k++) {
@@ -178,7 +179,7 @@ export default {
       fieldMat.opacity = 0.5 + Math.sin(t * 2) * 0.08;
       for (const m2 of mats) m2.opacity = 0.42 + Math.sin(t * 1.7) * 0.1;
       for (const d of docks) {
-        // ciclo de 40 s: posada, despega, se aleja, vuelve y se posa
+        // 40 s cycle: landed, takes off, moves away, comes back and lands
         const k = ((t + d.ph) % 40) / 40;
         const up = k < 0.45 ? 0 : k < 0.55 ? (k - 0.45) / 0.1 : k < 0.85 ? 1 : 1 - (k - 0.85) / 0.15;
         const away = k < 0.55 ? 0 : k < 0.7 ? (k - 0.55) / 0.15 : k < 0.8 ? 1 : k < 0.85 ? 1 - (k - 0.8) / 0.05 : 0;
@@ -190,7 +191,7 @@ export default {
 
   roads(ctx) {
     const { group, n, m, W, D, roadX, roadZ, lotX, lotZ } = ctx;
-    // --- carriles de luz ---
+    // --- lanes of light ---
     const laneMat = mat(SPACE.lane, { roughness: 0.35, metalness: 0.5 });
     const laneEdges = [];
     for (let k = 0; k <= n; k++) {
@@ -224,7 +225,7 @@ export default {
     for (let k = 0; k <= n; k++) for (let j = 0; j < m; j++) for (let s = -LOT / 2 + 2; s <= LOT / 2 - 2; s += 3) dashes.push([roadX(k), lotZ(j) + s, 0]);
     for (let k = 0; k <= m; k++) for (let i = 0; i < n; i++) for (let s = -LOT / 2 + 2; s <= LOT / 2 - 2; s += 3) dashes.push([lotX(i) + s, roadZ(k), Math.PI / 2]);
     instanced(new THREE.BoxGeometry(0.16, 0.02, 1.2), neon(SPACE.cyan, 1.6), dashes, 0.12);
-    // cruces: chevrons de luz
+    // crossings: chevrons of light
     const chev = [];
     for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) {
       const x = roadX(a), z = roadZ(b);
@@ -247,7 +248,7 @@ export default {
   lamps(ctx) {
     const { group, n, m, W, D, roadX, roadZ } = ctx;
     const lamps = [];
-    // balizas de luz en las esquinas
+    // light beacons in the corners
     const bulbMat = neon(SPACE.orange, 2.4);
     for (let a = 0; a <= n; a++) {
       for (let b = 0; b <= m; b++) {
@@ -271,7 +272,7 @@ export default {
   facility: createFacility,
   tree: createTree,
 
-  // --- torre de un proyecto: plantas macizas (shell) ---
+  // --- tower of a project: solid floors (shell) ---
   tower({ shell, W, floors, accent, FLOOR_H }) {
     const facade = SPACE.hull;
     const metal = { metalness: 0.35, roughness: 0.42 };
@@ -294,11 +295,11 @@ export default {
       shell.add(at(neonBox(0.08, 2.2, 0.1, accent, 2.4), 1.12, 0.3 + 1.1, W / 2 + 0.1));
       shell.add(at(box(3.0, 0.14, 1.4, 0x2b313d, metal), 0, 0.3 + 2.5, W / 2 + 0.65));
     }
-    // facade: color de las paredes de la oficina · lit: materiales que brillan
+    // facade: colour of the office walls · lit: materials that glow
     return { facade, lit: [winMat] };
   },
 
-  // pared de la oficina (se baja al abrir la tapa): zócalo, cristal y dintel
+  // office wall (lowered when the lid opens): base, glass and lintel
   glass: { color: 0x7fd8ff, opacity: 0.22, emissive: 0x1b6c8a },
   officeWall(len, { OFFICE_H, WALL_T, accent, facade, glassMat }) {
     const metal = { metalness: 0.35, roughness: 0.42 };
@@ -315,7 +316,7 @@ export default {
     return g;
   },
 
-  // tapa: el tejado que se abre. Devuelve dónde va la baliza de estado (local a la tapa).
+  // lid: the roof that opens. Returns where the status beacon goes (local to the lid).
   roof(lid, { W, r, accent }) {
     const roofCol = 0x3a4252;
     const metal = { metalness: 0.35, roughness: 0.42 };
@@ -351,7 +352,7 @@ export default {
   },
 };
 
-// ventanas en las cuatro caras de una planta (deja el hueco de la puerta en la planta baja)
+// windows on the four faces of a floor (leaves the gap of the door on the ground floor)
 export function windowRing(shell, W, wy, wh, winMat, groundFloor) {
   const nWin = Math.max(2, Math.floor(W / 2.2));
   const step = W / nWin;
@@ -367,7 +368,7 @@ export function windowRing(shell, W, wy, wh, winMat, groundFloor) {
   }
 }
 
-// --- cápsula habitacional (la «casa» del agente) ---
+// --- housing pod (the agent's "home") ---
 function createPod(r) {
   const g = new THREE.Group();
   const accent = pick(SPACE.accents, r);
@@ -382,7 +383,7 @@ function createPod(r) {
   const band = new THREE.Mesh(new THREE.CylinderGeometry(2.56, 2.56, 0.16, 6, 1, true), neon(accent, 1.8));
   band.position.y = 2.6;
   g.add(band);
-  // puerta y ventana redonda que se enciende cuando el agente está en casa
+  // door and round window that lights up when the agent is at home
   g.add(at(box(1.1, 1.8, 0.2, 0x2a303c), 0, 1.25, 2.38));
   const door = neonBox(1.25, 0.06, 0.06, accent, 2); door.position.set(0, 2.2, 2.45); g.add(door);
   const winMat = new THREE.MeshStandardMaterial({ color: 0x0f1a2a, emissive: 0xffc56b, emissiveIntensity: 0, roughness: 0.2 });
@@ -401,7 +402,7 @@ function createPod(r) {
   return { group: g, winMat, residents: new Set() };
 }
 
-// --- lanzadera: coche volador aerodinámico (mira a +z) ---
+// --- shuttle: aerodynamic flying car (faces +z) ---
 const SHIP = {};
 const shipGeo = (k, make) => (SHIP[k] ||= make());
 function createShuttle(accent, r) {
@@ -413,20 +414,20 @@ function createShuttle(accent, r) {
   const trimC = dark ? 0x9aa6b8 : 0x3a4252;
   const hull = mat(hullC, { metalness: 0.45, roughness: 0.32 });
   const trim = mat(trimC, { metalness: 0.6, roughness: 0.35 });
-  // fuselaje: cápsula alargada y aplanada
+  // fuselage: long, flattened capsule
   const fus = new THREE.Mesh(shipGeo('fus', () => new THREE.CapsuleGeometry(0.5, 2.0, 4, 12)), hull);
   fus.rotation.x = Math.PI / 2;
   fus.scale.set(1.45, 1, 0.62);
   fus.castShadow = true;
   body.add(fus);
-  // quilla y franja lateral del color del puerto
+  // keel and side stripe in the port's colour
   body.add(at(new THREE.Mesh(shipGeo('keel', () => new THREE.BoxGeometry(0.5, 0.16, 2.4)), trim), 0, -0.3, -0.1));
   for (const s of [-1, 1]) {
     const stripe = neonBox(0.04, 0.06, 2.3, accent, 2.2);
     stripe.position.set(s * 0.72, 0.02, -0.05);
     body.add(stripe);
   }
-  // cabina de cristal con piloto
+  // glass cabin with a pilot
   const glass = new THREE.MeshStandardMaterial({ color: 0x0b1626, metalness: 0.9, roughness: 0.05, emissive: accent, emissiveIntensity: 0.12, transparent: true, opacity: 0.85 });
   const canopy = new THREE.Mesh(shipGeo('can', () => new THREE.SphereGeometry(0.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2)), glass);
   canopy.scale.set(1.05, 0.72, 1.6);
@@ -436,14 +437,14 @@ function createShuttle(accent, r) {
   pilot.position.set(0, 0.36, 0.2);
   body.add(pilot);
   body.add(at(new THREE.Mesh(shipGeo('helm', () => new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), mat(accent)), 0, 0.38, 0.18));
-  // morro con faros
+  // nose with headlights
   for (const s of [-1, 1]) {
     const l = new THREE.Mesh(shipGeo('hl', () => new THREE.BoxGeometry(0.28, 0.06, 0.06)), neon(0xeaf6ff, 3));
     l.position.set(s * 0.36, -0.02, 1.47);
     l.rotation.y = -s * 0.35;
     body.add(l);
   }
-  // góndolas laterales con motor
+  // side pods with an engine
   for (const s of [-1, 1]) {
     const pylon = new THREE.Mesh(shipGeo('pyl', () => new THREE.BoxGeometry(0.5, 0.08, 0.7)), hull);
     pylon.position.set(s * 0.85, -0.12, -0.6);
@@ -465,7 +466,7 @@ function createShuttle(accent, r) {
     core.position.set(s * 1.1, -0.2, -1.31);
     core.rotation.y = Math.PI;
     body.add(core);
-    // aleta de cola inclinada
+    // slanted tail fin
     const fin = new THREE.Mesh(shipGeo('fin', () => new THREE.BoxGeometry(0.07, 0.42, 0.8)), hull);
     fin.position.set(s * 0.32, 0.38, -1.05);
     fin.rotation.set(-0.2, 0, -s * 0.3);
@@ -474,7 +475,7 @@ function createShuttle(accent, r) {
     tip.position.set(s * 0.42, 0.6, -1.18);
     body.add(tip);
   }
-  // luz de cola y resplandor bajo el vehículo
+  // tail light and glow under the vehicle
   const tail = new THREE.Mesh(shipGeo('tail', () => new THREE.BoxGeometry(0.7, 0.06, 0.05)), neon(0xff3b5c, 2.6));
   tail.position.set(0, 0.0, -1.42);
   body.add(tail);
@@ -486,8 +487,8 @@ function createShuttle(accent, r) {
   return g;
 }
 
-// junta las piezas fijas que comparten material en una sola malla: la lanzadera pasa de 25 a ~11
-// draw calls (con 20-30 en el tráfico se nota, y el doble con las sombras)
+// merges the fixed parts that share a material into a single mesh: the shuttle goes from 25 to ~11
+// draw calls (with 20-30 in the traffic it shows, and twice that with shadows)
 function mergeByMaterial(group) {
   group.updateMatrix();
   const byMat = new Map();
@@ -515,7 +516,7 @@ function mergeByMaterial(group) {
   }
 }
 
-// --- carguero que cruza el cielo ---
+// --- freighter crossing the sky ---
 function createFreighter(i) {
   const g = new THREE.Group();
   const c = i ? SPACE.hullDark : SPACE.hull;
@@ -548,7 +549,7 @@ export function createTree(r, scale = 1) {
   return g;
 }
 
-// jardinera hidropónica con luz
+// hydroponic planter with light
 function planter(r) {
   const g = new THREE.Group();
   g.add(at(box(1.8, 0.5, 1.8, 0x3a4252, { metalness: 0.5 }), 0, 0.25, 0));
@@ -561,19 +562,19 @@ function planter(r) {
   return g;
 }
 
-// instalaciones en los módulos sin proyecto
+// facilities on the modules without a project
 function createFacility(lot, r, idx, animated) {
   const g = new THREE.Group();
   g.position.set(lot.x, 0.26, lot.z);
   const kind = idx % 4;
   if (kind === 0) {
-    // plataforma de aterrizaje con una nave que despega y vuelve
+    // landing pad with a ship that takes off and comes back
     g.add(at(cyl(8.2, 8.2, 0.12, 8, 0x2b313d, { metalness: 0.5 }), 0, 0.06, 0));
     const ringL = new THREE.Mesh(new THREE.TorusGeometry(7.6, 0.08, 4, 48), neon(SPACE.warn, 1.8));
     ringL.rotation.x = Math.PI / 2;
     ringL.position.y = 0.14;
     g.add(ringL);
-    // la «H»
+    // the "H"
     g.add(at(box(0.6, 0.02, 4.4, SPACE.warn), -1.4, 0.13, 0), at(box(0.6, 0.02, 4.4, SPACE.warn), 1.4, 0.13, 0), at(box(2.4, 0.02, 0.6, SPACE.warn), 0, 0.13, 0));
     const lights = [];
     for (let i = 0; i < 8; i++) {
@@ -588,7 +589,7 @@ function createFacility(lot, r, idx, animated) {
     g.add(ship);
     const phase = r() * 30;
     animated.push((dt, t) => {
-      const k = ((t + phase) % 30) / 30; // ciclo de 30 s: posada, despega, vuelve
+      const k = ((t + phase) % 30) / 30; // 30 s cycle: landed, takes off, comes back
       let y = 1.1;
       if (k > 0.45 && k < 0.95) { const u = (k - 0.45) / 0.5; y = 1.1 + Math.sin(u * Math.PI) * 26; }
       ship.position.y = y;
@@ -596,7 +597,7 @@ function createFacility(lot, r, idx, animated) {
       lights.forEach((l, i) => { l.visible = Math.floor(t * 4 + i) % 8 < 4 || k < 0.45; });
     });
   } else if (kind === 1) {
-    // cúpula hidropónica
+    // hydroponic dome
     g.add(at(cyl(7.4, 7.6, 0.4, 24, 0x3a4252, { metalness: 0.5 }), 0, 0.2, 0));
     g.add(at(cyl(7, 7, 0.08, 24, 0x5a8f4e), 0, 0.42, 0));
     for (let i = 0; i < 12; i++) {
@@ -617,7 +618,7 @@ function createFacility(lot, r, idx, animated) {
     grow.position.y = 0.45;
     g.add(grow);
   } else if (kind === 2) {
-    // antena de comunicaciones y paneles solares
+    // communications antenna and solar panels
     const dish = new THREE.Group();
     dish.add(at(cyl(0.5, 0.9, 4.5, 8, SPACE.hullDark, { metalness: 0.6 }), 0, 2.25, 0));
     const bowl = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3.2), mat(SPACE.hull, { side: THREE.DoubleSide, metalness: 0.3 }));
@@ -643,7 +644,7 @@ function createFacility(lot, r, idx, animated) {
       g.add(panel);
     }
   } else {
-    // tanques de combustible y reactor pequeño
+    // fuel tanks and a small reactor
     for (const [x, z] of [[-4.5, -4], [-4.5, 1], [-0.5, -4]]) {
       const tank = cyl(1.8, 1.8, 5, 12, SPACE.hull, { metalness: 0.4 });
       tank.position.set(x, 2.5, z);
@@ -661,7 +662,7 @@ function createFacility(lot, r, idx, animated) {
     g.add(cage, at(cyl(2.4, 2.6, 0.6, 8, 0x3a4252, { metalness: 0.6 }), 4, 0.3, 3));
     animated.push((dt, t) => { core.rotation.y += dt; cage.rotation.y -= dt * 0.4; core.scale.setScalar(1 + Math.sin(t * 3) * 0.06); });
   }
-  // jardineras y cajas alrededor
+  // planters and boxes around
   for (let i = 0; i < 3; i++) {
     const p = planter(r);
     p.position.set((r() - 0.5) * 16, 0, 8.4 * (r() < 0.5 ? -1 : 1));

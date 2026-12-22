@@ -1,13 +1,14 @@
-// Modo pistola: dentro de una empresa, un disparo a un agente lo «mata» y pregunta si
-// de verdad lo eliminamos (su sesión va a la papelera). Aquí vive lo visual, el sonido
-// y la ventana de confirmación; main.js decide a quién y hace el borrado.
+// Gun mode: inside a zone, a shot at an agent "kills" it and asks whether
+// we really remove it (its session goes to the trash). The visuals, the sound
+// and the confirmation window live here; main.js decides who and does the deletion.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import './kill.css';
+import { say } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// icono propio: punto de mira
+// our own icon: crosshair
 export const SIGHT_SVG = (size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>`;
 const CURSOR = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' fill='none' stroke-linecap='round'><g stroke='#000' stroke-width='4' opacity='.55'><circle cx='16' cy='16' r='9'/><path d='M16 3v6M16 23v6M3 16h6M23 16h6'/></g><g stroke='#ff4d4d' stroke-width='2'><circle cx='16' cy='16' r='9'/><path d='M16 3v6M16 23v6M3 16h6M23 16h6'/></g><circle cx='16' cy='16' r='1.6' fill='#ff4d4d'/></svg>`)}") 16 16, crosshair`;
 
@@ -18,8 +19,8 @@ export function createKill({ scene, camera, onToggle }) {
 
   const btn = document.createElement('button');
   btn.className = 'killbtn';
-  btn.title = 'Modo pistola (K): dispara a un agente para eliminarlo (te pedirá confirmación)';
-  btn.innerHTML = `${SIGHT_SVG(18)}<span>Pistola</span>`;
+  btn.title = say('Gun mode (K): shoot an agent to delete it (you will be asked to confirm)');
+  btn.innerHTML = `${SIGHT_SVG(18)}<span>${say('Gun')}</span>`;
   btn.addEventListener('click', (e) => { e.stopPropagation(); setOn(!on); });
   document.body.appendChild(btn);
 
@@ -31,7 +32,7 @@ export function createKill({ scene, camera, onToggle }) {
     onToggle?.(on);
   }
 
-  // disparo sintetizado: golpe seco + cola
+  // synthesised shot: dry hit + tail
   function bang() {
     try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
     if (ctx.state === 'suspended') ctx.resume();
@@ -52,7 +53,7 @@ export function createKill({ scene, camera, onToggle }) {
   const tracerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(4), toneMapped: false, transparent: true });
   const flashGeo = new THREE.SphereGeometry(1, 10, 8);
 
-  // disparo a una persona: trazadora desde el lado de la cámara, fogonazo y «¡PUM!»
+  // shot at a person: tracer from the camera side, muzzle flash and "BANG!"
   function shoot(person) {
     const target = new THREE.Vector3();
     person.root.getWorldPosition(target);
@@ -72,7 +73,7 @@ export function createKill({ scene, camera, onToggle }) {
     scene.add(tr, fl);
     const el = document.createElement('div');
     el.className = 'killpum';
-    const sp = document.createElement('span'); sp.textContent = '¡PUM!'; el.appendChild(sp);
+    const sp = document.createElement('span'); sp.textContent = say('BANG!'); el.appendChild(sp);
     const lab = new CSS2DObject(el);
     lab.position.copy(target).add(new THREE.Vector3(0, 0.9 * s, 0));
     scene.add(lab);
@@ -96,7 +97,7 @@ export function createKill({ scene, camera, onToggle }) {
     }
   }
 
-  // ventana: «Has matado al agente…» → true (eliminar) / false (perdonarlo)
+  // window: "You killed agent…" → true (remove) / false (spare it)
   function confirmKill({ name, prompt, working }) {
     return new Promise((resolve) => {
       const back = document.createElement('div');
@@ -104,14 +105,14 @@ export function createKill({ scene, camera, onToggle }) {
       back.innerHTML = `
         <div class="killcard" role="dialog" aria-modal="true" aria-labelledby="killt">
           <div class="killicon">${SIGHT_SVG(28)}</div>
-          <h3 id="killt">Has matado al agente «${esc(name)}»</h3>
-          <p class="killlabel">Tu último prompt a este fue:</p>
-          <blockquote>${prompt ? `«${esc(prompt)}»` : '<em>No le habías escrito nada</em>'}</blockquote>
-          <p class="killq">Si confirmamos su muerte lo eliminaremos. ¿Estás seguro?</p>
-          <p class="killnote">${working ? 'Estaba trabajando: se para lo que le mandaste desde aquí. Si lo tienes abierto en una terminal, allí sigue. ' : ''}Su sesión se mueve a la papelera (~/.rsc-city/papelera), no se borra del disco.</p>
+          <h3 id="killt">${say('You killed the agent “{name}”', { name: esc(name) })}</h3>
+          <p class="killlabel">${say('Your last prompt to it was:')}</p>
+          <blockquote>${prompt ? say('“{text}”', { text: esc(prompt) }) : `<em>${say('You had not written anything to it')}</em>`}</blockquote>
+          <p class="killq">${say('If you confirm its death, we will delete it. Are you sure?')}</p>
+          <p class="killnote">${working ? `${say('It was working: what you sent it from here stops. If you have it open in a terminal, it goes on there.')} ` : ''}${say('Its session moves to the trash (~/.rsc-city/trash). It is not erased from the disk.')}</p>
           <div class="killbtns">
-            <button class="killno">No, que resucite</button>
-            <button class="killyes">Sí, eliminarlo</button>
+            <button class="killno">${say('No, bring it back')}</button>
+            <button class="killyes">${say('Yes, delete it')}</button>
           </div>
         </div>`;
       document.body.appendChild(back);
