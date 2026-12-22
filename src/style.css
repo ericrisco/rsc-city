@@ -326,8 +326,8 @@ body.underground .totals, body.underground .legend { opacity: .25; }
 .capnote { margin: 0; font-size: 11px; color: var(--muted); }
 
 /* proyectos */
-.modal.projects .mhead .filter { width: 220px; }
-.modal.projects select { background: #070b1a; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font: 12px inherit; font-family: inherit; }
+.modal.allprojects .mhead .filter { width: 220px; }
+.modal.allprojects select { background: #070b1a; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font: 12px inherit; font-family: inherit; }
 .pgrid { flex: 1; overflow: auto; padding: 18px 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; align-content: start; }
 .pcard { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; background: linear-gradient(160deg, rgba(56, 225, 255, .05), rgba(139, 92, 246, .04)); display: flex; flex-direction: column; gap: 10px; transition: border-color .2s, transform .2s; cursor: pointer; }
 .pcard:hover { border-color: rgba(56, 225, 255, .45); transform: translateY(-2px); }

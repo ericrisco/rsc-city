@@ -89,6 +89,7 @@ export async function history(provider, id, limit = 40) {
     if (!line) continue;
     let e;
     try { e = JSON.parse(line); } catch { continue; }
+    if (!e) continue;
     if (provider === 'claude') {
       if (e.cwd) meta.cwd = e.cwd;
       if (e.permissionMode) meta.mode = e.permissionMode;
@@ -243,10 +244,20 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
   const key = id || 'nuevo:' + Date.now();
   running.set(key, child);
   if (rid) running.set('rid:' + rid, child);
+  child.on('error', (e) => {
+    write({ type: 'error', text: `No se pudo lanzar ${cmd}: ${e.message}` });
+    if (child.stdout) return; // «close» cierra el envío
+    for (const [k, v] of running) if (v === child) running.delete(k);
+    write({ type: 'end', code: 1, sessionId: null });
+    end();
+  });
+  if (!child.stdout) return child; // el sistema no da para otro proceso: el aviso llega en «error»
+  child.stdin.on('error', () => {}); // si se cierra sin leer el mensaje, el motivo llega por stderr y 'close'
   child.stdin.end(text);
   write({ type: 'start', cmd: [cmd, ...args].join(' ') });
   let buf = '';
   let newId = null;
+  child.stdout.setEncoding('utf8'); // que una tilde partida entre dos trozos no se rompa
   child.stdout.on('data', (chunk) => {
     buf += chunk.toString();
     let i;
@@ -256,7 +267,9 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
       if (!line) continue;
       let e;
       try { e = JSON.parse(line); } catch { continue; }
-      for (const ev of translate(provider, e)) {
+      let evs;
+      try { evs = translate(provider, e); } catch { continue; } // una línea con una forma que no conocemos
+      for (const ev of evs) {
         if (ev.type === 'init') {
           newId = ev.sessionId;
           if (newId) running.set(newId, child);
@@ -272,7 +285,6 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
   });
   let err = '';
   child.stderr.on('data', (c) => { err += c.toString(); });
-  child.on('error', (e) => { write({ type: 'error', text: `No se pudo lanzar ${cmd}: ${e.message}` }); });
   child.on('close', (code) => {
     for (const [k, v] of running) if (v === child) running.delete(k);
     for (const k of [id, newId]) if (k) endedAt.set(k, Date.now());

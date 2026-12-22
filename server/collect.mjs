@@ -65,7 +65,7 @@ function parseLines(text) {
   const out = [];
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
-    try { out.push(JSON.parse(line)); } catch { /* línea a medias */ }
+    try { const e = JSON.parse(line); if (e && typeof e === 'object') out.push(e); } catch { /* línea a medias */ }
   }
   return out;
 }
