@@ -9,7 +9,7 @@ import { T, THEMES, setTheme } from './theme.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createCity } from './city.js';
 import { createHQ, FRONT, FLOOR_Y } from './hq/index.js';
-import { layoutHQ, layoutKey, campusCells } from './hq/layout.js';
+import { layoutHQ, planOf, layoutKey, campusCells } from './hq/layout.js';
 import { tickScreens } from './hq/desks.js';
 import { openBoardModal, refreshBoard } from './board.js';
 import { drawBoard, boardKey } from './tasks.js';
@@ -600,14 +600,14 @@ function reconcile(state, firstLoad) {
   const projects = state.projects;
   // the plan: if it changes (new project, more desks, much more code) the HQ is rebuilt. It waits for
   // the data to settle, and never does it while you are playing inside or in a brain room
-  const key = layoutKey(projects.map((p) => ({ id: p.id, loc: p.loc, agents: p.agents.length, brain: !!p.brain })));
+  const key = layoutKey(planOf(projects));
   const now = performance.now();
   if (key !== pendingKey) { pendingKey = key; pendingAt = now; }
   // just started, the server is still counting lines: wait for all of them so as not to rebuild every moment
   if (projects.some((p) => p.loc == null) && now < 60_000) pendingAt = now;
   const settled = firstLoad || state.filterChanged || forceRebuild || !hq || now - pendingAt > 1500;
   if (!hq || forceRebuild || (key !== hq.key && settled && !play?.active && !underground)) {
-    const cells = campusCells(layoutHQ(projects.map((p) => ({ id: p.id, loc: p.loc, agents: p.agents.length, brain: !!p.brain }))), LOT_STEP, ROAD);
+    const cells = campusCells(layoutHQ(planOf(projects)), LOT_STEP, ROAD);
     const fresh = !city || forceRebuild || city.coreN !== cells.n || city.coreM !== cells.m;
     if (fresh) buildCity(cells.n, cells.m);
     forceRebuild = false;
@@ -724,10 +724,11 @@ async function loadGraph(entry, project) {
 }
 
 function enterBasement() {
-  const entry = zones.get(openId), project = currentProject();
-  if (!entry || !project?.brain || underground) return;
-  ensureBasement(entry, project);
+  if (!zones.get(openId) || !currentProject()?.brain || underground) return;
   fade(() => {
+    const entry = zones.get(openId), project = currentProject(); // now, not before the fade: the HQ may have been rebuilt meanwhile
+    if (!entry || !project?.brain) return;
+    ensureBasement(entry, project);
     underground = true;
     document.body.classList.add('underground');
     city.group.visible = false;

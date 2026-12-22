@@ -7,7 +7,7 @@ import { SPACE, mat, rng, hash, pick, tween, ease, neon } from '../kit.js';
 import { Baker, boxGeo, icoGeo, coneGeo, bakeTree } from '../themes/urban/parts.js';
 import { mergeStatic } from '../merge.js';
 import { freeCpu } from '../gpu.js';
-import { layoutHQ, layoutKey, BAND, HALL, CAFE_W, COL, ROW0, ROW_STEP, COURT } from './layout.js';
+import { layoutHQ, planOf, layoutKey, BAND, HALL, CAFE_W, COL, ROW0, ROW_STEP, COURT } from './layout.js';
 import { hqStyle, floorMaterial, textMaterial } from './style.js';
 import { screenMaterial, syncSubScreens } from './desks.js';
 import { createCourt } from './court.js';
@@ -21,7 +21,7 @@ export const FRONT = [['+x', '+z'], ['+x', '-z'], ['-x', '-z'], ['-x', '+z']];
 const css = (n) => '#' + new THREE.Color(n).getHexString();
 
 export function createHQ(projects, city) {
-  const L = layoutHQ(projects.map((p) => ({ id: p.id, loc: p.loc, agents: p.agents.length, brain: !!p.brain })));
+  const L = layoutHQ(planOf(projects));
   const S = hqStyle();
   const byId = new Map(projects.map((p) => [p.id, p]));
   const r = rng(4242);
@@ -593,7 +593,7 @@ export function createHQ(projects, city) {
   }
 
   return {
-    key: layoutKey(projects), group, zones, colliders, seats, orders, court, bounds, inside, update, route, simplify,
+    key: layoutKey(planOf(projects)), group, zones, colliders, seats, orders, court, bounds, inside, update, route, simplify,
     exit, courtPlace, gatePt, doorOut, glassMat, H: F + WALL_H,
     spawn: w(hallX + 1.2, Z1 + 5, GROUND_Y),
     barista: { pos: w(X1 - 1.7, (Z0 + 1.2 + spine - 3.0) / 2 + 1.2), yaw: -Math.PI / 2 },
