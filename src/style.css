@@ -523,6 +523,9 @@ body.playing .labels .btag { opacity: .85; }
 .hreticle { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 30; opacity: 0; transition: opacity .12s; }
 body.aiming .hreticle { opacity: 1; }
 body.aiming, body.aiming * { cursor: none !important; }
+/* con una ventana abierta (matar, agente, notas…) el ratón vuelve aunque estés apuntando */
+body.aiming .killback, body.aiming .killback *, body.aiming .mback, body.aiming .mback * { cursor: auto !important; }
+body.aiming .killback button, body.aiming .mback button, body.aiming .mback a { cursor: pointer !important; }
 .hreticle i { position: absolute; background: #fff; box-shadow: 0 0 6px rgba(255, 210, 122, .9), 0 0 1px #000; border-radius: 2px; }
 .hreticle i:nth-child(1) { width: 2px; height: 9px; left: -1px; top: -16px; }
 .hreticle i:nth-child(2) { width: 2px; height: 9px; left: -1px; top: 7px; }
@@ -538,6 +541,8 @@ body.aiming, body.aiming * { cursor: none !important; }
 .whipbtn:hover { transform: translateY(-1px); }
 .whipbtn.on { background: #3b2412; color: #f5e6c8; border-color: #8a5a2b; box-shadow: 0 0 0 3px rgba(217, 160, 102, .35), 0 10px 24px -10px rgba(60, 30, 10, .7); }
 body.whipmode .labels, body.whipmode canvas { cursor: var(--whip-cursor), crosshair !important; }
+body.whipmode .killback, body.whipmode .killback * { cursor: auto !important; }
+body.whipmode .killback button { cursor: pointer !important; }
 .whipzas { pointer-events: none; }
 .whipzas span { display: block; font: 900 26px/1 'Inter', system-ui, sans-serif; letter-spacing: -.02em; color: #fff3d6; -webkit-text-stroke: 1.5px #3b2412; text-shadow: 0 3px 0 #3b2412, 0 0 18px rgba(255, 190, 90, .9); transform: rotate(-8deg); animation: whipzas .9s ease-out forwards; pointer-events: none; }
 @keyframes whipzas { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; } 15% { transform: scale(1.25) rotate(-8deg); opacity: 1; } 30% { transform: scale(1) rotate(-8deg); } 100% { transform: scale(1) rotate(-8deg) translateY(-10px); opacity: 0; } }
