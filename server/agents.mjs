@@ -205,6 +205,12 @@ const running = new Map(); // sesión → proceso
 // ¿lo ha lanzado la ciudad y sigue en marcha? (aunque hayas cerrado la ventana)
 export function isRunning(id) { return !!id && running.has(id); }
 
+// si falla o lo paras, su registro se queda en «trabajando»: aquí consta que ya acabó
+const endedAt = new Map(); // sesión → cuándo se cerró su proceso
+export function markStopped(a) {
+  if (a.status === 'working' && !isRunning(a.id) && a.lastActivity <= endedAt.get(a.id)) { a.status = 'idle'; a.activity = 'Se ha parado'; a.subagents = []; }
+}
+
 export function stop(id) {
   const p = id && running.get(id);
   if (!p) return false;
@@ -269,6 +275,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
   child.on('error', (e) => { write({ type: 'error', text: `No se pudo lanzar ${cmd}: ${e.message}` }); });
   child.on('close', (code) => {
     for (const [k, v] of running) if (v === child) running.delete(k);
+    for (const k of [id, newId]) if (k) endedAt.set(k, Date.now());
     if (code && err.trim()) write({ type: 'error', text: err.trim().split('\n').slice(-3).join(' ') });
     write({ type: 'end', code, sessionId: newId });
     end();

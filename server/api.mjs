@@ -3,9 +3,9 @@ import path from 'node:path';
 import { collect, knownProject } from './collect.mjs';
 import { brainGraph, noteDetail } from './brain.mjs';
 import { TOKEN, hiddenList, setTag } from './state.mjs';
-import { history, capabilities, send, stop, isRunning, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
+import { history, capabilities, send, stop, isRunning, markStopped, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
 
-import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTasks } from './tasks.mjs';
+import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTasks, runQueues } from './tasks.mjs';
 
 export { TOKEN };
 
@@ -41,7 +41,7 @@ let last = null;
 let timer = null;
 
 function withTasks(state) {
-  for (const p of state.projects) p.tasks = settleTasks(p.path, p.agents);
+  for (const p of state.projects) { p.agents.forEach(markStopped); settleTasks(p.path, p.agents); runQueues(p.path, p.agents, pushTasks); p.tasks = tasksOf(p.path); }
   return state;
 }
 // tras tocar el tablón: se ve al momento, sin esperar a la siguiente lectura
@@ -163,6 +163,7 @@ export async function handleApi(req, res) {
     if (url.pathname === '/api/task' && isPost) {
       const project = data.project;
       if (!knownProject(project)) { json(res, 404, { error: 'Proyecto desconocido' }); return true; }
+      let state;
       try {
         if (data.action === 'add') addTask(project, data);
         else if (data.action === 'edit') editTask(project, data.id, data);
@@ -172,10 +173,10 @@ export async function handleApi(req, res) {
           // el agente, de lo que la ciudad ya sabe: tiene que ser de este proyecto
           const found = data.agentId ? findAgent(data.provider, data.agentId) : null;
           if (data.agentId && found?.project.path !== project) throw new Error('Ese agente no es de este proyecto');
-          startTask(project, data.id, { ...data, agent: found?.agent }, pushTasks);
+          state = startTask(project, data.id, { ...data, agent: found?.agent }, pushTasks);
         } else throw new Error('Acción desconocida');
       } catch (e) { json(res, 400, { error: e.message }); return true; }
-      json(res, 200, { ok: true });
+      json(res, 200, { ok: true, state });
       pushTasks();
       return true;
     }

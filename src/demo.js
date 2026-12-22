@@ -47,15 +47,20 @@ export function startDemo(onState) {
     if (d.action === 'add') p.tasks.push({ id: crypto.randomUUID(), text: d.text, tag: d.tag, state: 'todo', createdAt: now });
     if (d.action === 'edit') t.text = d.text.trim();
     if (d.action === 'delete') p.tasks = p.tasks.filter((x) => x !== t);
-    if (d.action === 'move') { t.state = d.state; t.doneAt = now; if (d.state === 'todo') delete t.agentId; }
+    if (d.action === 'move') { delete t.queuedAt; t.state = d.state; t.doneAt = now; if (d.state === 'todo') delete t.agentId; }
     if (d.action === 'start') {
       let a = p.agents.find((x) => x.id === d.agentId);
+      if (a && (a.status === 'working' || a.status === 'help')) { Object.assign(t, { state: 'queued', agentId: a.id, queuedAt: now }); return tick(); }
       if (!a) p.agents.push(a = { id: crypto.randomUUID(), provider: d.provider, tag: t.tag, prompt: '', branch: 'main', model: '', startedAt: now, subagents: [] });
-      Object.assign(a, { status: 'working', title: t.text, activity: 'Leyendo tu mensaje', lastActivity: now, idleMs: 0, nextChange: now + 12000 });
-      Object.assign(t, { state: 'doing', agentId: a.id, startedAt: now });
+      begin(a, t, now);
     }
     tick();
   });
+  function begin(a, t, now) {
+    Object.assign(a, { status: 'working', title: t.text, activity: 'Leyendo tu mensaje', lastActivity: now, idleMs: 0, nextChange: now + 12000 });
+    Object.assign(t, { state: 'doing', agentId: a.id, startedAt: now });
+    delete t.queuedAt;
+  }
 
   function tick() {
     const now = Date.now();
@@ -83,6 +88,7 @@ export function startDemo(onState) {
         if (a.status !== 'working') a.subagents = [];
       }
       for (const t of p.tasks) if (t.state === 'doing' && p.agents.find((a) => a.id === t.agentId)?.status === 'done') { t.state = 'done'; t.doneAt = now; }
+      for (const t of p.tasks.filter((x) => x.state === 'queued').sort((a, b) => a.queuedAt - b.queuedAt)) { const a = p.agents.find((x) => x.id === t.agentId); if (a?.status === 'done' && now - a.lastActivity > 1500) begin(a, t, now); }
     }
     onState({ now, projects: structuredClone(projects) });
   }

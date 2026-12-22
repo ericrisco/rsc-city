@@ -16,6 +16,7 @@ Una sede 3D donde ves trabajar en directo a tus agentes de **Claude Code** y **C
   - **Equipo:** quién hay, a qué se dedica, qué hace ahora mismo y desde cuándo.
   - **Tablón** con cuatro columnas: Por hacer, En marcha, Te necesita y Hecho. Lo que hace cada agente aparece solo.
   - **Tus tareas:** las escribes y las encargas a alguien libre (arrastrándolas encima o con «Encargar») o a un agente nuevo, que hereda la etiqueta. Se le manda de verdad, con el modelo y el modo que usaste la última vez. Al terminar pasa sola a Hecho; si falla, vuelve a Por hacer con el motivo.
+  - **Cola:** si se la encargas a alguien ocupado, espera su turno y la empieza unos segundos después de terminar lo que tiene, en su misma conversación. No sigue sola si te está preguntando algo, si lo paras o si falla una tarea: ahí la siguiente espera a «Empezar ya». La cola se guarda al cerrar y avanza mientras el servidor está en marcha.
   - Se guarda en `~/.rsc-city/state.json`, no en tus proyectos.
 - **Clic en el nombre = su chat.** En la etiqueta flotante, en la lista de la izquierda, en el panel, en la propia persona o en un aviso.
 - **Entra en una zona:** un clic en el suelo o en su cartel acerca la cámara y abre el panel. También puedes acercarte al café y a la cancha.

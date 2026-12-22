@@ -8,6 +8,10 @@ export const COLUMNS = [
   { id: 'done', label: 'Hecho', color: '#22c55e' },
 ];
 
+const HOLD = { help: 'Espera a que le respondas', idle: 'Se ha parado: no sigue solo', working: 'Empieza cuando acabe' };
+// las tarjetas que esperan a un agente, por orden
+export const queueOf = (project, agentId) => (project.tasks || []).filter((t) => t.state === 'queued' && t.agentId === agentId).sort((a, b) => a.queuedAt - b.queuedAt);
+
 // → { todo, doing, help, done }: listas de { id, text, tag, agent, note, auto, at, error }
 export function boardOf(project) {
   const cols = { todo: [], doing: [], help: [], done: [] };
@@ -26,7 +30,14 @@ export function boardOf(project) {
       // si después no ha hecho nada más, su trabajo de ahora es esta tarjeta
       if (agent && agent.status === 'done' && agent.lastActivity <= t.doneAt + 10_000) busy.add(agent.id);
       card.note = t.result || ''; cols.done.push(card);
-    } else cols.todo.push(card);
+    } else {
+      if (t.state === 'queued') {
+        card.queue = queueOf(project, t.agentId).indexOf(t) + 1; card.at = t.queuedAt;
+        card.ready = !!agent && agent.status !== 'working' && agent.status !== 'help'; // se puede adelantar a mano
+        card.note = t.held ? t.held + ': no sigue sola' : card.queue > 1 ? '' : HOLD[agent?.status] || 'Empieza en unos segundos';
+      }
+      cols.todo.push(card);
+    }
   }
   for (const a of project.agents) {
     const col = { working: 'doing', help: 'help', done: 'done' }[a.status];
@@ -34,6 +45,7 @@ export function boardOf(project) {
     cols[col].push({ id: 'auto:' + a.id, auto: true, text: a.title || a.prompt || 'Sin título', tag: a.tag, agent: a, at: a.lastActivity, note: String(a.activity || '').replace(/^Ha terminado:?\s*/, '') });
   }
   cols.done.sort((a, b) => b.at - a.at);
+  cols.todo.sort((a, b) => (a.queue || 1e9) - (b.queue || 1e9)); // lo que ya tiene turno, arriba
   return cols;
 }
 
@@ -56,12 +68,12 @@ export function drawBoard(canvas, project) {
       g.fillStyle = k.auto ? '#ffffff' : '#ffe98a'; g.fillRect(x + 10, y, cw - 22, 54);
       g.fillStyle = c.color; g.fillRect(x + 10, y, 5, 54);
       g.fillStyle = '#1f2937'; g.font = '700 17px Inter, system-ui, sans-serif'; g.fillText(cut(k.text.replace(/\s+/g, ' '), cw - 46), x + 22, y + 18);
-      g.fillStyle = '#64748b'; g.font = '600 15px Inter, system-ui, sans-serif'; g.fillText(cut(k.agent ? agentName(k.agent.id) + (k.agent.tag ? ' · ' + k.agent.tag : '') : k.tag || 'Sin asignar', cw - 46), x + 22, y + 39);
+      g.fillStyle = '#64748b'; g.font = '600 15px Inter, system-ui, sans-serif'; g.fillText(cut((k.queue ? `En cola (${k.queue}.ª) · ` : '') + (k.agent ? agentName(k.agent.id) + (k.agent.tag ? ' · ' + k.agent.tag : '') : k.tag || 'Sin asignar'), cw - 46), x + 22, y + 39);
     });
   });
 }
 // lo que cambia el dibujo: si es igual, no se repinta
 export function boardKey(project) {
   const cols = boardOf(project);
-  return COLUMNS.map((c) => cols[c.id].length + cols[c.id].slice(0, 5).map((k) => k.id + k.text + (k.agent?.id || '') + (k.agent?.tag || k.tag || '')).join('|')).join('#');
+  return COLUMNS.map((c) => cols[c.id].length + cols[c.id].slice(0, 5).map((k) => k.id + k.text + (k.queue || '') + (k.agent?.id || '') + (k.agent?.tag || k.tag || '')).join('|')).join('#');
 }

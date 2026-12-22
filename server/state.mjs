@@ -25,6 +25,7 @@ export const saveState = save;
 export const boards = () => state.boards;
 
 export const isHidden = (id) => !!state.hidden[id];
+export const hiddenInfo = (id) => state.hidden[id] || null;
 
 export function hide(id, info) {
   state.hidden[id] = { at: Date.now(), ...info };
