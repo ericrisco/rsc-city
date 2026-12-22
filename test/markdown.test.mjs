@@ -12,7 +12,7 @@ test('un enlace trucado no se sale de su atributo', () => {
     '[[[x]]](https://e/contenteditable/autofocus/onfocus=alert(1)//)',
     '[[a|[b](https://e/onfocus=alert)]]', '[[a](x.md)](https://e/onfocus=x//)', '[`[[x]]`](https://e/"onfocus=x)',
     '[x](https://e/"onmouseover="alert(1))', '[x](javascript:alert(1))', '<img src=x onerror=alert(1)>', '```\n<script>\n```',
-    '\u00000\u0000 [[x]]',
+    '\u00000\u0000 [[x]]', '[x](https://e/[[y]])', '[x](https://e/`y`)',
   ]) safe(src);
 });
 
@@ -23,12 +23,19 @@ test('ni con miles de mezclas', () => {
   for (let i = 0; i < 30_000; i++) safe(Array.from({ length: 3 + r(16) }, () => bits[r(bits.length)]).join(''));
 });
 
+test('una nota enorme hecha a mala idea no congela la pestaña', () => {
+  const t = performance.now();
+  markdown('[[a#'.repeat(100_000)); // con la regla de antes, más de 10 segundos
+  assert.ok(performance.now() - t < 3000);
+});
+
 test('lo normal se sigue viendo bien', () => {
   const is = (src, html) => assert.equal(markdown(src), html);
   is('**a** y *b* con `c`', '<p><b>a</b> y <i>b</i> con <code>c</code></p>');
   is('[**web**](https://e.com/a?b=1&c=2)', '<p><a href="https://e.com/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer"><b>web</b></a></p>');
   is('[`x.js`](https://e.com)', '<p><a href="https://e.com" target="_blank" rel="noopener noreferrer"><code>x.js</code></a></p>');
   is('[[nota#parte|Mi nota]] y [otra](wiki/otra.md#x)', '<p><a class="wl" data-wl="nota">Mi nota</a> y <a class="wl" data-wl="wiki/otra">otra</a></p>');
+  is("[[l'Hospitalet]]", '<p><a class="wl" data-wl="l&apos;Hospitalet">l&apos;Hospitalet</a></p>');
   is('```js\nif (a < b) {}\n```', '<pre><code>if (a &lt; b) {}</code></pre>');
   is('# T\n- a\n- b', '<h2>T</h2>\n<ul><li>a</li><li>b</li></ul>');
 });

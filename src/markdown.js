@@ -1,7 +1,8 @@
 // Texto de los agentes y de las notas → HTML.
 import { icon } from './icons.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// &apos; y no &#39;: la # se confundiría con la sección de un enlace entre notas
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 
 // ---------- markdown mínimo y seguro (se escapa todo antes de dar formato) ----------
 export function markdown(src) {
@@ -18,7 +19,7 @@ export function markdown(src) {
     .replace(/`([^`]+)`/g, (_, code) => keep(`<code>${code}</code>`))
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
-    .replace(/\[\[([^\]|#[\u0000]+)(?:#[^\]|]*)?(?:\|([^\][]+))?\]\]/g, (_, t, label) => keep(`<a class="wl" data-wl="${t.trim()}">${label || t}</a>`))
+    .replace(/\[\[([^\]|#[\u0000]+)(?:#[^\]|[]*)?(?:\|([^\][]+))?\]\]/g, (_, t, label) => keep(`<a class="wl" data-wl="${t.trim()}">${label || t}</a>`))
     .replace(/\[([^\][]+)\]\(([^)\s\u0000]+)\)/g, (_, label, href) => {
       if (/^https?:\/\//.test(href)) return keep(`<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`);
       if (/\.md(#.*)?$/.test(href)) return keep(`<a class="wl" data-wl="${href.replace(/\.md(#.*)?$/, '')}">${label}</a>`);
