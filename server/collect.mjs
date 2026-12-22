@@ -407,7 +407,7 @@ async function scanCodex(now, fileCache) {
     const id = cached.id || path.basename(file, '.jsonl').slice(-36);
     if (cached.parent) {
       // subagent: not one more agent, but a screen on its parent's desk
-      if (now - st.mtimeMs <= RULES.subagentLiveMs && s.status === 'working') subs.push({ parent: cached.parent, id, activity: `${cached.nick ? cached.nick + ': ' : ''}${s.activity}`, lastActivity: st.mtimeMs });
+      if (now - st.mtimeMs <= RULES.subagentLiveMs && s.status === 'working') subs.push({ parent: cached.parent, id, nick: cached.nick || '', activity: s.activity, lastActivity: st.mtimeMs });
       continue;
     }
     const title = s.title || cached.title;
@@ -421,11 +421,11 @@ async function scanCodex(now, fileCache) {
   for (const sub of subs) {
     const p = sessions.find((x) => x.id === sub.parent);
     if (!p) continue;
-    p.subagents.push({ id: sub.id, activity: sub.activity, lastActivity: sub.lastActivity });
+    p.subagents.push({ id: sub.id, nick: sub.nick, activity: sub.activity, lastActivity: sub.lastActivity });
     p.lastActivity = Math.max(p.lastActivity, sub.lastActivity);
     p.pending = true;
     if (p.rawStatus !== 'help') {
-      if (p.rawStatus !== 'working') p.activity = p.subagents.length === 1 ? `Its subagent: ${sub.activity}` : `${p.subagents.length} subagents working`;
+      if (p.rawStatus !== 'working') p.activity = p.subagents.length === 1 ? (sub.nick ? `Its subagent ${sub.nick}: ${sub.activity}` : `Its subagent: ${sub.activity}`) : `${p.subagents.length} subagents working`;
       p.rawStatus = 'working';
     }
   }

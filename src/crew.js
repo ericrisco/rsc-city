@@ -13,7 +13,7 @@ const SCALE = 1.25;
 const DONE_AT_DESK_MS = 3 * 60_000; // when done, it waits at its desk with its hand up; then, a break
 const WALK = 2.3, RUN = 5.6;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const short = (s, n) => { s = ts(String(s || '').replace(/^Finished: /, '')); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const PLACE = { desk: say('At its desk'), cafe: say('At the café'), court: say('On the court'), home: say('At home') };
 
 // getHQ(), getCity(): the current HQ and city · called(id): you called it a moment ago
@@ -43,7 +43,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     const a = rec.agent;
     const mark = { help: '<b>!</b>', done: '<b>✓</b>' }[a.status] || '<i></i>';
     const subs = a.subagents?.length || 0;
-    const doing = a.status === 'working' ? short(a.activity, 30) : a.status === 'help' || a.status === 'done' ? STATUS_LABEL[a.status] : placeText(rec);
+    const doing = a.status === 'working' ? short(ts(a.activity), 30) : a.status === 'help' || a.status === 'done' ? STATUS_LABEL[a.status] : placeText(rec);
     const html = `${mark}<em>${esc(agentName(a.id))}</em>${tags ? tagChip(a.tag) : ''}${full ? `<span>${esc(doing)}</span>` : ''}${subs ? `<u title="${say('Subagents: one more screen each')}">${icon('screen', { size: 11 })} ${subs}</u>` : ''}`;
     if (rec.html !== html) { rec.html = html; rec.pill.innerHTML = html; rec.size = null; rec.pill.title = `${agentName(a.id)}${a.tag ? ' · ' + a.tag : ''}: ${doing}. ${say('Click to open its chat')}`; }
     const cls = `alabel ${a.status}${full ? ' full' : ''}${tags ? '' : ' mini'}`;

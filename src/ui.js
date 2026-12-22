@@ -144,7 +144,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
                 <div class="atitle">${esc(a.title || a.prompt || say('Untitled'))}</div>
                 <div class="aact">${esc(['idle', 'done'].includes(a.status) ? where(a.id) || ts(a.activity) : ts(a.activity))}</div>
                 <div class="afoot">${esc(timeAgo(now - a.lastActivity))}${a.branch ? ` · ${esc(a.branch)}` : ''}${a.model ? ` · ${esc(a.model)}` : ''}${a.subagents?.length ? ` · ${tn(a.subagents.length, '{n} subagent', '{n} subagents')}` : ''}</div>
-                ${(a.subagents || []).map((s) => `<div class="sub" data-agent="${esc(a.id + '/' + s.id)}">${icon('screen', { size: 12 })} ${esc(ts(s.activity))}</div>`).join('')}
+                ${(a.subagents || []).map((s) => `<div class="sub" data-agent="${esc(a.id + '/' + s.id)}">${icon('screen', { size: 12 })} ${s.nick ? `${esc(s.nick)}: ` : ''}${esc(ts(s.activity))}</div>`).join('')}
               </div>
             </li>`).join('') || `<li class="none">${say('Nobody around these days. Create an agent and it will sit at its desk.')}</li>`}
         </ul>`;

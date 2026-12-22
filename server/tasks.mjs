@@ -155,7 +155,7 @@ export function settleTasks(project, agents) {
     if (isRunning(c.agentId)) continue;
     const a = agents.find((x) => x.id === c.agentId);
     if (!a) { if (Date.now() - c.startedAt > 60_000) { c.state = 'todo'; c.error = 'Its agent is gone'; delete c.agentId; changed = true; } continue; }
-    if (a.status === 'done' && a.lastActivity >= c.startedAt) { c.state = 'done'; c.doneAt = a.lastActivity; c.result = a.activity.replace(/^Finished:?\s*/, ''); changed = true; for (const t of queueOf(project, a.id)) delete t.held; }
+    if (a.status === 'done' && a.lastActivity >= c.startedAt) { c.state = 'done'; c.doneAt = a.lastActivity; c.result = a.activity.replace(/^Finished(: |$)/, ''); changed = true; for (const t of queueOf(project, a.id)) delete t.held; }
   }
   if (changed) { prune(project); saveState(); }
   return tasksOf(project);

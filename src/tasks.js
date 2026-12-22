@@ -43,7 +43,7 @@ export function boardOf(project) {
   for (const a of project.agents) {
     const col = { working: 'doing', help: 'help', done: 'done' }[a.status];
     if (!col || busy.has(a.id)) continue;
-    cols[col].push({ id: 'auto:' + a.id, auto: true, text: a.title || a.prompt || say('Untitled'), tag: a.tag, agent: a, at: a.lastActivity, note: ts(String(a.activity || '').replace(/^Finished:?\s*/, '')) });
+    cols[col].push({ id: 'auto:' + a.id, auto: true, text: a.title || a.prompt || say('Untitled'), tag: a.tag, agent: a, at: a.lastActivity, note: ts(String(a.activity || '').replace(/^Finished(: |$)/, '')) });
   }
   cols.done.sort((a, b) => b.at - a.at);
   cols.todo.sort((a, b) => (a.queue || 1e9) - (b.queue || 1e9)); // what already has its turn, on top

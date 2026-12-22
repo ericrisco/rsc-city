@@ -42,15 +42,98 @@ test('every text of the page is in the catalog, and none is left over', () => {
   assert.deepEqual(Object.keys(es.ui).filter((k) => !keys.has(k)), [], 'left over');
 });
 
-test('each translation keeps the holes of its text', () => {
-  for (const [en, to] of [...Object.entries(es.ui), ...Object.entries(es.server)]) assert.equal(holes(to), holes(en), en);
+test('each translation keeps the holes, the paths and the tags of its text, and is one', () => {
+  const kept = (s) => [holes(s), ...(s.match(/~\/[\w./-]+[\w/]|<[^>]+>/g) || []).sort()].join(' ');
+  for (const [en, to] of [...Object.entries(es.ui), ...Object.entries(es.server)]) {
+    assert.equal(kept(to), kept(en), en);
+    if (!/commits?$/.test(en)) assert.notEqual(to, en);
+  }
+});
+
+// ---------- nothing on screen skips the catalog ----------
+const pages = () => inside('src', /\.js$/).filter((f) => !/i18n|lineup|worldtest/.test(f)); // those two are development pages, only in English
+const within = (n, up, names) => up.some((p) => p.type === 'CallExpression' && names.includes(p.callee.name));
+function climb(n, fn, up = []) {
+  if (!n || typeof n.type !== 'string') return;
+  fn(n, up);
+  for (const k in n) for (const x of [n[k]].flat()) if (x && typeof x === 'object') climb(x, fn, [n, ...up]);
+}
+// names, keys and units: the same in every language
+const SAME = /^(RSC City|RSC HQ|Claude Code|Codex|Skills|MCPs|JavaScript|Code|Esc|Enter|Café|CAFÉ|COMBO x?|K\.O\.|km\/h|demo)$/;
+const looseText = (src) => {
+  const out = [];
+  climb(parseAst(src), (n, up) => {
+    if (within(n, up, ['say', 'tn', 'tc', 'ts', 'Error', 'icon', 'ic', '$', 'api', 'floatTag'])) return;
+    const add = (s) => { s = s.replace(/&\w+;/g, ' ').trim(); if (/\p{L}{3,}/u.test(s) && !SAME.test(s)) out.push(s); };
+    const html = n.type === 'TemplateElement' ? n.value.cooked : n.type === 'Literal' && typeof n.value === 'string' ? n.value : null;
+    if (html == null) return;
+    // what is written between tags, and the attributes people read
+    for (const m of html.matchAll(/<(?:b|p|h\d|span|small|em|button|div|li|label|option|td|th|strong|kbd|i|u)\b[^<>]*>([^<>$]+)/g)) add(m[1]);
+    for (const m of html.matchAll(/\b(?:title|placeholder|aria-label|alt)="([^"$]+)/g)) add(m[1]);
+    // el.title = '…', el.textContent = '…', toast('…'), hint('…')
+    const p = up[0], shown = up.find((x) => x.type === 'AssignmentExpression' || x.type === 'CallExpression' || /Function|Statement/.test(x.type));
+    if (/[<{]/.test(html) || p?.type === 'BinaryExpression' && /^[!=]==?$/.test(p.operator) || p?.type === 'MemberExpression') return;
+    if (shown?.type === 'AssignmentExpression' && ['title', 'textContent', 'innerText', 'placeholder', 'ariaLabel'].includes(shown.left.property?.name) && !up.includes(shown.left)) add(html);
+    if (shown?.type === 'CallExpression' && /^(toast|hint|banner|addScore)$/.test(shown.callee.property?.name || shown.callee.name) && /\s|[A-Z]{2}/.test(html)) add(html);
+  });
+  return out;
+};
+test('no text of the page skips say()', () => {
+  assert.deepEqual(looseText("el.title = 'Reload now'; el.innerHTML = `<b>${a}</b><p>Some text</p><i title=\"A tip\"></i>`; ui.toast('All saved', 'done')"), ['Reload now', 'Some text', 'A tip', 'All saved'], 'the check sees them');
+  assert.deepEqual(looseText("el.title = say('Reload now'); el.innerHTML = `<b class=\"some\">${say('x')}</b>`; ui.toast(say('All saved'), 'done')"), [], 'and lets the good ones through');
+  for (const f of pages()) assert.deepEqual(looseText(read(f)), [], f);
+});
+
+const FROM_SERVER = ['activity', 'held', 'error', 'source'];
+const bare = (src) => {
+  const out = [];
+  climb(parseAst(src), (n, up) => {
+    if (n.type !== 'MemberExpression' || !FROM_SERVER.includes(n.property.name) || within(n, up, ['ts'])) return;
+    const p = up[0];
+    if (p.type === 'AssignmentExpression' && p.left === n || p.type === 'UnaryExpression' || p.type === 'Property' && p.key.name === n.property.name) return; // written, asked or handed over
+    if (p.type === 'ConditionalExpression' && p.test === n || p.type === 'BinaryExpression' || p.type === 'MemberExpression' || p.type === 'CallExpression' && p.callee === n) return;
+    if (/^(e|err|console)$/.test(n.object.name)) return; // the browser's own errors
+    out.push(src.slice(n.start, n.end));
+  });
+  return out;
+};
+test('what comes from the server goes through ts()', () => {
+  assert.deepEqual(bare('esc(k.error); x.t = ts(a.activity); y = a.activity'), ['k.error', 'a.activity'], 'the check sees them');
+  for (const f of pages().filter((x) => !x.endsWith('demo.js'))) assert.deepEqual(bare(read(f)), [], f);
+  for (const f of pages()) assert.doesNotMatch(read(f), /'(es|en)-[A-Z]{2}'/, `${f}: numbers, dictation and voice follow the language chosen`);
+});
+
+// ---------- choosing the language ----------
+let times = 0;
+async function browser({ search = '', saved = {}, language = 'es-ES' } = {}) {
+  const store = new Map(Object.entries(saved)), page = { documentElement: {} }, at = { search, href: `http://localhost:4317/${search}` };
+  const old = {}; const fake = { document: page, location: at, window: { location: at }, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }, navigator: { language, languages: [language] } };
+  for (const k in fake) { old[k] = Object.getOwnPropertyDescriptor(globalThis, k); Object.defineProperty(globalThis, k, { value: fake[k], configurable: true, writable: true }); }
+  try { const m = await import(`../src/i18n.js?${times++}`); return { lang: m.lang, page, say: m.say, choose: (id) => { m.setLang(id); return { store, href: at.href }; }, restore }; } catch (e) { restore(); throw e; }
+  function restore() { for (const k in old) if (old[k]) Object.defineProperty(globalThis, k, old[k]); else delete globalThis[k]; }
+}
+test('the language: English by default even in a Spanish browser, the address first, and the choice is remembered', async () => {
+  for (const [setup, want] of [[{}, 'en'], [{ saved: { 'rsc-lang': 'es' } }, 'es'], [{ search: '?lang=en', saved: { 'rsc-lang': 'es' } }, 'en'], [{ search: '?lang=es' }, 'es'], [{ search: '?lang=xx', saved: { 'rsc-lang': 'yy' } }, 'en']]) {
+    const b = await browser(setup); b.restore();
+    assert.equal(b.lang, want, JSON.stringify(setup));
+    assert.equal(b.page.documentElement.lang, want);
+    assert.equal(b.say('Delete'), want === 'es' ? 'Borrar' : 'Delete');
+  }
+  const b = await browser({ search: '?demo&lang=en' });
+  try {
+    const { store, href } = b.choose('es');
+    assert.equal(store.get('rsc-lang'), 'es');
+    assert.ok(!href.includes('lang='), 'the address no longer overrules the choice');
+  } finally { b.restore(); }
 });
 
 test('English unless you choose another one', () => {
   assert.equal(lang, 'en');
   assert.equal(english('{n} notes', { n: 3 }), '3 notes');
   assert.equal(same('Reading a.js'), 'Reading a.js');
-  assert.equal(same(es.server['Left halfway']), 'Left halfway'); // saved by an earlier version, when the server spoke Spanish
+  // saved by an earlier version, when the server spoke Spanish
+  assert.equal(same(es.server['Left halfway']), 'Left halfway');
+  assert.equal(same(es.server['Could not start {tool}: {text}'].replace('{tool}', 'codex').replace('{text}', 'spawn ENOENT')), 'Could not start codex: spawn ENOENT');
 });
 
 test('say, tc and tn', () => {
@@ -67,11 +150,13 @@ test('what the server says is recognised, with what it carries inside', () => {
   for (const [en, to] of [
     ['Reading a.js', 'Leyendo a.js'], ['Searching for “x (y)”', 'Buscando «x (y)»'], ['Searching the web: vite 8', 'Buscando en internet: vite 8'],
     ['Using query-docs (context7)', 'Usando query-docs (context7)'], ['Its subagent: Editing b.css', 'Su subagente: Editando b.css'], ['3 subagents working', '3 subagentes trabajando'],
+    ['Its subagent Nova: Reading a.js', 'Su subagente Nova: Leyendo a.js'], ['Reading Final report.pdf', 'Leyendo Final report.pdf'],
     ['Finished: Reading is done', 'Ha terminado: Reading is done'], ['Asked you a question', 'Te ha hecho una pregunta'], ['Could not start codex: spawn ENOENT', 'No se pudo lanzar codex: spawn ENOENT'],
     // written by an agent or a person: as it is
     ['Reading the whole config first', 'Reading the whole config first'], ['I finished', 'I finished'], ['toString', 'toString'],
   ]) assert.equal(ts(en), to);
   assert.equal(ts(undefined), undefined);
+  assert.doesNotThrow(() => ts('Its subagent: '.repeat(20_000)));
 });
 
 test('every text of the server is in the catalog, and none is left over', () => {
@@ -83,8 +168,8 @@ test('every text of the server is in the catalog, and none is left over', () => 
     if (n?.type === 'LogicalExpression') { text(n.left); text(n.right); }
     if (n?.type === 'CallExpression' && n.callee.name === 'clean') text(n.arguments[0]);
   };
-  const FIELDS = ['activity', 'error', 'label', 'source'];
-  for (const f of ['agents', 'api', 'collect', 'tasks']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
+  const FIELDS = ['activity', 'error', 'label', 'source', 'held'];
+  for (const f of ['agents', 'api', 'brain', 'collect', 'tasks']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
     if (n.type === 'Property' && FIELDS.includes(n.key.name)) text(n.value);
     if (n.type === 'AssignmentExpression' && FIELDS.includes(n.left.property?.name || n.left.name)) text(n.right);
     if (n.type === 'VariableDeclarator' && FIELDS.includes(n.id.name)) text(n.init);
@@ -107,16 +192,16 @@ test('every text of the server is in the catalog, and none is left over', () => 
 });
 
 // ---------- no Spanish anywhere else ----------
-const SPANISH = /[¿¡«»ñ]|(?<!\p{L})(que|los|las|una|pero|porque|desde|cuando|también|está|más|aquí|todo el|agentes?|proyectos?|ciudad|sede|tablón|látigo|páramo|papelera|abrir|cerrar|borrar)(?!\p{L})/iu;
+const SPANISH = /[¿¡«»ñ]|(?<!\p{L})(que|una|pero|porque|desde|cuando|también|está|más|aquí|todo el|agentes?|proyectos?|ciudad|sede|tablón|látigo|páramo|papelera|abrir|cerrar|borrar)(?!\p{L})/iu;
 const spanish = (text) => text.split('\n').filter((l) => SPANISH.test(l));
 
 test('Spanish only lives in its catalog and in its README', () => {
   assert.ok(spanish(read('src/i18n/es.js')).length > 100, 'the check sees Spanish');
   assert.deepEqual(spanish('Off to the café, by the façade · 3 lines … “quoted” — naïve'), [], 'and lets English through');
   const files = [...inside('src', /\.(js|css|md)$/), ...inside('server', /\.mjs$/), ...inside('test', /\.mjs$/), 'index.html', 'lineup.html', 'world.html', 'package.json', 'vite.config.js', '.github/workflows/ci.yml', 'README.md'];
-  const ALLOWED = [/id: 'es', name: 'Español'/, /README\.es\.md/, /papelera/]; // its own name, its README and the trash of earlier versions
+  const ALLOWED = [/id: 'es', name: 'Español'/, /README\.es\.md/, /\.rsc-city\/papelera|'papelera'|'borrado'/]; // its own name, its README and the trash of earlier versions
   for (const f of files) {
-    if (f.endsWith('i18n/es.js') || f.endsWith('i18n.test.mjs')) continue;
+    if (/i18n\/\w+\.js$|i18n\.test\.mjs$/.test(f)) continue;
     assert.deepEqual(spanish(read(f)).filter((l) => !ALLOWED.some((a) => a.test(l)) && !(f.endsWith('server.test.mjs') && /mañana|the ñ/.test(l))), [], f);
   }
 });

@@ -27,9 +27,6 @@ export function setLang(id) {
 export const num = (n) => Number(n || 0).toLocaleString(locale);
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(vars, k) ? vars[k] : m)) : s);
 
-// the server used to speak Spanish, and the reason a card failed is saved with it
-const OLD = new Map(Object.entries(es.server).map(([en, old]) => [old, en]));
-
 // a language's own functions, so the tests can try them all without a browser
 export function speaker(catalog) {
   const own = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : null);
@@ -40,24 +37,25 @@ export function speaker(catalog) {
   const tn = (n, one, many) => say(n === 1 ? one : many, { n: num(n) });
 
   // The server speaks English: here its texts are recognised, with their file, tool or reason inside.
-  // What an agent or a person wrote matches nothing and stays as it is.
-  const PIECE = { n: '\\d+', file: '\\S*', tool: '\\S+', server: '\\S+' };
+  // What an agent or a person wrote matches nothing and stays as it is (a file: one word, or something with an extension).
+  const PIECE = { n: '\\d+', file: '\\S*|.*\\.\\w{1,8}', nick: '[^:]+', tool: '\\S+', server: '\\S+' };
   const patterns = Object.entries(catalog?.server || {}).filter(([k]) => k.includes('{')).map(([k, to]) => {
     const names = [];
     const re = k.split(/\{(\w+)\}/).map((x, i) => (i % 2 ? (names.push(x), `(${PIECE[x] || '[\\s\\S]*'})`) : x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('');
     return { re: new RegExp(`^${re}$`), names, to };
   });
-  function ts(text) {
-    if (typeof text !== 'string') return text;
-    if (!catalog) return OLD.get(text) ?? text;
+  function ts(text, inner) {
+    if (!catalog || typeof text !== 'string') return text;
     const exact = own(catalog.server, text);
     if (exact != null) return exact;
     for (const { re, names, to } of patterns) {
       const m = text.match(re);
-      if (m) return fill(to, Object.fromEntries(names.map((k, i) => [k, k === 'activity' ? ts(m[i + 1]) : m[i + 1]])));
+      if (m) return fill(to, Object.fromEntries(names.map((k, i) => [k, k === 'activity' && !inner ? ts(m[i + 1], true) : m[i + 1]])));
     }
     return text;
   }
-  return { say, tc, tn, ts };
+  return { say, tc, tn, ts: (text) => ts(text) };
 }
-export const { say, tc, tn, ts } = speaker(CATALOGS[lang]);
+// The server used to speak Spanish, and the reason a card failed is saved with it: in English those are read backwards.
+const SAVED = Object.entries(es.server).filter(([en]) => !en.includes('{') || en.startsWith('Could not start'));
+export const { say, tc, tn, ts } = speaker(CATALOGS[lang] || { server: Object.fromEntries(SAVED.map(([en, old]) => [old, en])) });

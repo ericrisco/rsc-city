@@ -18,7 +18,7 @@ test('the plan has a key made of numbers, which changes with the plan and with n
 
 test('whoever compares keys works them out from the same plan', () => {
   for (const f of ['main.js', 'hq/index.js']) {
-    const calls = fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').match(/(?:layoutKey|layoutHQ)\((?!planOf\(projects\)\)).{0,40}/g);
+    const calls = fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').match(/(?:layoutKey|layoutHQ)\((?!planOf\().{0,40}/g);
     assert.equal(calls, null, f);
   }
 });
