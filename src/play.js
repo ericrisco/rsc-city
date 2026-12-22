@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createPerson } from './person.js';
 import { createStreetAgents } from './play/agents.js';
+import { gatherResources, disposeResources } from './gpu.js';
 import { openCustomizer, loadPlayerLook } from './customizer.js';
 import { rng, pick, ease } from './kit.js';
 import { icon } from './icons.js';
@@ -450,6 +451,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     keys.clear(); mgHeld = cannonHeld = false; mouseFire = mouseMG = mouseCannon = false;
     try {
       await fadeTo(true);
+      // al volver del Páramo: apunta todo lo que hay ahora (su mundo, bandas, coches…) para soltarlo luego
+      const leaving = realm ? gatherResources(scene) : null;
       teardownSession();
       if (!realm) {
         const before = new Set(scene.children); // la ciudad, tal como está ahora
@@ -461,6 +464,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         city = paramoCity(P);
       } else leaveParamo();
       setupSession();
+      // lo que era solo del Páramo (lo que ya no está en la escena) sale de la tarjeta gráfica
+      if (leaving) disposeResources(leaving, gatherResources(scene));
       hint(realm ? '<b>El Páramo</b>: tres bandas se matan entre ellas y, si te acercas o les disparas, irán a por ti. Tienes un vehículo al lado (<kbd>F</kbd>).' : '');
       setTimeout(() => hint(''), 6000);
     } catch (err) {

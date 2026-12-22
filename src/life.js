@@ -18,6 +18,14 @@ const Y0 = 0.26;
 const _v = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+export const LIFE_LEVELS = { pocos: { k: 0.3, label: 'Pocos' }, medio: { k: 0.6, label: 'Medio' }, muchos: { k: 1, label: 'Muchos' } };
+const LIFE_ALIAS = { low: 'pocos', mid: 'medio', high: 'muchos' };
+export function lifeLevel() {
+  let v = new URLSearchParams(location.search).get('life') || localStorage.getItem('rsc-life') || 'medio';
+  v = LIFE_ALIAS[v] || v;
+  return LIFE_LEVELS[v] ? v : 'medio';
+}
+
 export function createLife(city, ctx, data) {
   const r = rng(4321 + city.n * 7);
   const group = new THREE.Group();
@@ -91,8 +99,8 @@ export function createLife(city, ctx, data) {
   }
 
   const cells = city.n * city.m;
-  const Q = new URLSearchParams(location.search).get('life'); // ?life=low|high
-  const q = Q === 'low' ? 0.5 : Q === 'high' ? 1.4 : 1;
+  // cuántos vecinos: botón «Vecinos» (pocos · medio · muchos), guardado en localStorage; ?life= lo fuerza
+  const q = LIFE_LEVELS[lifeLevel()]?.k ?? 0.6;
   const cap = (x) => Math.max(0, Math.round(x * q));
 
   // ---------- peatones, corredores y paseadores de perros ----------

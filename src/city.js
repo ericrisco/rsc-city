@@ -5,6 +5,7 @@ import { rng, pick } from './kit.js';
 import { T } from './theme.js';
 import { buildDistrict, planDistricts } from './districts.js';
 import { createLife } from './life.js';
+import { freeCpu } from './gpu.js';
 import { mergeStatic, mergeExceptAnimated, consolidate } from './merge.js';
 
 export const LOT = 22;
@@ -209,11 +210,13 @@ export function createCity(n, { maxFloors = 6 } = {}) {
       const g = T.facility(lot, r, parkCount++, animated);
       group.add(g);
       mergeExceptAnimated(g, animated.slice(n0));
+      freeCpu(g);
       return g;
     },
   };
   let parkCount = 0;
   city.life = createLife(city, ctx, life);
+  freeCpu(group); // lo fijo ya fusionado: fuera la copia de la RAM en cuanto suba a la gráfica
   return city;
 }
 

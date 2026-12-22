@@ -75,6 +75,24 @@ export async function handleApi(req, res) {
   }
   if (url.pathname.startsWith('/api/') && !['/api/state', '/api/events', '/api/brain'].includes(url.pathname)) {
     if (!trusted(req)) { json(res, 403, { error: 'Petición no autorizada' }); return true; }
+    // memoria: lo que ocupa este servidor y lo que le queda libre al ordenador (panel «Memoria»)
+    if (url.pathname === '/api/mem') {
+      const os = await import('node:os');
+      let free = os.freemem();
+      // en macOS freemem() no cuenta la caché que el sistema suelta en cuanto hace falta: lo disponible
+      // es libre + inactiva + especulativa + purgable (como «Memoria disponible» del Monitor de Actividad)
+      if (process.platform === 'darwin') {
+        try {
+          const { execFileSync } = await import('node:child_process');
+          const vm = execFileSync('vm_stat', { encoding: 'utf8', timeout: 2000 });
+          const page = +(vm.match(/page size of (\d+)/)?.[1] || 4096);
+          const n = (k) => +(vm.match(new RegExp(k + ':\\s+(\\d+)'))?.[1] || 0);
+          free = (n('Pages free') + n('Pages inactive') + n('Pages speculative') + n('Pages purgeable')) * page;
+        } catch { /* nos quedamos con freemem */ }
+      }
+      json(res, 200, { server: process.memoryUsage().rss, free, total: os.totalmem() });
+      return true;
+    }
     if (!last) last = await collect();
     const q = (k) => url.searchParams.get(k) || '';
     const isPost = req.method === 'POST';

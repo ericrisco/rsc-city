@@ -16,8 +16,10 @@ import { createUI, agentName } from './ui.js';
 import { startDemo } from './demo.js';
 import { createPlay } from './play.js';
 import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen, api } from './modals.js';
+import { gatherResources, disposeResources, freeCpu, gpuBytes } from './gpu.js';
 import { createWhip } from './whip.js';
 import { createKill } from './kill.js';
+import { createMemPanel } from './mem.js';
 import { mergeStatic } from './merge.js';
 import './style.css';
 
@@ -187,6 +189,21 @@ paramoBtn.addEventListener('click', () => {
   else play.start({ world: 'wasteland' });
 });
 document.body.appendChild(paramoBtn);
+
+// panel «Memoria» + selector de vecinos: al cambiarlo se rehace la ciudad (fuera de la oficina y del juego)
+let forceRebuild = false;
+const PER_NEIGHBOR = 0.27 * 1048576; // medido (22/12): cada vecino animado suma ~0,27 MB de JavaScript; la gráfica comparte su malla
+createMemPanel({
+  renderer, scene, api, demo: DEMO,
+  info: () => (city?.life ? { count: city.life.count, bytes: city.life.count * PER_NEIGHBOR } : null),
+  onLife: () => {
+    if (!lastState || play?.active) return;
+    if (openId || underground) exitBuilding();
+    forceRebuild = true;
+    reconcile({ ...lastState, filterChanged: true }, false);
+    ui.toast('Vecinos cambiados · ciudad rehecha', 'done');
+  },
+});
 
 function togglePlay() {
   if (!play) return;
@@ -358,7 +375,19 @@ function showProjects() {
   openProjectsModal(lastRaw, { demo: DEMO, hidden: hiddenProjects, onToggle: (ids, hide) => setProjectHidden(ids, hide), onGo: (id) => enterBuilding(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
 }
 
+// lo que se quita de la ciudad (torres viejas, decorados, la ciudad entera al rehacerla) sale de la
+// tarjeta gráfica en cuanto deja de usarse; se espera un instante por si lo nuevo comparte piezas
+const retiring = new Set();
+let retireT = 0;
+function retire(root) {
+  if (!root) return;
+  gatherResources(root, retiring);
+  if (!retireT) retireT = setTimeout(() => { retireT = 0; disposeResources(retiring, gatherResources(scene)); retiring.clear(); }, 0);
+}
+
 function buildCity(n) {
+  if (city) retire(city.group);
+  for (const { b, deco, basement } of buildings.values()) { retire(b.group); retire(deco); if (basement) { scene.remove(basement.group); basement.dispose(); } }
   if (city) scene.remove(city.group);
   for (const { b, deco } of buildings.values()) { scene.remove(b.group); disposeLabels(b.group); deco && city?.group.remove(deco); }
   buildings.clear();
@@ -436,6 +465,7 @@ function ensureBuilding(project, takenLots) {
     disposeLabels(entry.b.group);
     if (entry.basement) { scene.remove(entry.basement.group); entry.basement.dispose(); }
     city.group.remove(entry.deco);
+    retire(entry.b.group); retire(entry.deco);
     entry = null;
     buildings.delete(project.id);
   }
@@ -447,13 +477,14 @@ function ensureBuilding(project, takenLots) {
     if (!lot) return null;
   }
   const idx = lotIndexOf(lot);
-  if (parks.has(idx)) { city.group.remove(parks.get(idx)); parks.delete(idx); }
+  if (parks.has(idx)) { city.group.remove(parks.get(idx)); retire(parks.get(idx)); parks.delete(idx); }
   const b = createBuilding(project, need);
   b.group.position.set(lot.x, 0.26, lot.z);
   scene.add(b.group);
   b.group.updateMatrixWorld(true);
   const deco = decorateLot(city.group, lot, b.W, rng(hash(project.id) + 3));
-  if (deco) mergeStatic(deco, { canonical: true }); // decoración estática del solar → pocas llamadas de dibujo
+  if (deco) { mergeStatic(deco, { canonical: true }); freeCpu(deco); } // decoración estática del solar → pocas llamadas de dibujo
+  freeCpu(b.group);
   const tag = makeBuildingTag(project);
   tag.position.set(0, b.height + 1.2, 0);
   b.group.add(tag);
@@ -693,6 +724,7 @@ function removeBuilding(id) {
   disposeLabels(entry.b.group);
   if (entry.basement) { scene.remove(entry.basement.group); entry.basement.dispose(); }
   city.group.remove(entry.deco);
+  retire(entry.b.group); retire(entry.deco);
   buildings.delete(id);
   for (const rec of [...people.values()]) {
     if (rec.projectId !== id) continue;
@@ -707,7 +739,7 @@ function reconcile(state, firstLoad) {
   const projects = state.projects;
   const n = gridFor(projects.length);
   maxFloors = Math.max(0, ...projects.map((p) => p.floors ?? 0));
-  if (!city || n > city.coreN || (n < city.coreN && state.filterChanged)) { buildCity(n); firstLoad = true; }
+  if (!city || forceRebuild || n > city.coreN || (n < city.coreN && state.filterChanged)) { forceRebuild = false; buildCity(n); firstLoad = true; }
   // torres de proyectos que ya no están (filtrados u olvidados)
   const ids = new Set(projects.map((p) => p.id));
   for (const id of [...buildings.keys()]) if (!ids.has(id)) removeBuilding(id);

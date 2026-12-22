@@ -55,6 +55,12 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
 
 Dentro de una empresa, el botón **Látigo** (o `L`) cambia el cursor. Un clic en un agente parado o que ha terminado le da un latigazo y le escribe en su sesión «Continúa con lo que estabas haciendo hasta terminarlo» (se cambia guardando otro texto en `localStorage` con la clave `rsc-whip-text`). A uno que ya trabaja no se le manda nada, y a uno que pide ayuda te avisa de que espera tu respuesta.
 
+## Memoria
+
+Debajo del botón Páramo, el panel **Memoria** enseña lo que ocupa la ciudad: JavaScript, la tarjeta gráfica (vértices y texturas), el servidor, los vecinos y la memoria disponible en el ordenador. El selector **Vecinos** (Pocos · Medio · Muchos) decide cuánta gente, buses y perros hay por la calle; cambiarlo rehace la ciudad y se recuerda. Por defecto, Medio. `?life=pocos|medio|muchos` lo fuerza desde la dirección.
+
+Para gastar poco: las piezas fijas ya fusionadas sueltan su copia de la RAM en cuanto suben a la gráfica, y lo que se quita (torres que cambian, la ciudad al rehacerse, el Páramo al volver) se libera de la gráfica.
+
 ## Matar a un agente
 
 Dentro de una empresa, el botón **Pistola** (o `K`) cambia el cursor por un punto de mira. Un clic en un agente lo tumba y sale una ventana: «Has matado al agente «X»», el último prompt que le escribiste y la pregunta «Si confirmamos su muerte lo eliminaremos. ¿Estás seguro?». «No, que resucite» (o `Esc`) lo levanta y vuelve a su mesa. «Sí, eliminarlo» (o `Enter`) para lo que esté haciendo y mueve su sesión a `~/.rsc-city/papelera`; no se borra nada del disco.
@@ -115,6 +121,8 @@ src/play/katana.js   katana, estela del tajo y corte en dos
 src/play/agents.js   los agentes en la acera de su torre (modo juego) y su muerte
 src/kill.js          modo pistola de la oficina y la ventana de «¿seguro?»
 src/whip.js          modo látigo de la oficina
+src/mem.js           panel «Memoria» y selector de vecinos
+src/gpu.js           liberar memoria: recursos de la gráfica y copia en RAM de lo fusionado
 src/districts.js     barrios de alrededor: centro, plazas, mercados, estadio, parques, casas
 src/life.js          vida de la calle: peatones, perros, bancos, corrillos, bicis, autobús, tren, pájaros
 src/merge.js         junta piezas fijas por material (pocas draw calls aunque haya torres de 100 plantas)
