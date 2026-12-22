@@ -266,24 +266,25 @@ const whip = createWhip({ scene, camera, onToggle: (on) => { if (on) kill?.setOn
 const kill = createKill({ scene, camera, onToggle: (on) => { if (on) whip.setOn(false); ui.toast(on ? 'Modo pistola: haz clic en un agente para eliminarlo' : 'Pistola guardada', on ? 'help' : 'done'); } });
 let whipShown = false;
 const WHIP_TEXT = () => localStorage.getItem('rsc-whip-text') || 'Continúa con lo que estabas haciendo hasta terminarlo.';
-function whipAgent(id) {
+function whipAgent(id, { from = null } = {}) {
   const f = findAgent(id);
   const rec = people.get(id) || people.get(String(id).split('/')[0]);
   if (!f || !rec) return;
   const { agent, project } = f;
   const name = agentName(agent.id);
   if (agent.status === 'working' || talking.has(agent.id)) {
-    whip.lash(rec.person, { text: '¡Ya curra!', onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
+    whip.lash(rec.person, { from, text: '¡Ya curra!', onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
     ui.toast(`${name} ya está trabajando: no hace falta`, 'done');
     return;
   }
   if (agent.status === 'help') {
-    whip.lash(rec.person, { text: '¡Ay!', onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
+    whip.lash(rec.person, { from, text: '¡Ay!', onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
     ui.toast(`${name} espera tu respuesta: ábrelo y contéstale`, 'help');
     return;
   }
   if (agent.status === 'home') return;
   whip.lash(rec.person, {
+    from,
     text: '¡ZAS!',
     onCrack: () => {
       rec.person.playOnce?.('hit', { upper: true });
@@ -1155,6 +1156,9 @@ play = createPlay({
   onStop: () => { controls.enabled = true; city?.life?.setPlay(false); placeCamera(); },
   onEnterBuilding: (id) => enterBuilding(id),
   getAgents: streetAgents,
+  // dentro de una empresa en el modo juego: los agentes de su oficina y el latigazo desde tu mano
+  getOfficeAgents: (pid) => [...people.values()].filter((r) => r.projectId === pid && ['office', 'walking'].includes(r.where) && !r.small && r.person.root.visible).map((r) => ({ id: r.id, person: r.person })),
+  onWhipAgent: (id, hand) => whipAgent(id, { from: hand }),
   onKillAgent: async (a) => { const gone = await confirmDelete(a); if (gone) refreshView(); return gone; },
 });
 resize();

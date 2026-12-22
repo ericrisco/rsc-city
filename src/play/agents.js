@@ -109,8 +109,13 @@ export function createStreetAgents({ scene, r, getAgents, getBuildings, onKilled
     s.state = 'idle'; s.wait = 2;
   }
 
+  // mientras estás dentro de su empresa, los de esa torre no están en la calle
+  function hideProject(pid, hide) {
+    for (const s of list) if (s.agent.projectId === pid && s.state !== 'gone') { s.person.root.visible = !hide; s.hidden = hide; }
+  }
+
   return {
-    spawn, clear, update, kill, resolve,
-    get targets() { return list.filter((s) => s.state === 'idle'); },
+    spawn, clear, update, kill, resolve, hideProject,
+    get targets() { return list.filter((s) => s.state === 'idle' && !s.hidden); },
   };
 }

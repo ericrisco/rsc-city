@@ -331,7 +331,7 @@ export function createBuilding(project, agentCount) {
         interior.add(g);
         const seat = new THREE.Vector3(0, 0, -0.8).applyMatrix4(new THREE.Matrix4().makeRotationY(g.rotation.y)).add(g.position);
         const aisle = seat.clone().add(new THREE.Vector3(0, 0, -0.9 * (f === 1 ? -1 : 1)));
-        desks.push({ seat, yaw: g.rotation.y, aisle, screen, chair, takenBy: null, subs: [],
+        desks.push({ seat, center: g.position.clone(), yaw: g.rotation.y, aisle, screen, chair, takenBy: null, subs: [],
           setStatus(s) { screen.material = screenMaterial(s); },
           // cada subagente es una pantalla más en la mesa de su agente
           setSubs(list) { syncSubScreens(this, g, list, accent); } });

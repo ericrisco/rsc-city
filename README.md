@@ -55,6 +55,8 @@ Una ciudad 3D low poly donde ves trabajar en directo a tus agentes de **Claude C
 
 Dentro de una empresa, el botón **Látigo** (o `L`) cambia el cursor. Un clic en un agente parado o que ha terminado le da un latigazo y le escribe en su sesión «Continúa con lo que estabas haciendo hasta terminarlo» (se cambia guardando otro texto en `localStorage` con la clave `rsc-whip-text`). A uno que ya trabaja no se le manda nada, y a uno que pide ayuda te avisa de que espera tu respuesta.
 
+También con tu muñeco, en el modo juego: `Enter` en la puerta de una torre te sube en ascensor a su planta de oficina, arriba de todo. La tapa se abre y caminas entre las mesas (con las mesas y las paredes de verdad). Clic o `E` cerca de un agente: latigazo, con el mismo mensaje. `Enter` en el ascensor te baja a la calle.
+
 ## Memoria
 
 Debajo del botón Páramo, el panel **Memoria** enseña lo que ocupa la ciudad: JavaScript, la tarjeta gráfica (vértices y texturas), el servidor, los vecinos y la memoria disponible en el ordenador. El selector **Vecinos** (Pocos · Medio · Muchos) decide cuánta gente, buses y perros hay por la calle; cambiarlo rehace la ciudad y se recuerda. Por defecto, Medio. `?life=pocos|medio|muchos` lo fuerza desde la dirección.

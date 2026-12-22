@@ -75,7 +75,7 @@ export function createWhip({ scene, camera, onToggle }) {
   const handleMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.6 });
 
   // latigazo a una persona: devuelve cuándo restalla (s), para sincronizar la reacción
-  function lash(person, { text = '¡ZAS!', onCrack } = {}) {
+  function lash(person, { text = '¡ZAS!', onCrack, from = null } = {}) {
     const target = new THREE.Vector3();
     person.root.getWorldPosition(target);
     const s = person.root.getWorldScale(new THREE.Vector3()).y || 1;
@@ -83,7 +83,8 @@ export function createWhip({ scene, camera, onToggle }) {
     // el mango sale del lado de la cámara, por encima y a un costado
     const toCam = camera.position.clone().sub(target).setY(0).normalize();
     const side = new THREE.Vector3(-toCam.z, 0, toCam.x);
-    const hand = target.clone().addScaledVector(toCam, 2.6 * s).addScaledVector(side, 1.1 * s).add(new THREE.Vector3(0, 2.2 * s, 0));
+    // con tu muñeco (modo juego), el mango sale de su mano
+    const hand = from ? from.clone() : target.clone().addScaledVector(toCam, 2.6 * s).addScaledVector(side, 1.1 * s).add(new THREE.Vector3(0, 2.2 * s, 0));
     const geo = tubeGeometry();
     const line = new THREE.Mesh(geo, whipMat);
     line.frustumCulled = false;

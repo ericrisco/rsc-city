@@ -46,6 +46,8 @@ export let freedBytes = 0;
 export function freeCpu(root) {
   root.traverse((o) => {
     if (!o.isMesh || !o.userData.merged || o.userData.cpuFreed) return;
+    // las de alambre: three.js rehace sus aristas desde los vértices, necesitan la copia
+    if (mats(o.material).some((m) => m.wireframe)) return;
     const g = o.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
     if (!g.boundingSphere) g.computeBoundingSphere();

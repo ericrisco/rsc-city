@@ -580,3 +580,6 @@ body.paramo .labels > *:not(.hpop) { display: none !important; }
 .paramobtn b { font-size: 14px; }
 .paramobtn small { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
 body.inside .paramobtn, body.playing .paramobtn { transform: translateY(-140%); opacity: 0; pointer-events: none; }
+
+/* dentro de una empresa en el modo juego: fuera las etiquetas de las torres de abajo */
+body.inoffice .labels .btag, body.inoffice .agentname { display: none; }
