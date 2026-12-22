@@ -7,25 +7,28 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { T, THEMES, setTheme } from './theme.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { createCity, gridFor, decorateLot } from './city.js';
-import { createBuilding, FRONT, tickScreens } from './building.js';
+import { createCity } from './city.js';
+import { createHQ, FRONT, FLOOR_Y } from './hq/index.js';
+import { layoutHQ, layoutKey, campusCells } from './hq/layout.js';
+import { tickScreens } from './hq/desks.js';
+import { createCrew } from './crew.js';
+import { openTagEditor, closeTagEditor, setUsedTags } from './tags.js';
 import { createBasement, basementSize } from './basement.js';
-import { createPerson, loadPeople } from './person.js';
-import { updateTweens, tween, ease, rng, hash, COLORS, STATUS_LABEL } from './kit.js';
+import { loadPeople } from './person.js';
+import { updateTweens, tween, ease, rng, hash } from './kit.js';
+import { ROAD, P as LOT_STEP } from './city.js';
 import { createUI, agentName } from './ui.js';
 import { startDemo } from './demo.js';
 import { createPlay } from './play.js';
 import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen, api } from './modals.js';
-import { gatherResources, disposeResources, freeCpu, gpuBytes } from './gpu.js';
+import { gatherResources, disposeResources } from './gpu.js';
 import { createWhip } from './whip.js';
 import { createKill } from './kill.js';
 import { createMemPanel } from './mem.js';
-import { mergeStatic } from './merge.js';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
-const HAND_UP_MS = 30 * 60_000; // al terminar, mano arriba durante 30 min
 
 // ---------- escena ----------
 const app = document.getElementById('app');
@@ -70,7 +73,7 @@ controls.enableRotate = false;
 controls.enableDamping = true;
 controls.dampingFactor = 0.12;
 controls.screenSpacePanning = false;
-controls.minZoom = 0.45;
+controls.minZoom = 0.3;
 controls.maxZoom = 9; // se recalcula con el tamaño de la ciudad (frameHome)
 controls.zoomToCursor = true;
 
@@ -133,9 +136,10 @@ function aimShadows(center, span) {
 
 // ---------- estado ----------
 let city = null;
-const buildings = new Map(); // projectId → { b, lot, deco }
-const people = new Map(); // agentId → registro
-const parks = new Map(); // lotIndex → grupo
+let hq = null; // la sede: todos los proyectos en una nave
+const zones = new Map(); // projectId → { zone, tag, basement, graphData }
+let crew = null; // los agentes: mesa, café, cancha, casa
+const tagsNow = new Map(); // etiquetas recién cambiadas, antes de que las confirme el servidor
 let lastState = null;
 let lastRaw = null;
 // lo que el usuario acaba de hacer, antes de que lo confirmen los ficheros de sesión
@@ -147,7 +151,7 @@ const talking = new Set(); // agentes con un mensaje tuyo en marcha
 const whipped = new Map(); // agente → hasta cuándo se le ve currando tras un latigazo
 const killing = new Set(); // agentes abatidos esperando que confirmes su eliminación
 const deleted = new Set();
-// proyectos que has quitado de la ciudad (se guarda en el navegador)
+// proyectos que has quitado de la sede (se guarda en el navegador)
 const hiddenProjects = new Set(JSON.parse(localStorage.getItem('rsc-hidden-projects') || '[]'));
 function setProjectHidden(ids, hide) {
   for (const id of [].concat(ids)) { if (hide) hiddenProjects.add(id); else hiddenProjects.delete(id); }
@@ -159,8 +163,11 @@ function setProjectHidden(ids, hide) {
 let openId = null;
 
 const ui = createUI({
-  onOpen: (id) => enterBuilding(id),
-  onClose: () => exitBuilding(),
+  onOpen: (id) => enterZone(id),
+  onClose: () => exitZone(),
+  onTag: (id, anchor) => editTag(id, anchor),
+  onArea: (k) => focusArea(k),
+  where: (id) => crew?.where(id) || '',
   onRotate: (d) => rotateCamera(d),
   onZoom: (f) => { tween(0.35, (e, k) => {}, {}); camera.zoom = THREE.MathUtils.clamp(camera.zoom * f, controls.minZoom, controls.maxZoom); camera.updateProjectionMatrix(); },
   onHover: (agentId, on) => highlight(agentId, on),
@@ -171,7 +178,7 @@ const ui = createUI({
   onSummon: (id) => summon(id, true),
   onSendHome: (id) => sendHome(id),
   onNewAgent: () => { const p = currentProject(); if (p) newAgent(p); },
-  onHide: (id) => { const p = lastState?.projects.find((x) => x.id === id); setProjectHidden(id, true); if (p) ui.toast(`${p.name} fuera de la ciudad · «Filtrar» para recuperarlo`, 'done'); },
+  onHide: (id) => { const p = lastState?.projects.find((x) => x.id === id); setProjectHidden(id, true); if (p) ui.toast(`${p.name} fuera de la sede · «Filtrar» para recuperarlo`, 'done'); },
   onStyle: (id) => { fader.classList.add('on'); setTimeout(() => setTheme(id), 380); },
   onPlay: () => togglePlay(),
   themes: THEMES,
@@ -189,7 +196,7 @@ paramoBtn.innerHTML = `<span><svg width="20" height="20" viewBox="0 0 24 24" fil
 paramoBtn.addEventListener('click', () => {
   if (!play || play.active) return;
   closeModal();
-  if (openId || underground) { exitBuilding(); setTimeout(() => play.start({ world: 'wasteland' }), 1200); }
+  if (openId || underground) { exitZone(); setTimeout(() => play.start({ world: 'wasteland' }), 1200); }
   else play.start({ world: 'wasteland' });
 });
 document.body.appendChild(paramoBtn);
@@ -202,7 +209,7 @@ createMemPanel({
   info: () => (city?.life ? { count: city.life.count, bytes: city.life.count * PER_NEIGHBOR } : null),
   onLife: () => {
     if (!lastState || play?.active) return;
-    if (openId || underground) exitBuilding();
+    if (openId || underground) exitZone();
     forceRebuild = true;
     reconcile({ ...lastState, filterChanged: true }, false);
     ui.toast('Vecinos cambiados · ciudad rehecha', 'done');
@@ -211,7 +218,7 @@ createMemPanel({
 
 function togglePlay() {
   if (!play) return;
-  if (!play.active && (openId || underground)) { exitBuilding(); setTimeout(() => play.start(), 1200); return; }
+  if (!play.active && (openId || underground)) { exitZone(); setTimeout(() => play.start(), 1200); return; }
   closeModal();
   play.toggle();
 }
@@ -225,6 +232,7 @@ function applyOverrides(state) {
     projects: state.projects.filter((p) => !hiddenProjects.has(p.id)).map((p) => ({
       ...p,
       agents: p.agents.filter((a) => !deleted.has(a.id)).map((a) => {
+        if (tagsNow.has(a.id)) a = { ...a, tag: tagsNow.get(a.id) };
         if (talking.has(a.id)) return { ...a, status: 'working', activity: 'Hablando contigo', idleMs: 0 };
         if ((whipped.get(a.id) || 0) > now && a.status !== 'working') return { ...a, status: 'working', activity: 'Se pone las pilas tras el latigazo', idleMs: 0 };
         if ((summoned.get(a.id) || 0) > now && a.status === 'home') return { ...a, status: 'idle', activity: 'Le has llamado: vuelve a su mesa' };
@@ -261,6 +269,7 @@ function openAgent(id) {
     onSummon: (aid) => summon(aid, false),
     onSendHome: (aid) => sendHome(aid),
     onBusy: (aid, on) => { if (!aid) return; if (on) talking.add(aid); else talking.delete(aid); refreshView(); },
+    onTag: (aid, anchor, done) => editTag(aid, anchor, done),
     onDeleted: (aid, trash) => {
       deleted.add(aid);
       ui.toast(`${agentName(aid)} borrado${trash ? ' · está en ~/.rsc-city/papelera' : ''}`, 'done');
@@ -269,8 +278,26 @@ function openAgent(id) {
   });
 }
 
+// a qué se dedica: se guarda en el servidor (en la demo, solo mientras dure la página)
+function editTag(id, anchor, done) {
+  const f = findAgent(id);
+  if (!f) return;
+  openTagEditor(anchor, {
+    name: agentName(f.agent.id), value: f.agent.tag || '',
+    onSave: async (tag) => {
+      const old = f.agent.tag || '';
+      if (tag === old) return;
+      tagsNow.set(f.agent.id, tag);
+      refreshView(); done?.(tag);
+      if (DEMO) return;
+      try { await api('/api/agent/tag', { provider: f.agent.provider, id: f.agent.id, tag }); }
+      catch (err) { ui.toast(`No he podido guardar la etiqueta: ${err.message || err}`, 'help'); tagsNow.set(f.agent.id, old); refreshView(); done?.(old); }
+    },
+  });
+}
+
 // ---------- modo látigo ----------
-// Dentro de una empresa, con el látigo (botón o tecla L), un clic en un agente parado
+// Con el látigo (botón o tecla L), un clic en un agente parado
 // le da un latigazo y le manda un mensaje de verdad para que siga con su tarea.
 const whip = createWhip({ scene, camera, onToggle: (on) => { if (on) kill?.setOn(false); ui.toast(on ? 'Modo látigo: haz clic en un agente parado' : 'Látigo guardado', 'done'); } });
 // modo pistola: un disparo a un agente lo mata y pregunta si lo eliminamos de verdad
@@ -279,7 +306,7 @@ let whipShown = false;
 const WHIP_TEXT = () => localStorage.getItem('rsc-whip-text') || 'Continúa con lo que estabas haciendo hasta terminarlo.';
 function whipAgent(id, { from = null } = {}) {
   const f = findAgent(id);
-  const rec = people.get(id) || people.get(String(id).split('/')[0]);
+  const rec = crew.people.get(String(id).split('/')[0]);
   if (!f || !rec) return;
   const { agent, project } = f;
   const name = agentName(agent.id);
@@ -308,7 +335,7 @@ function whipAgent(id, { from = null } = {}) {
 }
 async function killAgent(id) {
   const f = findAgent(id);
-  const rec = people.get(id) || people.get(String(id).split('/')[0]);
+  const rec = crew.people.get(String(id).split('/')[0]);
   if (!f || !rec || killing.has(rec.id) || rec.person.dead) return;
   const { agent } = f;
   killing.add(rec.id);
@@ -320,7 +347,6 @@ async function killAgent(id) {
     // perdonado (o no se pudo borrar): se levanta y vuelve a lo suyo
     rec.person.restore?.();
     killing.delete(rec.id);
-    rec.person.setPose('sit', rec.action);
     refreshView();
     return;
   }
@@ -345,12 +371,13 @@ async function confirmDelete(agent) {
   }
 }
 
-// los agentes que bajan a la calle en el modo juego (los subagentes se quedan dentro)
-function streetAgents() {
+// los agentes tal como están en la sede, para el modo juego: con ellos hablas, y caen si les disparas
+function playAgents() {
   const out = [];
-  for (const p of lastState?.projects || []) for (const a of p.agents || []) {
-    if (String(a.id).includes('/') || deleted.has(a.id) || a.status === 'home') continue; // los que están en casa no bajan
-    out.push({ id: a.id, provider: a.provider || 'claude', name: agentName(a.id), projectId: p.id, prompt: a.prompt, title: a.title, status: a.status });
+  for (const rec of crew?.people.values() || []) {
+    const a = rec.agent;
+    if (!rec.person.root.visible || rec.person.dead || deleted.has(a.id) || killing.has(a.id)) continue;
+    out.push({ id: a.id, provider: a.provider || 'claude', name: agentName(a.id), prompt: a.prompt, title: a.title, status: a.status, person: rec.person });
   }
   return out;
 }
@@ -369,7 +396,11 @@ async function sendWhip(agent, project) {
 }
 
 function newAgent(project) {
-  openAgentModal(null, project, { demo: DEMO, toast: (t, k) => ui.toast(t, k) });
+  openAgentModal(null, project, {
+    demo: DEMO, toast: (t, k) => ui.toast(t, k),
+    // hasta que el servidor lea la sesión nueva, la etiqueta ya está puesta
+    onCreated: (id, tag) => { if (tag) tagsNow.set(id, tag); if (DEMO) window.dispatchEvent(new CustomEvent('rsc-demo-agent', { detail: { project: project.id, id, tag } })); },
+  });
 }
 
 function sendHome(id) {
@@ -385,15 +416,15 @@ function summon(id, andOpen) {
   if (!f) return;
   if (sentHome.delete(f.agent.id)) saveSentHome();
   summoned.set(f.agent.id, Date.now() + 10 * 60_000);
-  if (f.agent.status === 'home') ui.toast(`${agentName(f.agent.id)} vuelve a ${f.project.name}`, 'done', 'call');
-  if (openId !== f.project.id) enterBuilding(f.project.id);
+  ui.toast(`${agentName(f.agent.id)} vuelve a su mesa de ${f.project.name}`, 'done', 'call');
+  if (openId !== f.project.id) enterZone(f.project.id);
   refreshView();
   if (andOpen) setTimeout(() => openAgent(f.agent.id), 300);
 }
 
 function showProjects() {
   if (!lastState) return;
-  openProjectsModal(lastRaw, { demo: DEMO, hidden: hiddenProjects, onToggle: (ids, hide) => setProjectHidden(ids, hide), onGo: (id) => enterBuilding(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
+  openProjectsModal(lastRaw, { demo: DEMO, hidden: hiddenProjects, onToggle: (ids, hide) => setProjectHidden(ids, hide), onGo: (id) => enterZone(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
 }
 
 // lo que se quita de la ciudad (torres viejas, decorados, la ciudad entera al rehacerla) sale de la
@@ -406,488 +437,187 @@ function retire(root) {
   if (!retireT) retireT = setTimeout(() => { retireT = 0; disposeResources(retiring, gatherResources(scene)); retiring.clear(); }, 0);
 }
 
-function buildCity(n) {
-  if (city) retire(city.group);
-  for (const { b, deco, basement } of buildings.values()) { retire(b.group); retire(deco); if (basement) { scene.remove(basement.group); basement.dispose(); } }
-  if (city) scene.remove(city.group);
-  for (const { b, deco } of buildings.values()) { scene.remove(b.group); disposeLabels(b.group); deco && city?.group.remove(deco); }
-  buildings.clear();
-  parks.clear();
-  for (const p of people.values()) { p.person.root.parent?.remove(p.person.root); disposeLabels(p.person.root); }
-  people.clear();
-  city = createCity(n, { maxFloors });
+// ---------- levantar la ciudad y la sede ----------
+function buildCity(n, m) {
+  if (city) { retire(city.group); scene.remove(city.group); }
+  city = createCity(n, m);
   scene.add(city.group);
-  homeH = 0;
-  frameHome(true);
+  if (hq) { retire(hq.group); hq.court.dispose?.(); scene.remove(hq.group); disposeLabels(hq.group); hq = null; }
 }
-
-// encuadre de inicio: toda la ciudad y la torre más alta, vistas en isométrico
-let homeH = 0;
-const homeTarget = new THREE.Vector3(0, 8, 0);
-function frameHome(force = false) {
-  if (!city) return;
-  const tops = [...buildings.values()].map((e) => [e.lot.x, e.b.height + 3, e.lot.z]);
-  const maxH = Math.max(0, ...tops.map((t) => t[1]));
-  if (!force && Math.abs(maxH - homeH) < 2) return;
-  homeH = maxH;
-  const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
-  const view = new THREE.Vector3(Math.sin(az) * Math.cos(ELEV), Math.sin(ELEV), Math.cos(az) * Math.cos(ELEV)); // hacia la cámara
-  const up = new THREE.Vector3().crossVectors(view, right).normalize();
-  const pts = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * city.sw / 2, 0, sz * city.sd / 2));
-  for (const [x, y, z] of tops) pts.push(new THREE.Vector3(x, y, z));
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const p of pts) { const a = p.dot(right), b = p.dot(up); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); }
-  const aspect = innerWidth / innerHeight;
-  // margen: arriba va la barra de estado y la etiqueta de la torre más alta
-  const padTop = (y1 - y0) * 0.16, padBot = (y1 - y0) * 0.03;
-  y1 += padTop; y0 -= padBot;
-  viewSize = Math.max(y1 - y0, (x1 - x0) / aspect) * 1.03;
-  // el centro del encuadre, llevado por la línea de mirada hasta y = 8
-  const c = right.clone().multiplyScalar((x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
-  c.addScaledVector(view, (8 - c.y) / view.y);
-  homeTarget.copy(c);
-  controls.maxZoom = Math.max(9, viewSize / 7);
-  if (force || (!openId && !underground && !play?.active)) {
-    controls.target.copy(homeTarget);
-    camera.zoom = 1;
-  }
-  resize();
-  placeCamera();
-}
-let maxFloors = 6;
 
 // CSS2DRenderer no borra del DOM las etiquetas de objetos quitados de la escena
 function disposeLabels(obj) {
   obj.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); });
 }
 
-function lotIndexOf(lot) { return city.lots.indexOf(lot); }
-
-// una mesa por agente del proyecto (también los que están en casa: su mesa les espera)
-function deskCount(project) {
-  return project.agents.length;
+let signTags = [];
+const areaTags = {}; // carteles del café y de la cancha
+function buildHQ(projects) {
+  const before = hq;
+  if (hq) { retire(hq.group); if (hq.staff) { retire(hq.staff); hq.staff.parent?.remove(hq.staff); } scene.remove(hq.group); disposeLabels(hq.group); }
+  for (const e of zones.values()) { if (e.basement) { scene.remove(e.basement.group); retire(e.basement.group); e.basement.dispose(); } }
+  zones.clear();
+  hq = createHQ(projects, city);
+  scene.add(hq.group);
+  for (const p of projects) {
+    const zone = hq.zones.get(p.id);
+    const tag = floatTag('btag', () => enterZone(p.id));
+    hq.group.add(tag);
+    zones.set(p.id, { zone, tag, basement: null, graphData: null });
+  }
+  for (const k of ['cafe', 'court']) {
+    const t = areaTags[k] = floatTag('btag area', () => focusArea(k));
+    hq.group.add(t);
+  }
+  signTags = [...zones.values()].map((e) => e.tag).concat(Object.values(areaTags));
+  placeTags();
+  hq.setCut(azIndex, 0);
+  hq.setRoof(!!before && !play?.active, 0);
+  if (!before) setTimeout(() => { if (!play?.active) hq.setRoof(true, 2.2); }, 900); // al entrar, el techo se abre
+  if (openId && zones.has(openId)) zones.get(openId).zone.halo.visible = true;
+  applyDaylight();
 }
 
-function ensureBuilding(project, takenLots) {
-  let entry = buildings.get(project.id);
-  const need = deskCount(project);
-  const changed = entry && (entry.floors !== project.floors || need !== entry.b.desks.length || !!entry.basement !== !!project.brain);
-  if (changed && openId !== project.id) {
-    // reconstruir con el tamaño nuevo, las personas se recolocan solas
-    for (const rec of people.values()) {
-      if (rec.projectId === project.id && ['office', 'walking', 'leaving'].includes(rec.where)) {
-        rec.person.root.parent?.remove(rec.person.root);
-        rec.person.path = null; rec.person.onArrive = null;
-        rec.where = 'gone'; rec.desk = null;
-      }
-    }
-    scene.remove(entry.b.group);
-    disposeLabels(entry.b.group);
-    if (entry.basement) { scene.remove(entry.basement.group); entry.basement.dispose(); }
-    city.group.remove(entry.deco);
-    retire(entry.b.group); retire(entry.deco);
-    entry = null;
-    buildings.delete(project.id);
-  }
-  // el cerebro ha crecido (o menguado) mucho: se rehace solo la sala, a su nueva medida
-  if (entry?.basement && project.brain && !(underground && openId === project.id) && Math.abs(basementSize(entry.b.W, project.brain.notes || 0) - entry.basement.inner) > 4) {
+// el cartel de cada zona, sobre su borde del fondo (según cómo gires la cámara): no tapa a la gente
+function placeTags() {
+  const fx = -Math.sign(Math.sin(Math.PI / 4 + azIndex * Math.PI / 2)), fz = -Math.sign(Math.cos(Math.PI / 4 + azIndex * Math.PI / 2));
+  const put = (t, a, y) => t.position.set(a.x - hq.group.position.x + fx * a.w * 0.1, y, a.z - hq.group.position.z + fz * a.d * 0.5);
+  put(areaTags.cafe, hq.cafe, 4.6); put(areaTags.court, hq.courtArea, 7);
+  for (const { zone: z, tag } of zones.values()) tag.position.set(z.x + fx * z.w * 0.12 - hq.group.position.x, FLOOR_Y + 3.4, z.z + fz * z.d * 0.46 - hq.group.position.z);
+}
+
+function floatTag(cls, onClick) {
+  const el = document.createElement('button');
+  el.className = cls;
+  el.addEventListener('pointerdown', (e) => e.stopPropagation()); // que la cámara no se quede con el clic
+  el.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+  const obj = new CSS2DObject(el);
+  obj.center.set(0.5, 1);
+  return obj;
+}
+
+// la sala del cerebro se levanta la primera vez que bajas (o si el cerebro ha crecido mucho)
+function ensureBasement(entry, project) {
+  const W = 14, notes = project.brain.notes || 0;
+  if (entry.basement && Math.abs(basementSize(W, notes) - entry.basement.inner) > 4) {
     scene.remove(entry.basement.group); entry.basement.dispose(); retire(entry.basement.group);
-    entry.basement = createBasement(entry.b.W, project.brain.notes || 0);
-    entry.basement.group.position.set(entry.lot.x, 0.26, entry.lot.z);
+    entry.basement = null; entry.graphData = null;
+  }
+  if (!entry.basement) {
+    entry.basement = createBasement(W, notes);
+    entry.basement.group.position.set(entry.zone.x, 0.26, entry.zone.z);
     entry.basement.group.visible = false;
     scene.add(entry.basement.group);
-    entry.graphData = null;
   }
-  if (entry) return entry;
-  let lot = takenLots.get(project.id);
-  if (!lot) {
-    const used = new Set([...buildings.values()].map((e) => e.lot));
-    lot = city.lots.find((l) => !used.has(l));
-    if (!lot) return null;
+  return entry.basement;
+}
+
+// encuadre: un rectángulo del suelo (con algo de altura) visto en isométrico
+function frameRect({ minX, maxX, minZ, maxZ }, h = 4) {
+  const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+  const view = new THREE.Vector3(Math.sin(az) * Math.cos(ELEV), Math.sin(ELEV), Math.cos(az) * Math.cos(ELEV));
+  const up = new THREE.Vector3().crossVectors(view, right).normalize();
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const x of [minX, maxX]) for (const z of [minZ, maxZ]) for (const y of [0, h]) {
+    const p = new THREE.Vector3(x, y, z), a = p.dot(right), b = p.dot(up);
+    x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b);
   }
-  const idx = lotIndexOf(lot);
-  if (parks.has(idx)) { city.group.remove(parks.get(idx)); retire(parks.get(idx)); parks.delete(idx); }
-  const b = createBuilding(project, need);
-  b.group.position.set(lot.x, 0.26, lot.z);
-  scene.add(b.group);
-  b.group.updateMatrixWorld(true);
-  const deco = decorateLot(city.group, lot, b.W, rng(hash(project.id) + 3));
-  if (deco) { mergeStatic(deco, { canonical: true }); freeCpu(deco); } // decoración estática del solar → pocas llamadas de dibujo
-  freeCpu(b.group);
-  const tag = makeBuildingTag(project);
-  tag.position.set(0, b.height + 1.2, 0);
-  b.group.add(tag);
-  let basement = null;
-  if (project.brain) {
-    basement = createBasement(b.W, project.brain.notes || 0);
-    basement.group.position.set(lot.x, 0.26, lot.z);
-    basement.group.visible = false;
-    scene.add(basement.group);
+  const c = right.multiplyScalar((x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
+  c.addScaledVector(view, (1 - c.y) / view.y);
+  return { c, w: x1 - x0, h: y1 - y0 };
+}
+// encuadre de inicio: el campus entero, en el hueco que dejan los paneles
+const homeTarget = new THREE.Vector3();
+function frameHome(force = false) {
+  if (!hq) return;
+  const f = frameRect(hq.frame, 5);
+  const wide = innerWidth > 900;
+  const usableW = innerWidth - (wide ? 290 : 20), usableH = innerHeight - 170;
+  viewSize = Math.max((f.h / usableH) * innerHeight, (f.w / usableW) * innerHeight) * 0.94;
+  const px = viewSize / innerHeight;
+  homeTarget.copy(f.c).addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), (wide ? -125 : 0) * px);
+  homeTarget.addScaledVector(new THREE.Vector3(-Math.sin(az), 0, -Math.cos(az)), (28 * px) / Math.sin(ELEV)); // arriba van los totales
+  controls.maxZoom = Math.max(9, viewSize / 6);
+  if (force || (!openId && !area && !underground && !play?.active)) {
+    controls.target.copy(homeTarget);
+    camera.zoom = 1;
   }
-  entry = { b, lot, deco, floors: project.floors, tag, basement };
-  buildings.set(project.id, entry);
-  return entry;
+  resize();
+  placeCamera();
 }
 
-// los subagentes trabajan de pie junto a la mesa de su agente
-function handleSubagent(a, rec, b, projectId) {
-  if (!rec) {
-    const person = createPerson(a.id, a.provider, { small: true });
-    person.root.userData.agentId = a.parent;
-    rec = { id: a.id, person, projectId, where: 'none', desk: null, small: true, parentId: a.parent, status: a.status };
-    rec.label = makeAgentLabel(rec);
-    people.set(a.id, rec);
-  }
-  rec.agent = a;
-  const parent = people.get(a.parent);
-  const desk = parent?.where === 'office' ? parent.desk : null;
-  const p = rec.person;
-  if (rec.where !== 'office' || rec.anchor !== desk) {
-    b.interior.add(p.root);
-    if (desk) {
-      // varios subagentes: a la derecha, a la izquierda y detrás
-      const sibs = [...people.values()].filter((r) => r.small && r.parentId === a.parent);
-      const k = Math.max(0, sibs.indexOf(rec)) % 4;
-      const spots = [[0.85, 0.25, -0.7], [-0.85, 0.25, 0.7], [0.45, -0.75, -0.3], [-0.45, -0.75, 0.3]];
-      const [ox, oz, turn] = spots[k];
-      const off = new THREE.Vector3(ox, 0, oz).applyAxisAngle(new THREE.Vector3(0, 1, 0), desk.yaw);
-      p.root.position.copy(desk.seat).add(off);
-      p.root.rotation.y = desk.yaw + turn;
-    } else {
-      p.root.position.copy(b.coffeePoint).add(new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5));
-    }
-    p.root.scale.setScalar(0.01);
-    tween(0.4, (e) => p.root.scale.setScalar(Math.max(0.01, e)), { easing: ease.back });
-    p.setPose('stand');
-    rec.where = 'office';
-    rec.anchor = desk;
-  }
-  rec.status = a.status;
-  updateAgentLabel(rec, a);
-}
-
-function makeBuildingTag(project) {
-  const el = document.createElement('button');
-  el.className = 'btag';
-  el.addEventListener('click', (e) => { e.stopPropagation(); enterBuilding(project.id); });
-  const obj = new CSS2DObject(el);
-  obj.center.set(0.5, 1);
-  return obj;
-}
-
-function updateBuildingTag(entry, project) {
-  const c = { working: 0, help: 0, done: 0, idle: 0, home: 0 };
-  for (const a of project.agents) c[a.status] = (c[a.status] || 0) + 1;
-  const chips = ['help', 'working', 'done', 'idle']
-    .filter((s) => c[s])
-    .map((s) => `<span class="chip ${s}">${c[s]}</span>`).join('');
-  const loc = !project.loc ? '' : `<span class="bloc">${fmtLoc(project.loc)}</span>`;
-  const brain = project.brain ? `<span class="bbrain" title="Tiene cerebro RSC">${ico('brain', { size: 12 })}</span>` : '';
-  entry.tag.element.innerHTML = `${brain}<span class="bname">${escapeHtml(project.name)}</span>${loc}${chips}`;
-  entry.tag.element.classList.toggle('alert', c.help > 0);
-  entry.tag.visible = !openId;
-  const col = c.help ? COLORS.status.help : c.working ? COLORS.status.working : c.done ? COLORS.status.done : 0x9ca3af;
-  entry.b.beaconMat.emissive.setHex(col);
-  entry.alert = c.help > 0;
-}
-
-// ---------- personas ----------
-function poseFor(agent) {
-  if (agent.status === 'working') return 'typing';
-  if (agent.status === 'help') return 'hand';
-  if (agent.status === 'done') return agent.idleMs < HAND_UP_MS ? 'hand' : 'idle';
-  return 'idle';
-}
-
-// la mesa libre más alejada de las ocupadas: así se reparten y las etiquetas no se pisan
-function freeDesk(b) {
-  const free = b.desks.filter((d) => !d.takenBy);
-  const taken = b.desks.filter((d) => d.takenBy);
-  if (!free.length) return null;
-  if (!taken.length) return free[0];
-  let best = null, bestScore = -Infinity;
-  for (const d of free) {
-    const minD = Math.min(...taken.map((t) => t.seat.distanceTo(d.seat)));
-    const score = Math.min(minD, 4.5) - d.seat.length() * 0.02;
-    if (score > bestScore) { bestScore = score; best = d; }
-  }
-  return best;
-}
-
-function seat(rec, b, desk) {
-  const p = rec.person;
-  b.interior.add(p.root);
-  p.root.position.copy(desk.seat);
-  p.root.rotation.y = desk.yaw;
-  rec.desk = desk;
-  desk.takenBy = rec.id;
-  rec.where = 'office';
-  p.setPose('sit', rec.action);
-}
-
-function walkToDesk(rec, b) {
-  const p = rec.person;
-  const desk = freeDesk(b);
-  b.interior.add(p.root);
-  p.root.position.copy(b.elevatorPoint);
-  p.root.rotation.y = 0;
-  p.root.scale.setScalar(0.01);
-  tween(0.4, (e) => p.root.scale.setScalar(Math.max(0.01, e * (rec.small ? 1.0 : 1.25))), { easing: ease.back });
-  rec.where = 'walking';
-  if (!desk) {
-    // sin mesa libre: se queda en el café
-    p.walkTo([b.coffeePoint.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, (Math.random() - 0.5) * 1.2))], () => { rec.where = 'office'; p.setPose('stand'); });
-    return;
-  }
-  desk.takenBy = rec.id;
-  rec.desk = desk;
-  const mid = new THREE.Vector3(desk.aisle.x, 0, b.elevatorPoint.z);
-  p.walkTo([mid, desk.aisle, desk.seat], () => {
-    p.root.rotation.y = desk.yaw;
-    seat(rec, b, desk);
-  });
-}
-
-function leaveOffice(rec, b, then) {
-  const p = rec.person;
-  if (rec.desk) { rec.desk.takenBy = null; rec.desk.setStatus('idle'); }
-  const desk = rec.desk;
-  rec.desk = null;
-  rec.where = 'walking';
-  p.setPose('stand');
-  const pts = [];
-  if (desk) pts.push(desk.aisle.clone(), new THREE.Vector3(desk.aisle.x, 0, b.elevatorPoint.z));
-  pts.push(b.elevatorPoint.clone());
-  setTimeout(() => p.walkTo(pts, () => {
-    tween(0.35, (e) => p.root.scale.setScalar(Math.max(0.01, (1 - e) * (rec.small ? 1.0 : 1.25))), {
-      onDone: () => { p.root.parent?.remove(p.root); p.root.scale.setScalar(rec.small ? 1.0 : 1.25); then?.(); },
-    });
-  }), 500);
-}
-
-// su casa: una de las más cercanas a su torre (con la ciudad grande, una al azar quedaba a minutos andando)
-const homeOf = new Map();
-function houseFor(id) {
-  const had = homeOf.get(id);
-  if (had && city.houses.includes(had)) return had;
-  const rec = people.get(id);
-  const lot = rec && buildings.get(rec.projectId)?.lot;
-  let list = city.houses;
-  if (lot) list = [...city.houses].sort((a, b) => Math.hypot(a.door.x - lot.x, a.door.z - lot.z) - Math.hypot(b.door.x - lot.x, b.door.z - lot.z)).slice(0, 8);
-  const h = list[hash(id) % list.length];
-  homeOf.set(id, h);
-  return h;
-}
-
-function walkHome(rec, entry) {
-  const p = rec.person;
-  const house = houseFor(rec.id);
-  const door = entry.b.door.clone().add(entry.b.group.position);
-  door.y = 0.26;
-  city.group.add(p.root);
-  p.root.position.copy(door);
-  p.root.scale.setScalar(STREET_SCALE);
-  rec.where = 'street';
-  rec.goingHome = true;
-  streetLabel(rec, 'se va a casa');
-  p.walkTo(city.walkRoute(door, entry.lot, house), () => {
-    rec.goingHome = false;
-    p.root.parent?.remove(p.root);
-    p.root.scale.setScalar(rec.small ? 1.0 : 1.25);
-    rec.label.visible = false;
-    house.residents.add(rec.id);
-    rec.where = 'home';
-  });
-}
-
-// midway = iba a casa y se ha puesto a trabajar: da la vuelta desde donde está
-function walkToWork(rec, entry, midway = false) {
-  const p = rec.person;
-  const house = houseFor(rec.id);
-  house.residents.delete(rec.id);
-  rec.goingHome = false;
-  const door = entry.b.door.clone().add(entry.b.group.position);
-  door.y = 0.26;
-  let route = city.walkRoute(door, entry.lot, house).reverse();
-  if (midway) {
-    const here = p.root.position;
-    let k = 0, bd = Infinity;
-    route.forEach((pt, i) => { const d = pt.distanceTo(here); if (d < bd) { bd = d; k = i; } });
-    route = [here.clone(), ...route.slice(k + 1)];
-  }
-  city.group.add(p.root);
-  p.root.position.copy(route[0]);
-  p.root.scale.setScalar(STREET_SCALE);
-  rec.where = 'street';
-  const base = p.walkSpeed;
-  const hurry = (summoned.get(rec.id) || 0) > Date.now();
-  if (hurry) p.walkSpeed = base * 5; // le has llamado: viene corriendo
-  streetLabel(rec, hurry ? ico('call', { size: 11 }) + ' viene corriendo' : 'vuelve al trabajo');
-  p.walkTo(route.slice(1), () => {
-    p.walkSpeed = base;
-    p.root.parent?.remove(p.root);
-    p.root.scale.setScalar(rec.small ? 1.0 : 1.25);
-    walkToDesk(rec, entry.b);
-  });
-}
-
-const STREET_SCALE = 2.2;
-function streetLabel(rec, text) {
-  rec.label.element.className = 'alabel street';
-  rec.label.element.innerHTML = `<i></i><em>${escapeHtml(agentName(rec.id))}</em><span>${text}</span>`;
-  rec.label.visible = !openId;
-}
-
-function makeAgentLabel(rec) {
-  const el = document.createElement('div');
-  el.className = 'alabel';
-  el.addEventListener('click', (e) => { e.stopPropagation(); openAgent(rec.id); });
-  const obj = new CSS2DObject(el);
-  obj.position.set(0, 2.0, 0);
-  obj.center.set(0.5, 1);
-  rec.person.root.add(obj);
-  return obj;
-}
-
-function updateAgentLabel(rec, a) {
-  const icon = { help: '!', done: '✓', working: '', idle: '' }[a.status] || '';
-  if (rec.where === 'street') return;
-  rec.label.element.className = `alabel ${a.status}${rec.small ? ' small' : ''}`;
-  const text = a.status === 'working' ? shortText(a.activity, rec.small ? 22 : 28) : STATUS_LABEL[a.status];
-  const who = rec.small ? '' : `<em>${escapeHtml(agentName(rec.id))}</em>`;
-  const subs = a.subagents?.length || 0;
-  rec.label.element.innerHTML = `${icon ? `<b>${icon}</b>` : '<i></i>'}${who}<span>${escapeHtml(text)}</span>${subs ? `<u title="Subagentes: una pantalla más cada uno">${ico('screen', { size: 11 })} ${subs}</u>` : ''}`;
-  rec.label.visible = openId === rec.projectId && (rec.where === 'office' || rec.where === 'walking');
-}
-
-function shortText(s, n) {
-  s = String(s || '').replace(/^Ha terminado: /, '✓ ');
-  return s.length > n ? s.slice(0, n - 1) + '…' : s;
-}
-
-function removeBuilding(id) {
-  const entry = buildings.get(id);
-  if (!entry) return;
-  if (openId === id) { openId = null; document.body.classList.remove('inside'); ui.renderPanel(null); }
-  scene.remove(entry.b.group);
-  disposeLabels(entry.b.group);
-  if (entry.basement) { scene.remove(entry.basement.group); entry.basement.dispose(); }
-  city.group.remove(entry.deco);
-  retire(entry.b.group); retire(entry.deco);
-  buildings.delete(id);
-  for (const rec of [...people.values()]) {
-    if (rec.projectId !== id) continue;
-    rec.person.root.parent?.remove(rec.person.root);
-    disposeLabels(rec.person.root);
-    for (const h of city.houses) h.residents.delete(rec.id);
-    people.delete(rec.id);
+function updateTags(projects) {
+  for (const p of projects) {
+    const e = zones.get(p.id);
+    if (!e) continue;
+    e.zone.project = p;
+    const c = { working: 0, help: 0, done: 0, idle: 0 };
+    for (const a of p.agents) if (a.status in c) c[a.status]++;
+    const chips = ['help', 'working', 'done', 'idle'].filter((s) => c[s]).map((s) => `<span class="chip ${s}">${c[s]}</span>`).join('');
+    const html = `${p.brain ? `<span class="bbrain" title="Tiene cerebro RSC">${ico('brain', { size: 12 })}</span>` : ''}<span class="bname">${escapeHtml(p.name)}</span>${p.loc ? `<span class="bloc">${fmtLoc(p.loc)}</span>` : ''}${chips}`;
+    if (e.html !== html) { e.html = html; e.tag.element.innerHTML = html; }
+    e.tag.element.style.setProperty('--c', '#' + new THREE.Color(e.zone.accent).getHexString());
+    e.tag.element.classList.toggle('alert', c.help > 0);
+    e.tag.visible = !openId && !play?.active;
   }
 }
+let areaT = 0;
+function updateAreaTags(dt) {
+  if ((areaT -= dt) > 0 || !hq) return;
+  areaT = 0.5;
+  const show = !openId && !play?.active;
+  const set = (t, html) => { t.visible = show; if (t.html !== html) { t.html = html; t.element.innerHTML = html; } };
+  const n = crew.inCafe();
+  set(areaTags.cafe, `${ico('coffee', { size: 13 })}<span class="bname">Café</span>${n ? `<span class="chip idle">${n}</span>` : ''}`);
+  set(areaTags.court, `${ico('ball', { size: 13 })}<span class="bname">Cancha</span><span class="bloc">${escapeHtml(hq.court.text)}</span>`);
+}
 
+let pendingKey = '', pendingAt = 0;
 function reconcile(state, firstLoad) {
   const projects = state.projects;
-  const n = gridFor(projects.length);
-  maxFloors = Math.max(0, ...projects.map((p) => p.floors ?? 0));
-  if (!city || forceRebuild || n > city.coreN || (n < city.coreN && state.filterChanged)) { forceRebuild = false; buildCity(n); firstLoad = true; }
-  // torres de proyectos que ya no están (filtrados u olvidados)
-  const ids = new Set(projects.map((p) => p.id));
-  for (const id of [...buildings.keys()]) if (!ids.has(id)) removeBuilding(id);
-  const seenAgents = new Set();
-  const takenLots = new Map([...buildings].map(([id, e]) => [id, e.lot]));
-
-  for (const project of projects) {
-    const entry = ensureBuilding(project, takenLots);
-    if (!entry) continue;
-    updateBuildingTag(entry, project);
-    const b = entry.b;
-    const flat = [];
-    for (const a of project.agents) flat.push({ ...a, small: false });
-    for (const a of flat) {
-      seenAgents.add(a.id);
-      let rec = people.get(a.id);
-      const action = poseFor(a);
-      if (!rec) {
-        const person = createPerson(a.id, a.provider, { small: a.small });
-        person.root.userData.agentId = a.id;
-        rec = { id: a.id, person, projectId: project.id, where: 'none', desk: null, action, small: a.small, status: a.status };
-        rec.label = makeAgentLabel(rec);
-        people.set(a.id, rec);
-        if (a.status === 'home') {
-          if (!a.small) houseFor(a.id).residents.add(a.id);
-          rec.where = 'home';
-        } else if (firstLoad || !rec.everSeen) {
-          const desk = freeDesk(b);
-          if (desk && firstLoad) seat(rec, b, desk);
-          else walkToDesk(rec, b);
-        }
-      } else if (rec.where === 'gone') {
-        // su edificio se ha reconstruido
-        if (a.status === 'home') { houseFor(a.id).residents.add(a.id); rec.where = 'home'; }
-        else { const desk = freeDesk(b); if (desk) seat(rec, b, desk); else walkToDesk(rec, b); }
-      }
-      rec.everSeen = true;
-      rec.action = action;
-      rec.agent = a;
-      // transiciones de estado
-      if (a.status === 'home' && (rec.where === 'office')) {
-        leaveOffice(rec, b, () => (a.small ? (rec.where = 'gone') : walkHome(rec, entry)));
-        rec.where = 'leaving';
-      } else if (a.status !== 'home' && rec.where === 'home') {
-        walkToWork(rec, entry);
-      } else if (a.status !== 'home' && rec.where === 'street' && rec.goingHome) {
-        walkToWork(rec, entry, true); // iba a casa y vuelve a trabajar: media vuelta
-      }
-      if (rec.where === 'office' && rec.desk && !killing.has(rec.id)) {
-        rec.person.setPose('sit', action);
-        rec.desk.setStatus(a.status === 'done' || a.status === 'help' || a.status === 'working' ? a.status : 'idle');
-      }
-      if (rec.status !== a.status && !firstLoad) {
-        if (a.status === 'help') ui.toast(`${project.name}: ${a.title || 'un agente'} necesita ayuda`, 'help');
-        else if (a.status === 'done' && rec.status === 'working') ui.toast(`${project.name}: ${a.title || 'un agente'} ha terminado`, 'done');
-      }
-      rec.status = a.status;
-      updateAgentLabel(rec, a);
-    }
-    // subagentes = pantallas extra en la mesa de su agente
-    for (const d of b.desks) {
-      const owner = d.takenBy && people.get(d.takenBy);
-      d.setSubs(owner && owner.where === 'office' && owner.desk === d && owner.status !== 'home' ? owner.agent?.subagents || [] : []);
-    }
+  // el plano: si cambia (proyecto nuevo, más mesas, mucho más código) se rehace la sede. Se espera a que
+  // los datos se asienten, y nunca mientras estás jugando dentro o en la sala de un cerebro
+  const key = layoutKey(projects.map((p) => ({ id: p.id, loc: p.loc, agents: p.agents.length, brain: !!p.brain })));
+  const now = performance.now();
+  if (key !== pendingKey) { pendingKey = key; pendingAt = now; }
+  // recién arrancado, el servidor aún cuenta líneas: se espera a tenerlas todas para no rehacer a cada rato
+  if (projects.some((p) => p.loc == null) && now < 60_000) pendingAt = now;
+  const settled = firstLoad || state.filterChanged || forceRebuild || !hq || now - pendingAt > 1500;
+  if (!hq || forceRebuild || (key !== hq.key && settled && !play?.active && !underground)) {
+    const cells = campusCells(layoutHQ(projects.map((p) => ({ id: p.id, loc: p.loc, agents: p.agents.length, brain: !!p.brain }))), LOT_STEP, ROAD);
+    const fresh = !city || forceRebuild || city.coreN !== cells.n || city.coreM !== cells.m;
+    if (fresh) buildCity(cells.n, cells.m);
+    forceRebuild = false;
+    if (openId && !projects.some((p) => p.id === openId)) { openId = null; document.body.classList.remove('inside'); ui.renderPanel(null); }
+    buildHQ(projects);
+    crew.resettle();
+    frameHome(fresh && !openId);
+    if (openId) enterZone(openId);
   }
-  // agentes que ya no están en la lista
-  for (const rec of people.values()) {
-    if (seenAgents.has(rec.id)) continue;
-    if (rec.where === 'office') {
-      const entry = buildings.get(rec.projectId);
-      rec.where = 'leaving';
-      leaveOffice(rec, entry.b, () => { disposeLabels(rec.person.root); people.delete(rec.id); });
-    } else if (rec.where === 'home') {
-      for (const h of city.houses) h.residents.delete(rec.id);
-      disposeLabels(rec.person.root);
-      people.delete(rec.id);
-    }
+  // avisos: quién acaba de pedir ayuda o de terminar
+  for (const p of projects) for (const a of p.agents) {
+    const was = crew.people.get(a.id)?.agent.status;
+    if (firstLoad || !was || was === a.status) continue;
+    const who = `${agentName(a.id)}${a.tag ? ` (${a.tag})` : ''} · ${p.name}`;
+    if (a.status === 'help') ui.toast(`${who}: necesita ayuda`, 'help', null, () => openAgent(a.id));
+    else if (a.status === 'done' && was === 'working') ui.toast(`${who}: ha terminado`, 'done', null, () => openAgent(a.id));
   }
-  // parques en los solares libres
-  const used = new Set([...buildings.values()].map((e) => lotIndexOf(e.lot)));
-  city.lots.forEach((lot, i) => {
-    if (!used.has(i) && !parks.has(i)) {
-      parks.set(i, city.parkLot(lot));
-    }
-  });
+  // los de un proyecto recién llegado esperan a que su zona exista
+  crew.sync(projects.filter((p) => zones.has(p.id)), { first: firstLoad, frozen: killing });
+  setUsedTags(projects.flatMap((p) => p.agents.map((a) => a.tag)));
+  updateTags(projects);
   for (const h of city.houses) h.winMat.emissiveIntensity = h.residents.size ? 1.4 : nightGlow * 0.5;
-  frameHome();
   ui.render(state, openId);
   if (underground) renderBrainPanel();
   else if (openId) ui.renderPanel(projects.find((p) => p.id === openId), state.now);
-  document.title = (state.projects.some((p) => p.agents.some((a) => a.status === 'help')) ? '(!) ' : '') + 'RSC City';
+  document.title = (projects.some((p) => p.agents.some((a) => a.status === 'help')) ? '(!) ' : '') + 'RSC City';
 }
 
+let hoverId = null;
 function highlight(agentId, on) {
-  const rec = people.get(agentId);
-  if (!rec) return;
-  rec.label.element.classList.toggle('hi', on);
-  rec.person.root.scale.setScalar((rec.small ? 1.0 : 1.25) * (on ? 1.18 : 1));
+  const rec = crew.people.get(String(agentId).split('/')[0]);
+  hoverId = on && rec ? rec.id : null;
+  if (rec) rec.person.root.scale.setScalar(1.25 * (on ? 1.2 : 1));
 }
 
 // ---------- cámara: entrar y salir ----------
@@ -902,22 +632,36 @@ function moveCamera(target, zoom, dur = 1.1) {
   }, { easing: ease.inOut });
 }
 
-function enterBuilding(id) {
-  const entry = buildings.get(id);
+let area = null; // 'cafe' | 'court': mirando una zona común
+function lookAt(rect, { h = 3, pad = 1.25, panel = false } = {}) {
+  const f = frameRect(rect, h);
+  const side = panel && innerWidth > 900 ? 380 : 0, left = !panel && innerWidth > 900 ? 290 : 0;
+  const usableW = Math.max(300, innerWidth - side - left), usableH = innerHeight - 170;
+  const need = Math.max((f.h / usableH) * innerHeight, (f.w / usableW) * innerHeight) * pad;
+  const zoom = THREE.MathUtils.clamp(viewSize / need, controls.minZoom, controls.maxZoom);
+  const px = viewSize / zoom / innerHeight;
+  // centrado en el hueco que dejan los paneles
+  f.c.addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), ((side - left) / 2) * px);
+  moveCamera(f.c, zoom);
+}
+
+function enterZone(id) {
+  const entry = zones.get(id);
   if (!entry) return;
-  if (openId && openId !== id) buildings.get(openId)?.b.close();
-  openId = id;
-  const b = entry.b;
-  const zoom = Math.min(controls.maxZoom, viewSize / (b.W * 1.2));
-  const target = new THREE.Vector3(entry.lot.x, b.officeY + 1, entry.lot.z);
-  // desplazar para que el edificio quede centrado en el hueco que deja el panel
-  const pxToWorld = viewSize / zoom / innerHeight;
-  const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
-  target.addScaledVector(right, (innerWidth > 900 ? 190 : 0) * pxToWorld);
-  moveCamera(target, zoom);
-  setTimeout(() => b.open(azIndex), 450);
+  if (openId && openId !== id) { const o = zones.get(openId); if (o) o.zone.halo.visible = false; }
+  openId = id; area = null;
+  entry.zone.halo.visible = true;
+  lookAt(entry.zone, { panel: true });
   document.body.classList.add('inside');
-  if (lastState) reconcile(lastState, false);
+  if (lastState) { updateTags(lastState.projects); ui.render(lastState, openId); ui.renderPanel(currentProject(), lastState.now); }
+}
+
+// el café o la cancha de cerca
+function focusArea(k) {
+  if (!hq) return;
+  if (openId) exitZone(true);
+  area = k;
+  lookAt(k === 'cafe' ? hq.cafe : hq.courtArea, { pad: 1.1 });
 }
 
 // ---------- sótano: el cerebro ----------
@@ -937,7 +681,7 @@ function currentProject() {
 }
 
 function renderBrainPanel() {
-  const entry = buildings.get(openId);
+  const entry = zones.get(openId);
   ui.renderBrain(currentProject(), entry?.basement?.stats(), hoveredNote);
 }
 
@@ -956,17 +700,17 @@ async function loadGraph(entry, project) {
 }
 
 function enterBasement() {
-  const entry = buildings.get(openId);
-  if (!entry?.basement || underground) return;
-  const project = currentProject();
+  const entry = zones.get(openId), project = currentProject();
+  if (!entry || !project?.brain || underground) return;
+  ensureBasement(entry, project);
   fade(() => {
     underground = true;
     document.body.classList.add('underground');
     city.group.visible = false;
-    for (const e of buildings.values()) e.b.group.visible = false;
+    hq.group.visible = false;
     entry.basement.group.visible = true;
     entry.basement.setCut(FRONT[azIndex], 1);
-    controls.target.set(entry.lot.x, 0.26 - entry.basement.H * 0.55, entry.lot.z);
+    controls.target.set(entry.zone.x, 0.26 - entry.basement.H * 0.55, entry.zone.z);
     camera.zoom = Math.min(controls.maxZoom, viewSize / (entry.basement.inner * 1.35));
     const pxToWorld = viewSize / camera.zoom / innerHeight;
     controls.target.addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), (innerWidth > 900 ? 190 : 0) * pxToWorld);
@@ -979,23 +723,15 @@ function enterBasement() {
 
 function exitBasement(then) {
   if (!underground) return then?.();
-  const entry = buildings.get(openId);
+  const entry = zones.get(openId);
   fade(() => {
     underground = false;
     hoveredNote = null;
     document.body.classList.remove('underground');
     city.group.visible = true;
-    for (const e of buildings.values()) e.b.group.visible = true;
+    hq.group.visible = true;
     if (entry?.basement) entry.basement.group.visible = false;
-    if (entry) {
-      const zoom = Math.min(controls.maxZoom, viewSize / (entry.b.W * 1.2));
-      const target = new THREE.Vector3(entry.lot.x, entry.b.officeY + 1, entry.lot.z);
-      target.addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), (innerWidth > 900 ? 190 : 0) * (viewSize / zoom / innerHeight));
-      controls.target.copy(target);
-      camera.zoom = zoom;
-      camera.updateProjectionMatrix();
-      placeCamera();
-    }
+    if (openId && !then) enterZone(openId);
     if (lastState) reconcile(lastState, false);
     then?.();
   });
@@ -1020,16 +756,17 @@ function demoBrain(project) {
   return { notes, links };
 }
 
-function exitBuilding() {
-  if (!openId) return;
-  if (underground) return exitBasement(() => exitBuilding());
-  const entry = buildings.get(openId);
-  openId = null;
-  entry?.b.close();
-  moveCamera(homeTarget.clone(), 1, 1.0);
+// keep: la cámara no vuelve a la vista general (vas a otra parte)
+function exitZone(keep = false) {
+  if (!openId && !area) return;
+  if (underground) return exitBasement(() => exitZone(keep));
+  const entry = zones.get(openId);
+  if (entry) entry.zone.halo.visible = false;
+  openId = null; area = null;
+  if (!keep) moveCamera(homeTarget.clone(), 1, 1.0);
   document.body.classList.remove('inside');
   ui.renderPanel(null);
-  if (lastState) reconcile(lastState, false);
+  if (lastState) { updateTags(lastState.projects); ui.render(lastState, null); }
 }
 
 function rotateCamera(dir) {
@@ -1038,27 +775,32 @@ function rotateCamera(dir) {
   const to = Math.PI / 4 + azIndex * (Math.PI / 2);
   let delta = to - from;
   delta = Math.atan2(Math.sin(delta), Math.cos(delta));
-  tween(0.7, (e) => { az = from + delta * e; placeCamera(); }, { easing: ease.inOut });
-  if (underground) buildings.get(openId)?.basement?.setCut(FRONT[azIndex], 1);
-  else if (openId) {
-    const b = buildings.get(openId).b;
-    b.close(() => { if (openId) b.open(azIndex); });
-  }
+  hq?.setCut(azIndex);
+  if (hq) placeTags();
+  if (underground) zones.get(openId)?.basement?.setCut(FRONT[azIndex], 1);
+  tween(0.7, (e) => { az = from + delta * e; placeCamera(); }, {
+    easing: ease.inOut,
+    onDone: () => { if (underground) return; if (openId) enterZone(openId); else if (area) focusArea(area); else if (Math.abs(camera.zoom - 1) < 0.02) frameHome(true); else frameHome(); },
+  });
 }
 
 addEventListener('keydown', (e) => {
-  if (play?.active) { if (e.key === 'Escape' || e.key === 'g' || e.key === 'G') play.stop(); return; }
+  if (play?.active) {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.key !== 'Escape') return;
+    if (e.key === 'Escape') { if (!closeTagEditor() && !closeModal()) play.stop(); } else if ((e.key === 'g' || e.key === 'G') && !modalOpen()) play.stop();
+    return;
+  }
   if ((e.key === 'g' || e.key === 'G') && !modalOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { togglePlay(); return; }
-  if (e.key === 'Escape') { if (closeModal()) return; if (underground) exitBasement(); else exitBuilding(); return; }
+  if (e.key === 'Escape') { if (closeTagEditor() || closeModal()) return; if (underground) exitBasement(); else exitZone(); return; }
   if (modalOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (e.key === 'p' || e.key === 'P') showProjects();
   if (e.key === 'q' || e.key === 'Q') rotateCamera(-1);
   if (e.key === 'e' || e.key === 'E') rotateCamera(1);
-  if ((e.key === 'l' || e.key === 'L') && openId && !underground) whip.setOn(!whip.on);
-  if ((e.key === 'k' || e.key === 'K') && openId && !underground) kill.setOn(!kill.on);
+  if ((e.key === 'l' || e.key === 'L') && !underground) whip.setOn(!whip.on);
+  if ((e.key === 'k' || e.key === 'K') && !underground) kill.setOn(!kill.on);
 });
 
-// clic en un edificio
+// clic: primero la gente, luego los cerebros, luego la zona del suelo
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 let downAt = null;
@@ -1066,40 +808,42 @@ labels.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, 
 labels.domElement.addEventListener('pointerup', (e) => {
   if (play?.active) return;
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
-  if (e.target.closest?.('.alabel, .btag')) return;
+  downAt = null;
+  if (e.target.closest?.('.aanchor, .btag')) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   if (underground) {
-    const entry = buildings.get(openId);
+    const entry = zones.get(openId);
     const note = entry?.basement?.pick(ray);
     if (note) openNoteModal(currentProject(), note.id, { demo: DEMO, graph: entry.graphData });
     return;
   }
-  if (openId) {
-    // clic en una persona de la oficina abierta: hablar con ella
-    const roots = [...people.values()].filter((r) => r.projectId === openId && r.person.root.visible && r.where !== 'home').map((r) => r.person.root);
-    for (const h of ray.intersectObjects(roots, true)) {
-      let o = h.object;
-      while (o && !o.userData.agentId) o = o.parent;
-      if (o) { if (kill.on) killAgent(o.userData.agentId); else if (whip.on) whipAgent(o.userData.agentId); else openAgent(o.userData.agentId); return; }
-    }
-  }
-  const hits = ray.intersectObjects([...buildings.values()].map((x) => x.b.group), true);
-  for (const h of hits) {
+  if (!hq) return;
+  const roots = [...crew.people.values()].filter((r) => r.person.root.visible).map((r) => r.person.root);
+  for (const h of ray.intersectObjects(roots, true)) {
     let o = h.object;
-    while (o && !o.userData.projectId) o = o.parent;
-    if (o) {
-      if (openId !== o.userData.projectId) enterBuilding(o.userData.projectId);
-      return;
-    }
+    while (o && !o.userData.agentId) o = o.parent;
+    if (o) { const id = o.userData.agentId; if (kill.on) killAgent(id); else if (whip.on) whipAgent(id); else openAgent(id); return; }
   }
-  if (openId) exitBuilding();
+  const holo = [];
+  hq.group.traverse((o) => { if (o.userData.brainOf) holo.push(o); });
+  const bh = ray.intersectObjects(holo, false)[0];
+  if (bh) { const id = bh.object.userData.brainOf; if (openId === id) enterBasement(); else { enterZone(id); setTimeout(() => { if (openId === id) enterBasement(); }, 1150); } return; }
+  const at = floorPoint();
+  const zone = at && hq.zoneAt(at.x, at.z);
+  if (zone) { if (openId !== zone.id) enterZone(zone.id); return; }
+  const inRect = (r) => at && at.x > r.minX && at.x < r.maxX && at.z > r.minZ && at.z < r.maxZ;
+  for (const [k, r] of [['cafe', hq.cafe], ['court', hq.courtArea]]) if (inRect(r)) { if (area !== k) focusArea(k); return; }
+  exitZone();
 });
+// dónde toca el suelo de la sede el rayo del ratón
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLOOR_Y);
+const floorPoint = () => ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
 
 // notas del cerebro bajo el ratón
 labels.domElement.addEventListener('pointermove', (e) => {
   if (!underground) return;
-  const entry = buildings.get(openId);
+  const entry = zones.get(openId);
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const note = entry?.basement?.pick(ray);
@@ -1114,7 +858,7 @@ function hourNow() {
   return d.getHours() + d.getMinutes() / 60;
 }
 
-// de noche: menos sol, cielo oscuro y ventanas encendidas (torres, bloques y casas). En el espacio
+// de noche: menos sol, cielo oscuro y ventanas encendidas (la sede, los bloques y las casas). En el espacio
 // la luz es constante. ?hour=22 fuerza una hora.
 let nightGlow = 0; // 0 = día, 1 = noche cerrada
 const baseLights = { sun: sun.intensity, hemi: hemi.intensity, rim: rim.intensity };
@@ -1135,7 +879,7 @@ function applyDaylight() {
 function applyWindows() {
   const k = nightGlow;
   const lit = new Set(city?.lit || []);
-  for (const { b } of buildings.values()) for (const m of b.windowsLit) lit.add(m);
+  if (hq) { lit.add(hq.glassMat); hq.setNight(k); }
   for (const m of lit) {
     if (!m.emissive) continue;
     m.userData.dayEI ??= m.emissiveIntensity;
@@ -1159,16 +903,19 @@ function frame() {
   // sombras: siguen a lo que miras (en el modo juego, las mueve play.js)
   if (!play?.active && city) aimShadows(controls.target, THREE.MathUtils.clamp((viewSize / camera.zoom) * 0.8, 40, city.size * 0.75));
   tickScreens(dt);
-  for (const rec of people.values()) rec.person.update(dt, t);
-  if (underground) buildings.get(openId)?.basement?.update(dt, t);
-  for (const { b, alert } of buildings.values()) {
-    const pulse = alert ? 0.8 + Math.sin(t * 6) * 0.7 : 1.1;
-    b.beaconMat.emissiveIntensity = pulse;
+  if (hq) {
+    crew.update(dt, t, killing);
+    const spots = crew.spots;
+    if (play?.active && play.position) spots.push(play.position);
+    hq.update(dt, t, spots);
+    updateAreaTags(dt);
+    crew.updateLabels(dt, { camera: play?.active ? play.camera : camera, open: play?.active ? null : openId, hidden: underground || !!play?.away, eye: play?.active ? play.camera.position : null, hover: hoverId, tags: !!play?.active || !!openId || camera.zoom > 1.45, signs: signTags });
   }
+  if (underground) zones.get(openId)?.basement?.update(dt, t);
   if (!play?.active) backdrop.update(dt, camera.zoom, viewSize / 2);
   whip.update(dt);
   kill.update(dt);
-  const whipShow = !!openId && !underground && !play?.active;
+  const whipShow = !!hq && !underground && !play?.active;
   if (whipShow !== whipShown) { whipShown = whipShow; whip.shown(whipShow); kill.shown(whipShow); }
   composer.render();
   labels.render(scene, play?.active ? play.camera : camera);
@@ -1176,14 +923,13 @@ function frame() {
 }
 
 // ---------- datos ----------
-let first = true, buildingsBuilt = -1;
+let first = true;
 function onState(state) {
   lastRaw = state;
   for (const [id, until] of summoned) if (until < Date.now()) summoned.delete(id);
   state = applyOverrides(state);
   lastState = state;
   reconcile(state, first);
-  if (first || buildingsBuilt !== buildings.size) { buildingsBuilt = buildings.size; applyDaylight(); }
   if (first) {
     setInterval(applyDaylight, 60_000);
     ui.ready();
@@ -1199,18 +945,26 @@ function connect() {
   es.onopen = () => ui.offline(false);
 }
 
+crew = createCrew({ scene, getHQ: () => hq, getCity: () => city, onAgent: (id) => openAgent(id), called: (id) => (summoned.get(id) || 0) > Date.now(), demo: DEMO });
 play = createPlay({
   scene, renderPass, labels: labels.domElement, backdrop, orthoCamera: camera, T,
   renderer, bloom, hemi, rim, sun, // el Páramo cambia exposición, bloom y luces (y las devuelve al volver)
-  getCity: () => city, getBuildings: () => buildings, getParks: () => parks,
-  onStart: () => { controls.enabled = false; city?.life?.setPlay(true); },
-  onStop: () => { controls.enabled = true; city?.life?.setPlay(false); placeCamera(); },
-  onEnterBuilding: (id) => enterBuilding(id),
-  getAgents: streetAgents,
-  // dentro de una empresa en el modo juego: los agentes de su oficina y el latigazo desde tu mano
-  getOfficeAgents: (pid) => [...people.values()].filter((r) => r.projectId === pid && ['office', 'walking'].includes(r.where) && !r.small && r.person.root.visible).map((r) => ({ id: r.id, person: r.person })),
+  getCity: () => city, getHQ: () => hq, isBlocked: () => modalOpen() || !!document.querySelector('.tagpop'),
+  onStart: () => { controls.enabled = false; city?.life?.setPlay(true); hq?.setCut(null); hq?.setRoof(false); if (lastState) updateTags(lastState.projects); },
+  onStop: () => { controls.enabled = true; city?.life?.setPlay(false); hq?.setCut(azIndex); hq?.setRoof(true); placeCamera(); if (lastState) updateTags(lastState.projects); },
+  getAgents: playAgents,
+  onTalk: (id) => openAgent(id),
   onWhipAgent: (id, hand) => whipAgent(id, { from: hand }),
-  onKillAgent: async (a) => { const gone = await confirmDelete(a); if (gone) refreshView(); return gone; },
+  onKillAgent: async (a) => {
+    const f = findAgent(a.id);
+    if (!f || killing.has(a.id)) return false;
+    killing.add(a.id);
+    const gone = await confirmDelete(f.agent);
+    if (!gone) a.person.restore?.();
+    killing.delete(a.id);
+    refreshView();
+    return gone;
+  },
 });
 resize();
 loadPeople().then(connect, (e) => console.error('No se han podido cargar los personajes', e)); // los muñecos 3D, antes que nadie
@@ -1225,4 +979,4 @@ function fmtLoc(n) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-window.__rscCity = { sendHome, enterBasement, get renderer() { return renderer; }, get scene() { return scene; }, get city() { return city; }, renderInfo: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, life: city?.life?.count }), whip: () => whip, whipAgent, killAgent, state: () => lastState, enterBuilding, exitBuilding, rotateCamera, buildings, people, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: buildings.get(openId)?.graphData }) };
+window.__rscCity = { sendHome, enterBasement, get renderer() { return renderer; }, get scene() { return scene; }, get city() { return city; }, renderInfo: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, life: city?.life?.count }), whip: () => whip, whipAgent, killAgent, state: () => lastState, enterZone, exitZone, focusArea, rotateCamera, zones, get hq() { return hq; }, get crew() { return crew; }, camera, controls, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: zones.get(openId)?.graphData }) };

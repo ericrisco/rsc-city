@@ -6,27 +6,24 @@ import { T } from './theme.js';
 import { buildDistrict, planDistricts } from './districts.js';
 import { createLife } from './life.js';
 import { freeCpu } from './gpu.js';
-import { mergeStatic, mergeExceptAnimated, consolidate } from './merge.js';
+import { mergeStatic, consolidate } from './merge.js';
 
 export const LOT = 22;
 export const ROAD = 6;
 export const P = LOT + ROAD;
 const SIDE = 3.4; // distancia del eje de la calle a la acera por la que se camina
 
-export function gridFor(count) {
-  return Math.max(3, Math.ceil(Math.sqrt(count + 2)));
-}
-
-// Extra: anillos de barrios alrededor de las torres de los proyectos (centro, bloques, afueras)
+// Anillos de barrios alrededor del campus (lo bajo cerca, los rascacielos lejos: que nada lo tape)
 export function ringsFor(n) {
   return n >= 6 ? 2 : 3;
 }
 
-// n = columnas de solares de los proyectos (su rejilla, como antes). Alrededor van E anillos de
-// barrios: la ciudad entera tiene N × M solares y las calles, el tráfico y la gente la recorren toda.
-export function createCity(n, { maxFloors = 6 } = {}) {
+// El campus de la sede ocupa n × m solares seguidos, sin calles por dentro; debajo va la fila de casas
+// de los agentes y, alrededor, E anillos de barrios. Las calles, el tráfico y la gente lo rodean.
+export function createCity(n, m) {
+  const maxFloors = 24;
   const E = ringsFor(n);
-  const coreM = n + 1; // la última fila de los proyectos es el barrio de casas de los agentes
+  const coreM = m + 1; // la última fila es el barrio de casas de los agentes
   const N = n + 2 * E, M = coreM + 2 * E;
   const group = new THREE.Group();
   const r = rng(1234 + n);
@@ -38,9 +35,12 @@ export function createCity(n, { maxFloors = 6 } = {}) {
   const roadZ = (k) => (k - M / 2) * P;
   const margin = 7;
   const sw = W + margin * 2, sd = D + margin * 2;
+  const campus = { minX: roadX(E) + ROAD / 2, maxX: roadX(E + n) - ROAD / 2, minZ: roadZ(E) + ROAD / 2, maxZ: roadZ(E + m) - ROAD / 2 };
+  // cruces que se ha comido el campus: por ahí no pasan coches ni hay farolas
+  const skipNode = (a, b) => a > E && a < E + n && b > E && b < E + m;
   const obstacles = []; // cajas y círculos fijos de los barrios (colisiones del modo juego)
   const life = { seats: [], spots: [], vendors: [], stops: [], lit: new Set(), litLocal: [], pitch: null };
-  const ctx = { group, r, animated, n: N, m: M, W, D, sw, sd, margin, lotX, lotZ, roadX, roadZ, LOT, ROAD, P, obstacles, maxFloors };
+  const ctx = { group, r, animated, n: N, m: M, W, D, sw, sd, margin, lotX, lotZ, roadX, roadZ, LOT, ROAD, P, obstacles, maxFloors, skipNode };
   const houseRow = E + coreM - 1;
   const inCore = (i, j) => i >= E && i < E + n && j >= E && j < E + coreM;
   const ringOf = (i, j) => Math.max(E - i, i - (E + n - 1), E - j, j - (E + coreM - 1), 0);
@@ -58,7 +58,7 @@ export function createCity(n, { maxFloors = 6 } = {}) {
   };
   bake(() => {
     T.roads(ctx);
-    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) T.lot(ctx, lotX(i), lotZ(j), inCore(i, j) && j === houseRow);
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) if (!inCore(i, j) || j === houseRow) T.lot(ctx, lotX(i), lotZ(j), inCore(i, j) && j === houseRow);
   });
   const lamps = bake(() => T.lamps(ctx) || []);
   T.boundary?.(ctx); // borde de la ciudad: no se sale (muralla, malecón, campo de fuerza, cresta de rocas)
@@ -95,7 +95,8 @@ export function createCity(n, { maxFloors = 6 } = {}) {
   for (let c = 0; c < nCars; c++) {
     const car = T.vehicle(r);
     group.add(car);
-    const a = Math.floor(r() * (N + 1)), b = Math.floor(r() * (M + 1));
+    let a, b;
+    do { a = Math.floor(r() * (N + 1)); b = Math.floor(r() * (M + 1)); } while (skipNode(a, b));
     cars.push({ mesh: car, from: [a, b], pts: null, speed: (T.vehicleSpeed ?? 9) * (0.75 + r() * 0.5), bob: r() * 10 });
   }
   function neighbors([a, b]) {
@@ -104,7 +105,7 @@ export function createCity(n, { maxFloors = 6 } = {}) {
     if (a < N) out.push([a + 1, b]);
     if (b > 0) out.push([a, b - 1]);
     if (b < M) out.push([a, b + 1]);
-    return out;
+    return out.filter(([x, z]) => !skipNode(x, z));
   }
   const LANE = 1.4;
   function planCar(car, prevDir) {
@@ -171,8 +172,9 @@ export function createCity(n, { maxFloors = 6 } = {}) {
   function releaseCar(car) {
     car.driven = false;
     const p = car.mesh.position;
-    const a = Math.max(0, Math.min(N, Math.round(p.x / P + N / 2)));
+    let a = Math.max(0, Math.min(N, Math.round(p.x / P + N / 2)));
     const b = Math.max(0, Math.min(M, Math.round(p.z / P + M / 2)));
+    if (skipNode(a, b)) a = p.x < 0 ? E : E + n; // lo has dejado dentro del campus: sale por el lado más cercano
     car.from = [a, b];
     car.prev = null;
     car.mesh.userData.placed = false;
@@ -180,46 +182,28 @@ export function createCity(n, { maxFloors = 6 } = {}) {
     planCar(car, null);
   }
 
-  // --- solares para proyectos: del centro hacia fuera ---
-  const lots = [];
-  for (let i = E; i < E + n; i++) for (let j = E; j < houseRow; j++) lots.push({ i, j, x: lotX(i), z: lotZ(j) });
-  const cz0 = lotZ(E) + ((coreM - 2) * P) / 2;
-  lots.sort((a, b) => Math.hypot(a.x, a.z - cz0) - Math.hypot(b.x, b.z - cz0));
-
-  function walkRoute(fromDoor, lot, house) {
-    const zs = lot.z + P / 2 - SIDE;
-    const xv = lot.x - P / 2 + SIDE;
+  // de la verja del campus a una casa, por las aceras
+  function homeRoute(gate, house) {
+    const col = Math.round((house.door.x - lotX(0)) / P);
+    const xv = lotX(col) + (gate.x < lotX(col) ? -1 : 1) * (P / 2 - SIDE);
+    const zs = roadZ(E + m) - SIDE;
     return [
-      fromDoor.clone(),
-      new THREE.Vector3(fromDoor.x, 0.26, zs),
-      new THREE.Vector3(xv, 0.26, zs),
-      new THREE.Vector3(xv, 0.26, house.walkZ),
-      new THREE.Vector3(house.door.x, 0.26, house.walkZ),
+      new THREE.Vector3(gate.x, 0.26, zs), new THREE.Vector3(xv, 0.26, zs),
+      new THREE.Vector3(xv, 0.26, house.walkZ), new THREE.Vector3(house.door.x, 0.26, house.walkZ),
       house.door.clone(),
     ];
   }
 
   // --- la vida de la calle: peatones, bancos, corrillos, perros, bicis, autobús, pájaros… ---
   const city = {
-    group, n: N, m: M, coreN: n, E, lots, houses, lamps, cars, updateCars, walkRoute, releaseCar, animated, obstacles,
+    group, n: N, m: M, coreN: n, coreM: m, E, houses, lamps, cars, updateCars, homeRoute, releaseCar, campus, skipNode, animated, obstacles,
     size: Math.max(sw, sd), sw, sd, W, D, roadX, roadZ, lotX, lotZ, SIDE, lit: life.lit,
-    // la zona de las torres de los proyectos (para encuadrar la cámara)
+    // ¿ese punto de acera cae dentro del campus?
+    inCampus: (x, z) => x > campus.minX + 1 && x < campus.maxX - 1 && z > campus.minZ + 1 && z < campus.maxZ - 1,
+    // el campus y las casas (el autobús da la vuelta por fuera)
     core: { minX: roadX(E), maxX: roadX(E + n), minZ: roadZ(E), maxZ: roadZ(E + coreM) },
-    parkLot(lot) {
-      const n0 = animated.length;
-      const g = T.facility(lot, r, parkCount++, animated);
-      group.add(g);
-      mergeExceptAnimated(g, animated.slice(n0));
-      freeCpu(g);
-      return g;
-    },
   };
-  let parkCount = 0;
   city.life = createLife(city, ctx, life);
   freeCpu(group); // lo fijo ya fusionado: fuera la copia de la RAM en cuanto suba a la gráfica
   return city;
-}
-
-export function decorateLot(group, lot, W, r) {
-  return T.decorateLot(group, lot, W, r);
 }

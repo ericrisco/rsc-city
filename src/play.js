@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createPerson } from './person.js';
-import { createStreetAgents } from './play/agents.js';
+import { createPlayAgents } from './play/agents.js';
 import { gatherResources, disposeResources } from './gpu.js';
 import { openCustomizer, loadPlayerLook } from './customizer.js';
 import { rng, pick, ease } from './kit.js';
 import { icon } from './icons.js';
 import { createPolice } from './play/police.js';
 import { createRaiders, GANGS } from './play/raiders.js';
+import { FLOOR_Y } from './hq/index.js';
 import { openParamo } from './play/paramo.js';
 import { makeKatana, slashTrail, cutPerson } from './play/katana.js';
 import { createWeapons } from './play/weapons.js';
@@ -17,22 +18,21 @@ import { createWeapons } from './play/weapons.js';
 const SHIRTS = [0xe07a5f, 0x3d5a80, 0x81b29a, 0xf2cc8f, 0x9b5de5, 0xf15bb5, 0x00bbf9, 0xfee440, 0x8d99ae, 0xef476f];
 const WALK = 4.2, RUN = 8.5, JUMP = 7, G = 24;
 const PLAYER_R = 0.45;
+const escHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 // bandas del páramo: solo en el estilo «wasteland» (allí no hay policía). ?raiders=1 las fuerza en cualquier estilo (pruebas)
 const RAIDERS_FLAG = typeof location !== 'undefined' && new URLSearchParams(location.search).get('raiders') === '1';
 
-export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getBuildings, getParks, T, onStart, onStop, onEnterBuilding, getAgents = () => [], onKillAgent = null, getOfficeAgents = () => [], onWhipAgent = null, renderer = null, bloom = null, hemi = null, rim = null, sun: sunLight = null }) {
+export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getHQ, T, onStart, onStop, isBlocked = () => false, getAgents = () => [], onKillAgent = null, onTalk = null, onWhipAgent = null, renderer = null, bloom = null, hemi = null, rim = null, sun: sunLight = null }) {
   const cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 9000);
   scene.add(cam);
   const r = rng(99);
-  // los agentes bajan a la calle; al matar a uno se pausa el juego mientras decides
+  // al matar a un agente se pausa el juego mientras decides si lo eliminas de verdad
   let paused = false;
-  const streetAgents = createStreetAgents({ scene, r, getAgents, getBuildings: () => buildingsNow(), onKilled: async (s) => {
-    if (!onKillAgent) { streetAgents.resolve(s, false); return; }
+  const agents = createPlayAgents({ getAgents: () => (realm ? [] : getAgents()), onKilled: async (a) => {
+    if (!onKillAgent) { a.person.restore?.(); return; }
     paused = true; keys.clear();
-    let gone = false;
-    try { gone = await onKillAgent(s.agent); } catch { gone = false; }
+    try { await onKillAgent(a); } catch { a.person.restore?.(); }
     paused = false;
-    if (active) streetAgents.resolve(s, gone);
   } });
   const keys = new Set();
   let active = false;
@@ -53,9 +53,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const cityT = T; // el estilo de la ciudad (en el Páramo, T pasa a ser el tema del Páramo)
   let realm = null;
   const gangsOn = () => !!realm || RAIDERS_FLAG;
-  const NO_LOTS = new Map();
-  const buildingsNow = () => (realm ? NO_LOTS : getBuildings());
-  const parksNow = () => (realm ? NO_LOTS : getParks());
+  const hqNow = () => (realm ? null : getHQ());
+  // ¿estás dentro de la sede? Allí el techo se abre y la cámara no se sale por las paredes
+  const indoors = () => { const q = hqNow(); return !!q && !!player && !car && q.inside(player.pos.x, player.pos.z); };
+  let roofOpen = false;
   let raiders = null, lastGang = -1, lastGangAt = -10, shownGangs = -1; // quién te ha dado el último golpe
   let katana = null, armed = false, slashCd = 0; // katana en la mano
   let gunOut = false, gunCd = 0, mouseFire = false; // pistola a pie
@@ -71,8 +72,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // su propio mundo (relieve, obstáculos, agua). world = el del Páramo o null
   let world = null, sun = null, sunOff = null, sunHome = null, shadowHome = null;
   // altura del suelo para ti (en la ciudad, la acera) y para un vehículo
-  let office = null; // dentro de una empresa con tu muñeco (ver enterOffice)
-  const groundY = (x, z) => (office ? office.floorY : world ? world.heightAt(x, z) : 0.26);
+  const groundY = (x, z) => (world ? world.heightAt(x, z) : hqNow()?.inside(x, z) ? FLOOR_Y : 0.26);
   const carY = (x, z) => (world ? world.heightAt(x, z) + ((T.vehicleY ?? 0.3) - 0.1) : (T.vehicleY ?? 0.3));
   // en el Páramo: ¿se puede pisar? (agua y vacío no)
   const blocked = (x, z) => !!world && /^(water|void)$/.test(world.surfaceAt(x, z));
@@ -98,7 +98,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse</span>
         <span><kbd>⇧</kbd> correr</span><span><kbd>Espacio</kbd> saltar · freno de mano</span>
         <span><kbd>F</kbd> subir / bajar</span><span><kbd>Q</kbd> katana / pistola / nada</span><span><kbd>Clic</kbd> cortar o disparar hacia el puntero</span>
-        <span><kbd>⇧</kbd> en coche: turbo · <kbd>H</kbd> claxon</span><span><kbd>J</kbd> ametralladora · <kbd>K</kbd> cañón</span><span><kbd>C</kbd> personalizar tu muñeco</span><span><kbd>Enter</kbd> en una puerta: subir a la empresa · dentro, clic o <kbd>E</kbd>: latigazo</span><span><kbd>Ratón</kbd> apuntar · arrastrar con clic derecho: girar cámara</span><span><kbd>M</kbd> sonido</span><span><kbd>N</kbd> Páramo / ciudad</span><span><kbd>Esc</kbd> salir</span>
+        <span><kbd>⇧</kbd> en coche: turbo · <kbd>H</kbd> claxon</span><span><kbd>J</kbd> ametralladora · <kbd>K</kbd> cañón</span><span><kbd>C</kbd> personalizar tu muñeco</span><span><kbd>Enter</kbd> junto a un agente: hablar con él · <kbd>L</kbd> latigazo</span><span><kbd>Ratón</kbd> apuntar · arrastrar con clic derecho: girar cámara</span><span><kbd>M</kbd> sonido</span><span><kbd>N</kbd> Páramo / ciudad</span><span><kbd>Esc</kbd> salir</span>
       </div>
       <canvas class="hmini" width="220" height="220"></canvas>
       <div class="hflash"></div>
@@ -161,18 +161,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (!world) colliders.push({ minX: W2, maxX: W2 + walls, minZ: -D2 - walls, maxZ: D2 + walls, edge: true });
     if (!world) colliders.push({ minX: -W2, maxX: W2, minZ: -D2 - walls, maxZ: -D2, edge: true });
     if (!world) colliders.push({ minX: -W2, maxX: W2, minZ: D2, maxZ: D2 + walls, edge: true });
-    for (const [, e] of buildingsNow()) {
-      const h = e.b.W / 2 + 0.35;
-      colliders.push({ minX: e.lot.x - h, maxX: e.lot.x + h, minZ: e.lot.z - h, maxZ: e.lot.z + h, building: e });
-    }
+    for (const c of hqNow()?.colliders || []) colliders.push(c); // paredes, mesas, mamparas y la cancha
     for (const h of city.houses) {
       const p = h.group.position;
       colliders.push({ minX: p.x - 2.9, maxX: p.x + 2.9, minZ: p.z - 2.9, maxZ: p.z + 2.9 });
-    }
-    for (const [, g] of parksNow()) {
-      if (!g) continue;
-      const p = g.position;
-      colliders.push({ circle: true, x: p.x, z: p.z, r: 7.4 });
     }
     // edificios, gradas, puestos y pilares de los barrios (h = altura, para disparos y cámara)
     if (!realm) for (const o of city.obstacles || []) colliders.push({ ...o });
@@ -226,10 +218,12 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     for (let k = 0; k <= city.n; k++) LX.push(city.roadX(k) - city.SIDE, city.roadX(k) + city.SIDE);
     for (let k = 0; k <= city.m; k++) LZ.push(city.roadZ(k) - city.SIDE, city.roadZ(k) + city.SIDE);
   }
+  const offLimits = (ix, iz) => !!city.inCampus?.(LX[ix], LZ[iz]); // el campus se rodea
   const nodePos = (ix, iz) => new THREE.Vector3(LX[ix], realm ? groundY(LX[ix], LZ[iz]) : 0.26, LZ[iz]);
 
   function spawnPed(ped) {
-    const ix = Math.floor(r() * LX.length), iz = Math.floor(r() * LZ.length);
+    let ix, iz;
+    do { ix = Math.floor(r() * LX.length); iz = Math.floor(r() * LZ.length); } while (offLimits(ix, iz));
     ped.ix = ix; ped.iz = iz;
     ped.person.root.position.copy(nodePos(ix, iz));
     ped.person.root.rotation.set(0, 0, 0);
@@ -247,7 +241,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (ped.ix < LX.length - 1) opts.push([ped.ix + 1, ped.iz]);
     if (ped.iz > 0) opts.push([ped.ix, ped.iz - 1]);
     if (ped.iz < LZ.length - 1) opts.push([ped.ix, ped.iz + 1]);
-    const [ix, iz] = pick(opts, r);
+    const [ix, iz] = pick(opts.filter(([x, z]) => !offLimits(x, z)), r) || [ped.ix, ped.iz];
     ped.ix = ix; ped.iz = iz;
     ped.target = nodePos(ix, iz);
   }
@@ -332,7 +326,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     katana = makeKatana();
     armed = false; gunOut = false; mouseFire = false;
     setupSession();
-    hint(gangsOn() ? 'Tres bandas se matan entre ellas y, si te acercas o les disparas, irán a por ti. Recoge el botín que sueltan.' : `Camina hasta un vehículo y pulsa <kbd>F</kbd>. <kbd>Q</kbd> saca la katana. <kbd>N</kbd> viaja al Páramo.`);
+    hint(gangsOn() ? 'Tres bandas se matan entre ellas y, si te acercas o les disparas, irán a por ti. Recoge el botín que sueltan.' : `Entra en la sede por la puerta de enfrente: con <kbd>Enter</kbd> hablas con tus agentes. O súbete a un vehículo con <kbd>F</kbd>.`);
     setTimeout(() => hint(''), 6000);
     if (opts.world === 'wasteland') travel(); // para el botón «Jugar en el Páramo» de la interfaz
   }
@@ -353,12 +347,12 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     buildColliders();
     sidewalks();
     makePeds();
-    if (!realm) streetAgents.spawn();
     spawnPoint(player.pos);
     player.vel.set(0, 0, 0);
     player.person.root.position.copy(player.pos);
     world?.warm(player.pos.x, player.pos.z);
-    camYaw = realm ? Math.atan2(player.pos.x - realm.center.x, player.pos.z - realm.center.z) : Math.PI; // la cámara empieza detrás
+    camYaw = realm ? Math.atan2(player.pos.x - realm.center.x, player.pos.z - realm.center.z) : 0; // la cámara empieza detrás, mirando a la puerta de la sede
+    player.person.root.rotation.y = camYaw + Math.PI;
     camPitch = 0.38;
     camDist = 9;
     cam.position.copy(player.pos).add(new THREE.Vector3(Math.sin(camYaw) * 9, 4, Math.cos(camYaw) * 9));
@@ -388,12 +382,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     document.body.classList.toggle('paramo', !!realm); // oculta las etiquetas de la ciudad (main.js las reenseña cada fotograma)
     if (hud) $('.hrealm').innerHTML = realm ? `${icon('city', { size: 14 })} Volver a la ciudad <kbd>N</kbd>` : `${icon('compass', { size: 14 })} Ir al Páramo <kbd>N</kbd>`;
   }
-  // dónde apareces: en la ciudad, la acera más cercana al centro; en el Páramo, el fuerte (junto a un vehículo)
+  // dónde apareces: en la ciudad, delante de la puerta de la sede; en el Páramo, el fuerte (junto a un vehículo)
   function spawnPoint(out) {
     if (realm) return realm.spawn(out); // al lado de un coche aparcado del fortín
-    let bx = 0, bz = 0, bd = Infinity;
-    for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.hypot(LX[i], LZ[j] - 6); if (d < bd) { bd = d; bx = i; bz = j; } }
-    return out.copy(nodePos(bx, bz));
+    return out.copy(getHQ().spawn);
   }
   // desmonta lo que depende del mundo (tú, la cámara, las armas y la puntuación se quedan)
   function teardownSession() {
@@ -407,7 +399,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     wrecks.length = 0;
     for (const p of peds) { if (p.parts) for (const pt of p.parts) pt.o.parent?.remove(pt.o); scene.remove(p.person.root); }
     peds = [];
-    streetAgents.clear();
+    agents.clear();
     for (const f of fx) {
       if (f.mesh) scene.remove(f.mesh); if (f.shot) scene.remove(f.shot); if (f.trail) scene.remove(f.trail);
       if (f.label) { scene.remove(f.label); f.label.element.remove(); }
@@ -495,85 +487,13 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     };
   }
 
-  // ---------- dentro de una empresa, con tu muñeco ----------
-  // Enter en la puerta: subes en ascensor a la planta de oficina (arriba de la torre), la tapa se abre
-  // y caminas entre las mesas. Clic o E cerca de un agente: latigazo. Enter en el ascensor: a la calle.
-  // (office se declara arriba, junto a groundY) { e, floorY, cx, cz, half, elev, desks: [{x, z, hx, hz}], cam: [dist, pitch], street }
-  async function enterOffice(e) {
-    if (office || traveling || car || dead) return;
-    traveling = true;
-    keys.clear(); mouseFire = false;
-    try {
-      await fadeTo(true);
-      if (armed) setArmed(false);
-      if (gunOut) setGun(false);
-      police?.clear();
-      const b = e.b;
-      b.group.updateMatrixWorld(true);
-      const floorY = b.group.position.y + b.officeY + 0.12;
-      const half = b.W / 2 - 0.45;
-      const elev = b.toWorld(b.elevatorPoint).setY(floorY);
-      const desks = b.desks.map((d) => { const c = d.center ? b.toWorld(d.center) : b.toWorld(d.seat); return { x: c.x, z: c.z, hx: 0.75 + 0.28, hz: 0.4 + 0.28 }; });
-      // cartel sobre el ascensor: aparece al acercarte
-      const tipEl = document.createElement('div');
-      tipEl.className = 'lifttip';
-      tipEl.innerHTML = `${icon('down', { size: 14 })}<span>Ascensor</span><kbd>Enter</kbd><small>bajar a la calle</small>`;
-      const tip = new CSS2DObject(tipEl);
-      tip.position.set(elev.x, floorY + 2.9, elev.z + 0.2);
-      scene.add(tip);
-      office = { e, floorY, cx: e.lot.x, cz: e.lot.z, half, elev, desks, tip, cam: [camDist, camPitch], street: player.pos.clone() };
-      player.pos.set(elev.x, floorY, elev.z + 1.6);
-      player.vel.set(0, 0, 0);
-      player.person.root.position.copy(player.pos);
-      player.person.root.rotation.set(0, 0, 0);
-      // cámara delante (+z) mirando al fondo: la tapa se abre hacia atrás y no tapa nada
-      camDist = 7; camPitch = 0.95; camYaw = 0; snapCam = true;
-      document.body.classList.add('inoffice');
-      b.open(0);
-      streetAgents.hideProject(b.project.id, true);
-      hint(`<b>${b.project.name}</b>: clic o <kbd>E</kbd> cerca de un agente para darle un latigazo · <kbd>Enter</kbd> en el ascensor para bajar`);
-      setTimeout(() => { if (office) hint(''); }, 7000);
-    } finally {
-      await fadeTo(false);
-      traveling = false;
-    }
-  }
-  async function exitOffice(instant = false) {
-    if (!office) return;
-    if (!instant) { traveling = true; await fadeTo(true); }
-    const o = office;
-    office = null;
-    scene.remove(o.tip); o.tip.element.remove();
-    o.e.b.close();
-    streetAgents.hideProject(o.e.b.project.id, false);
-    [camDist, camPitch] = o.cam; snapCam = true;
-    document.body.classList.remove('inoffice');
-    if (player) {
-      player.pos.set(o.e.lot.x, 0.26, o.e.lot.z + o.e.b.W / 2 + 1.6);
-      player.vel.set(0, 0, 0);
-      player.person.root.position.copy(player.pos);
-    }
-    if (!instant) { await fadeTo(false); traveling = false; }
-  }
-  // las mesas y las paredes de la planta: cajas de las que te empujan
-  function officeCollide(pos) {
-    const o = office, R = PLAYER_R;
-    pos.x = Math.max(o.cx - o.half + R, Math.min(o.cx + o.half - R, pos.x));
-    pos.z = Math.max(o.cz - o.half + R, Math.min(o.cz + o.half - R, pos.z));
-    for (const d of o.desks) {
-      const dx = pos.x - d.x, dz = pos.z - d.z;
-      if (Math.abs(dx) < d.hx && Math.abs(dz) < d.hz) {
-        const px = d.hx - Math.abs(dx), pz = d.hz - Math.abs(dz);
-        if (px < pz) pos.x = d.x + Math.sign(dx || 1) * d.hx; else pos.z = d.z + Math.sign(dz || 1) * d.hz;
-      }
-    }
-  }
+  // ---------- con los agentes ----------
   // latigazo: el agente que señalas con el ratón o, si no, el más cercano delante de ti
   let lashCd = 0, snapCam = false;
   const _camT = new THREE.Vector3();
-  function officeLash() {
-    if (!office || dead || lashCd > 0) return;
-    const list = getOfficeAgents(office.e.b.project.id) || [];
+  function lashAgent() {
+    if (car || dead || lashCd > 0 || realm) return;
+    const list = agents.targets;
     let best = null, bd = Infinity;
     for (const a of list) {
       const p = a.person.root.getWorldPosition(new THREE.Vector3());
@@ -582,7 +502,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const score = aimOk ? Math.hypot(p.x - aimAt.x, p.z - aimAt.z) + d * 0.25 : d;
       if (score < bd) { bd = score; best = { a, p }; }
     }
-    if (!best) { hint('Acércate a un agente para darle un latigazo'); setTimeout(() => { if (office) hint(''); }, 2000); return; }
+    if (!best) { hint('Acércate a un agente para darle un latigazo'); setTimeout(() => { hint(''); }, 2000); return; }
     lashCd = 0.6;
     const pr = player.person.root;
     pr.rotation.y = Math.atan2(best.p.x - player.pos.x, best.p.z - player.pos.z);
@@ -592,11 +512,21 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     onWhipAgent?.(best.a.id, hand);
   }
 
+  // el agente que tienes delante (para hablarle)
+  function agentNear() {
+    if (realm || !player) return null;
+    let best = null, bd = 2.6;
+    for (const a of agents.targets) {
+      const p = a.person.root.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
+      if (d < bd) { bd = d; best = a; }
+    }
+    return best;
+  }
+
   function stop() {
     if (!active) return;
-    if (office) exitOffice(true);
     if (car) leaveCar();
-    active = false;
+    active = false; roofOpen = false; talkTo = null;
     teardownSession();
     if (realm) leaveParamo();
     sun = null; sunHome = null; shadowHome = null;
@@ -726,12 +656,6 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     // una pared o el suelo (si es el cielo, un punto lejano en esa dirección)
     aimRay.setFromCamera(mouseNdc, cam);
     const o = aimRay.ray.origin, d = aimRay.ray.direction;
-    if (office) {
-      if (d.y >= -0.01) return;
-      const tt = (office.floorY - o.y) / d.y;
-      aimAt.copy(o).addScaledVector(d, tt); aimOk = true;
-      return;
-    }
     const MAXT = 220;
     const hit = hitRay(o, d, MAXT);
     let t = hit ? hit.dist : MAXT;
@@ -835,7 +759,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const dx = pp.x - player.pos.x, dz = pp.z - player.pos.z, dd = Math.hypot(dx, dz);
       if (dd < 2.9 && dd > 0.01 && (dx * dir.x + dz * dir.z) / dd > 0.35 && city.life.knock(tg, dir.clone().multiplyScalar(6).setY(5))) { sparks(pp); addScore(150, pp, '¡CORTE!'); police?.addHeat(45); n++; }
     }
-    for (const sa of streetAgents.targets) {
+    for (const sa of agents.targets) {
       const pp = sa.person.root.position;
       const dx = pp.x - player.pos.x, dz = pp.z - player.pos.z, dd = Math.hypot(dx, dz);
       if (dd < 2.9 && dd > 0.01 && (dx * dir.x + dz * dir.z) / dd > 0.35 && agentDown(sa, dir.clone().multiplyScalar(6).setY(5))) { sparks(pp); n++; }
@@ -904,7 +828,6 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     let best = range;
     for (const c of colliders) {
       if (c.circle || c.edge) continue;
-      if (c.building && o.y > c.building.b.height) continue;
       if (c.h != null && o.y > c.h) continue;
       let t0 = 0, t1 = best;
       for (const [oa, da, lo, hi] of [[o.x, d.x, c.minX, c.maxX], [o.z, d.z, c.minZ, c.maxZ]]) {
@@ -920,7 +843,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   }
   // ha caído un agente de verdad: sin puntos ni policía, solo la pregunta
   function agentDown(sa, vel) {
-    if (!streetAgents.kill(sa, vel)) return false;
+    if (!agents.kill(sa, vel)) return false;
     burst(sa.person.root.position, 14);
     flash('rgba(255, 80, 80, .25)');
     return true;
@@ -947,7 +870,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     let best = rayWalls(o, d, range), hit = null;
     const consider = (t, apply) => { if (t != null && t < best) { best = t; hit = apply; } };
     for (const ped of peds) if (ped.state === 'walk') consider(raySphere(o, d, _c.copy(ped.person.root.position).setY(1), 0.75, best), (dir) => launchPed(ped, dir.clone().multiplyScalar(9).setY(6), 120, 'DIANA'));
-    for (const sa of streetAgents.targets) consider(raySphere(o, d, _c.copy(sa.person.root.position).setY(1), 0.75, best), (dir) => agentDown(sa, dir.clone().multiplyScalar(9).setY(6)));
+    for (const sa of agents.targets) consider(raySphere(o, d, _c.copy(sa.person.root.position).setY(1), 0.75, best), (dir) => agentDown(sa, dir.clone().multiplyScalar(9).setY(6)));
     for (const tg of lifeTargets()) consider(raySphere(o, d, _c.copy(tg.person.root.position).setY(0.9), 0.75, best), (dir) => { if (city.life.knock(tg, dir.clone().multiplyScalar(9).setY(6))) { burst(tg.person.root.position, 14); addScore(120, tg.person.root.position, 'DIANA'); police?.addHeat(30); } });
     if (police) {
       for (const c of police.cops) if (c.state === 'run') consider(raySphere(o, d, _c.copy(c.person.root.position).setY(1), 0.75, best), (dir) => police.hitCop(c, dir.clone().multiplyScalar(9).setY(6)));
@@ -968,7 +891,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (world && p.y < world.heightAt(p.x, p.z) + 0.2) return true;
     for (const c of colliders) {
       if (c.circle || c.edge) continue;
-      if (p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ && (!c.building || p.y < c.building.b.height) && (c.h == null || p.y < c.h)) return true;
+      if (p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ && (c.h == null || p.y < c.h)) return true;
     }
     return false;
   }
@@ -977,7 +900,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     const push = (pos, k) => new THREE.Vector3(pos.x - p.x, 0, pos.z - p.z).normalize().multiplyScalar(14 * k).setY(10 + 8 * k);
     const npc = !!raiders?.npcBlast; // la ha provocado una banda: no son puntos tuyos
     for (const ped of peds) { const d = ped.person.root.position.distanceTo(p); if (d < R) launchPed(ped, push(ped.person.root.position, 1 - d / R), npc ? 0 : 150, 'EXPLOSIÓN'); }
-    for (const sa of streetAgents.targets) { const d = sa.person.root.position.distanceTo(p); if (d < R) agentDown(sa, push(sa.person.root.position, 1 - d / R)); }
+    for (const sa of agents.targets) { const d = sa.person.root.position.distanceTo(p); if (d < R) agentDown(sa, push(sa.person.root.position, 1 - d / R)); }
     for (const tg of lifeTargets()) { const d = tg.person.root.position.distanceTo(p); if (d < R && city.life.knock(tg, push(tg.person.root.position, 1 - d / R))) addScore(150, tg.person.root.position, 'EXPLOSIÓN'); }
     raiders?.blast(p, R, power);
     if (police) {
@@ -1082,14 +1005,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
 
   // ---------- teclado y ratón ----------
   addEventListener('keydown', (e) => {
-    if (!active || paused) return;
+    if (!active || paused || isBlocked()) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     keys.add(e.code);
-    if (office) { if (e.code === 'KeyE') officeLash(); if (['KeyF', 'KeyN', 'KeyQ', 'KeyJ', 'KeyK', 'KeyC', 'KeyE', 'KeyH', 'Space'].includes(e.code)) { if (e.code === 'Space') e.preventDefault(); return; } }
     if (e.code === 'KeyF') { if (car) leaveCar(); else { const c = nearestCar(); if (c) { if (armed) setArmed(false); if (gunOut) setGun(false); enterCar(c); } } }
     if (e.code === 'KeyQ' && !car) cycleWeapon();
     if (e.code === 'KeyC' && !car && !custom) customize();
     if (e.code === 'KeyE') attack();
+    if (e.code === 'KeyL' && !e.repeat) lashAgent();
     if (e.code === 'KeyH' && !e.repeat) horn();
     if (e.code === 'KeyJ') mgHeld = true;
     if (e.code === 'KeyK') cannonHeld = true;
@@ -1099,8 +1022,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       audio.master.gain.value = muted ? 0 : 0.5;
       localStorage.setItem('rsc-mute', muted ? '1' : '0');
     }
-    if (e.code === 'Enter' && office) { if (Math.hypot(player.pos.x - office.elev.x, player.pos.z - office.elev.z) < 2) exitOffice(); return; }
-    if (e.code === 'Enter' && !car && doorNear) { enterOffice(doorNear); return; }
+    if (e.code === 'Enter' && !car && talkTo) { e.preventDefault(); keys.clear(); onTalk?.(talkTo.id); return; }
     if (e.code === 'Space' && !car && player.onGround) { player.vel.y = JUMP; player.onGround = false; blip(300, 600, 0.12, 'sine', 0.12); }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   });
@@ -1116,14 +1038,13 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // el ratón apunta: clic izquierdo dispara o corta hacia el puntero; clic derecho
   // arrastrado gira la cámara (en un vehículo, el clic derecho es el cañón)
   labels.addEventListener('pointerdown', (e) => {
-    if (!active || paused) return;
+    if (!active || paused || isBlocked() || e.target.closest?.('.aanchor')) return;
     setMouse(e);
     if (e.button === 2) {
       if (car) mouseCannon = true;
       else drag = [e.clientX, e.clientY];
       return;
     }
-    if (office) { officeLash(); return; }
     if (car) { mouseMG = true; return; }
     if (gunOut) { mouseFire = true; fireGun(); return; }
     if (armed) { attack(); return; }
@@ -1154,11 +1075,13 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const k = (...codes) => codes.some((c) => keys.has(c));
 
   // ---------- bucle ----------
-  let doorNear = null;
+  let talkTo = null;
   function update(dt, t) {
     if (!active) return;
-    if (paused) { streetAgents.update(0, t); return; }
-    streetAgents.update(dt, t);
+    if (paused || isBlocked()) { keys.clear(); mouseFire = mouseMG = mouseCannon = mgHeld = cannonHeld = false; cam.lookAt(player.pos.x, player.pos.y + 1.7, player.pos.z); return; }
+    agents.update(dt);
+    // al entrar en la sede el techo se abre; al salir se cierra
+    { const q = hqNow(), want = indoors(); if (q && want !== roofOpen) { roofOpen = want; q.setRoof(want, 0.6); } }
     time += dt;
     slashCd = Math.max(0, slashCd - dt);
     lashCd = Math.max(0, lashCd - dt);
@@ -1238,7 +1161,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
           flash('rgba(255, 210, 80, .22)');
         }
       }
-      if (speed > 3.5) for (const sa of streetAgents.targets) {
+      if (speed > 3.5) for (const sa of agents.targets) {
         const pp = sa.person.root.position;
         if (Math.hypot(pp.x - p.x, pp.z - p.z) < 2.0 && agentDown(sa, d.vel.clone().multiplyScalar(0.9).add(new THREE.Vector3(0, 8 + speed * 0.35, 0)))) { hits++; shake = Math.max(shake, 0.35); blip(700, 120, 0.35, 'square', 0.22); }
       }
@@ -1312,10 +1235,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       player.vel.y -= G * dt;
       const ox = player.pos.x, oz = player.pos.z;
       player.pos.addScaledVector(player.vel, dt);
-      if (!office && blocked(player.pos.x, player.pos.z)) { player.pos.x = ox; player.pos.z = oz; }
+      if (blocked(player.pos.x, player.pos.z)) { player.pos.x = ox; player.pos.z = oz; }
       const gy = groundY(player.pos.x, player.pos.z);
       if (player.pos.y <= gy || (player.onGround && player.pos.y - gy < 0.6)) { player.pos.y = gy; player.vel.y = Math.max(0, player.vel.y); player.onGround = player.vel.y === 0; }
-      if (office) officeCollide(player.pos); else collide(player.pos, PLAYER_R);
+      collide(player.pos, PLAYER_R);
       const pr = player.person.root;
       pr.position.copy(player.pos);
       const moving = Math.hypot(player.vel.x, player.vel.z) > 0.3;
@@ -1332,22 +1255,12 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       focus = player.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
       cam.fov += (58 - cam.fov) * Math.min(1, dt * 3);
       cam.updateProjectionMatrix();
-      // pistas: coche cerca o puerta de una torre
-      const c = office ? null : nearestCar();
-      doorNear = null;
-      if (office) {
-        const nearLift = Math.hypot(player.pos.x - office.elev.x, player.pos.z - office.elev.z) < 2;
-        office.tip.element.classList.toggle('on', Math.hypot(player.pos.x - office.elev.x, player.pos.z - office.elev.z) < 3.4);
-        office.tip.element.classList.toggle('ready', nearLift);
-        if (nearLift) hint('Pulsa <kbd>Enter</kbd> para bajar a la calle');
-        else if (hintText.includes('bajar a la calle')) hint('');
-      } else for (const [, e] of buildingsNow()) {
-        const door = new THREE.Vector3(e.lot.x, 0, e.lot.z + e.b.W / 2 + 0.9);
-        if (Math.hypot(door.x - player.pos.x, door.z - player.pos.z) < 2.6) doorNear = e;
-      }
-      if (c) hint('Pulsa <kbd>F</kbd> para subirte');
-      else if (!office && doorNear) hint(`Pulsa <kbd>Enter</kbd> para entrar en <b>${doorNear.b.project.name}</b>`);
-      else if (hintText.includes('kbd>F</kbd> para subirte') || hintText.includes('Enter')) hint('');
+      // pistas: un agente al que hablar o un vehículo cerca
+      talkTo = agentNear();
+      const c = talkTo ? null : nearestCar();
+      if (talkTo) hint(`<kbd>Enter</kbd> hablar con <b>${escHtml(talkTo.name)}</b> · <kbd>L</kbd> latigazo`);
+      else if (c) hint('Pulsa <kbd>F</kbd> para subirte');
+      else if (hintText.includes('kbd>F</kbd> para subirte') || hintText.includes('hablar con <b>')) hint('');
     }
 
     // peatones
@@ -1371,7 +1284,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         ped.person.update(dt, t);
         if (ped.flee <= 0) { ped.flee = 0; ped.fleeFrom = null; ped.person.setPose('walk'); // vuelve a su acera más cercana
           let bi = 0, bj = 0, bd = Infinity;
-          for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const dd = Math.hypot(LX[i] - pr.position.x, LZ[j] - pr.position.z); if (dd < bd) { bd = dd; bi = i; bj = j; } }
+          for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const dd = Math.hypot(LX[i] - pr.position.x, LZ[j] - pr.position.z); if (dd < bd && !offLimits(i, j)) { bd = dd; bi = i; bj = j; } }
           ped.ix = bi; ped.iz = bj; ped.target = nodePos(bi, bj);
         }
       } else if (ped.state === 'walk') {
@@ -1549,24 +1462,22 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     const want = focus.clone().add(off);
     // que la cámara no se meta dentro de las torres: si choca, se acerca
     const probe = want.clone();
-    // contra una torre alta, la cámara se acerca a ti (antes saltaba a la azotea: con 100 plantas, a 270 m);
-    // contra algo bajo (casas, quioscos), se levanta un poco por encima
-    if (!office) {
-      const tallAt = (pt) => colliders.some((c) => {
-        if (c.circle || c.edge) return false;
-        const top = c.building ? c.building.b.height : c.h;
-        return top != null && top > focus.y + 6 && pt.y < top && pt.x > c.minX && pt.x < c.maxX && pt.z > c.minZ && pt.z < c.maxZ;
-      });
-      if (tallAt(probe)) {
+    // contra un bloque alto o las paredes de la sede, la cámara se acerca a ti; contra algo bajo
+    // (casas, quioscos), se levanta un poco por encima
+    {
+      const q = hqNow(), within = indoors();
+      const shut = (pt) => {
+        if (q && pt.y < q.H + (within ? 4 : 0.5) && q.inside(pt.x, pt.z) !== within) return true;
+        return colliders.some((c) => !c.circle && !c.edge && !c.hq && c.h != null && c.h > focus.y + 6 && pt.y < c.h && pt.x > c.minX && pt.x < c.maxX && pt.z > c.minZ && pt.z < c.maxZ);
+      };
+      if (shut(probe)) {
         let lo = 0, hi = 1;
-        for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (tallAt(_camT.lerpVectors(focus, want, m))) hi = m; else lo = m; }
+        for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (shut(_camT.lerpVectors(focus, want, m))) hi = m; else lo = m; }
         probe.lerpVectors(focus, want, Math.max(0.12, lo * 0.92));
       }
       for (const c of colliders) {
-        if (c.circle || c.edge) continue;
-        const top = c.building ? c.building.b.height : c.h;
-        if (top == null || top > focus.y + 6) continue;
-        if (probe.y < top && probe.x > c.minX && probe.x < c.maxX && probe.z > c.minZ && probe.z < c.maxZ) probe.y = top + 1;
+        if (c.circle || c.edge || c.hq || c.h == null || c.h > focus.y + 6) continue;
+        if (probe.y < c.h && probe.x > c.minX && probe.x < c.maxX && probe.z > c.minZ && probe.z < c.maxZ) probe.y = c.h + 1;
       }
     }
     if (world) probe.y = Math.max(probe.y, world.heightAt(probe.x, probe.z) + 2);
@@ -1609,10 +1520,11 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       for (let a = 0; a <= city.n; a++) g.fillRect(tx(city.roadX(a)) - 2, tz(-city.D / 2 - 3), 4, (city.D + 6) * sc);
       for (let b = 0; b <= city.m; b++) g.fillRect(tx(-city.W / 2 - 3), tz(city.roadZ(b)) - 2, (city.W + 6) * sc, 4);
     }
-    for (const [, e] of buildingsNow()) {
-      const h = e.b.W / 2;
-      g.fillStyle = 'rgba(56, 225, 255, .75)';
-      g.fillRect(tx(e.lot.x - h), tz(e.lot.z - h), e.b.W * sc, e.b.W * sc);
+    const q = hqNow();
+    if (q) {
+      const rect = (a, col) => { g.fillStyle = col; g.fillRect(tx(a.minX), tz(a.minZ), (a.maxX - a.minX) * sc, (a.maxZ - a.minZ) * sc); };
+      rect(q.campus, 'rgba(20, 28, 52, .95)'); rect(q.bounds, 'rgba(56, 225, 255, .3)'); rect(q.courtArea, 'rgba(255, 138, 61, .8)'); rect(q.cafe, 'rgba(255, 210, 122, .55)');
+      for (const z of q.zones.values()) { g.fillStyle = '#' + new THREE.Color(z.accent).getHexString(); g.fillRect(tx(z.minX) + 0.6, tz(z.minZ) + 0.6, z.w * sc - 1.2, z.d * sc - 1.2); }
     }
     g.fillStyle = '#9aa4c0';
     for (const c of city.cars) if (c !== car) g.fillRect(tx(c.mesh.position.x) - 1.5, tz(c.mesh.position.z) - 1.5, 3, 3);
@@ -1646,13 +1558,15 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   return {
     camera: cam,
     get active() { return active; },
+    get away() { return !!realm; }, // en el Páramo
+    get position() { return player ? (car ? car.mesh.position : player.pos) : null; },
     toggle() { if (active) stop(); else start(); },
     start, stop, update,
     // para pruebas: subirse al vehículo más cercano a un punto
     debugDrive() { if (!active || car) return false; const c = city.cars[0]; player.pos.copy(c.mesh.position); enterCar(c); return true; },
     get score() { return score; },
     // para pruebas
-    debug: { get car() { return car; }, get drive() { return drive; }, get world() { return world; }, get hp() { return hp; }, get police() { return police; }, get raiders() { return raiders; }, get realm() { return realm; }, travel, get player() { return player; }, get peds() { return peds; }, get agents() { return streetAgents; }, agentDown, hitRay, get office() { return office; }, enterOffice, exitOffice, officeLash, get aim() { return { aimOk, mouseIn, gunOut, armed, at: aimAt.toArray().map((v) => +v.toFixed(1)), pos: player?.pos.toArray().map((v) => +v.toFixed(1)) }; }, get cam() { return cam; }, setArmed, attack },
+    debug: { get car() { return car; }, get drive() { return drive; }, get world() { return world; }, get hp() { return hp; }, get police() { return police; }, get raiders() { return raiders; }, get realm() { return realm; }, travel, get player() { return player; }, get peds() { return peds; }, get agents() { return agents; }, agentDown, hitRay, lashAgent, indoors, get talkTo() { return talkTo; }, get aim() { return { aimOk, mouseIn, gunOut, armed, at: aimAt.toArray().map((v) => +v.toFixed(1)), pos: player?.pos.toArray().map((v) => +v.toFixed(1)) }; }, get cam() { return cam; }, setArmed, attack },
     resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); },
   };
 }

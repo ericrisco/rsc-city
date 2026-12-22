@@ -157,7 +157,7 @@ export default {
     group.add(inst(new THREE.CylinderGeometry(0.22, 0.32, 1.6, 8), mat(0x3a4252, { metalness: 0.6, roughness: 0.35 }), posts.map(([x, z]) => [x, 0.8, z])));
     const tipIm = inst(new THREE.OctahedronGeometry(0.28, 0), neon(SPACE.cyan, 3), posts.map(([x, z]) => [x, 1.85, z]));
     group.add(tipIm);
-    group.add(inst(new THREE.BoxGeometry(0.12, 0.12, 1), neon(SPACE.cyan, 2.6), [[0, H + 0.2, sd / 2 - 0.4, 0, 1, 1, sw], [0, H + 0.2, -sd / 2 + 0.4, 0, 1, 1, sw], [sw / 2 - 0.4, H + 0.2, 0, Math.PI / 2, 1, 1, sd], [-sw / 2 + 0.4, H + 0.2, 0, Math.PI / 2, 1, 1, sd]]));
+    group.add(inst(new THREE.BoxGeometry(0.12, 0.12, 1), neon(SPACE.cyan, 2.6), [[0, H + 0.2, sd / 2 - 0.4, Math.PI / 2, 1, 1, sw], [0, H + 0.2, -sd / 2 + 0.4, Math.PI / 2, 1, 1, sw], [sw / 2 - 0.4, H + 0.2, 0, 0, 1, 1, sd], [-sw / 2 + 0.4, H + 0.2, 0, 0, 1, 1, sd]]));
     // muelles en el borde con lanzaderas que llegan, se posan y se van
     const docks = [];
     const nD = Math.max(3, Math.round(sw / 60));
@@ -252,7 +252,7 @@ export default {
     for (let a = 0; a <= n; a++) {
       for (let b = 0; b <= m; b++) {
         const x = roadX(a) + ROAD / 2 + 0.5, z = roadZ(b) + ROAD / 2 + 0.5;
-        if (x > W / 2 || z > D / 2) continue;
+        if (x > W / 2 || z > D / 2 || ctx.skipNode?.(a, b)) continue;
         const lamp = new THREE.Group();
         lamp.add(at(cyl(0.1, 0.16, 2.6, 6, SPACE.metal, { metalness: 0.7 }), 0, 1.3, 0));
         const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), (a + b) % 2 ? bulbMat : neon(SPACE.cyan, 2.4));
@@ -269,7 +269,6 @@ export default {
   house: createPod,
   vehicle: (r) => createShuttle(pick(SPACE.accents, r), r),
   facility: createFacility,
-  decorateLot,
   tree: createTree,
 
   // --- torre de un proyecto: plantas macizas (shell) ---
@@ -668,43 +667,5 @@ function createFacility(lot, r, idx, animated) {
     p.position.set((r() - 0.5) * 16, 0, 8.4 * (r() < 0.5 ? -1 : 1));
     if (kind !== 1) g.add(p);
   }
-  return g;
-}
-
-// detalles alrededor de una torre: pasarela de entrada con luz, jardineras y cajas
-export function decorateLot(group, lot, W, r) {
-  const g = new THREE.Group();
-  g.position.set(lot.x, 0.26, lot.z);
-  const free = (LOT - 1.6) / 2;
-  const pathLen = free - W / 2;
-  if (pathLen > 0.2) {
-    g.add(at(box(2.4, 0.04, pathLen, 0x4a5363, { metalness: 0.5 }), 0, 0.02, W / 2 + pathLen / 2));
-    for (const s of [-1, 1]) g.add(at(neonBox(0.08, 0.04, pathLen, SPACE.cyan, 1.4), s * 1.25, 0.05, W / 2 + pathLen / 2));
-  }
-  if (free - W / 2 < 1.6) { group.add(g); return g; }
-  const o = W / 2 + (free - W / 2) / 2;
-  for (let i = 0; i < 8; i++) {
-    const side = Math.floor(r() * 4);
-    const t = (r() - 0.5) * (LOT - 4);
-    const x = side < 2 ? t : (side === 2 ? -o : o);
-    const z = side >= 2 ? t : (side === 0 ? -o : o);
-    if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
-    let item;
-    if (r() < 0.55) item = planter(r);
-    else {
-      item = new THREE.Group();
-      const n = 1 + Math.floor(r() * 3);
-      for (let k = 0; k < n; k++) {
-        const c = box(1, 0.8, 1, pick([0x5b6577, 0xd8dde5, 0x8a5a3c], r), { metalness: 0.3 });
-        c.position.set(k * 1.05 - 0.5, 0.4, (r() - 0.5) * 0.3);
-        item.add(c);
-      }
-      if (r() < 0.5) item.add(at(box(1, 0.8, 1, SPACE.warn), 0, 1.2, 0));
-    }
-    item.scale.setScalar(Math.min(1, (free - W / 2) / 3));
-    item.position.set(x, 0, z);
-    g.add(item);
-  }
-  group.add(g);
   return g;
 }

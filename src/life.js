@@ -63,12 +63,15 @@ export function createLife(city, ctx, data) {
   for (let k = 0; k <= city.n; k++) LX.push(city.roadX(k) - city.SIDE, city.roadX(k) + city.SIDE);
   for (let k = 0; k <= city.m; k++) LZ.push(city.roadZ(k) - city.SIDE, city.roadZ(k) + city.SIDE);
   const node = (ix, iz, out = new THREE.Vector3()) => out.set(LX[ix], Y0, LZ[iz]);
+  const offLimits = (ix, iz) => city.inCampus(LX[ix], LZ[iz]);
   function nextNode(a) {
     const opts = [];
     if (a.ix > 0) opts.push([a.ix - 1, a.iz]);
     if (a.ix < LX.length - 1) opts.push([a.ix + 1, a.iz]);
     if (a.iz > 0) opts.push([a.ix, a.iz - 1]);
     if (a.iz < LZ.length - 1) opts.push([a.ix, a.iz + 1]);
+    // el campus de la sede no se cruza: se rodea
+    for (let i = opts.length - 1; i >= 0; i--) if (offLimits(opts[i][0], opts[i][1])) opts.splice(i, 1);
     // sigue recto casi siempre
     const straight = opts.find(([x, z]) => x - a.ix === a.dx && z - a.iz === a.dz && (a.dx || a.dz));
     const [ix, iz] = straight && r() < 0.7 ? straight : pick(opts, r);
@@ -78,12 +81,13 @@ export function createLife(city, ctx, data) {
   }
   function nearestNode(p) {
     let bi = 0, bj = 0, bd = Infinity;
-    for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.abs(LX[i] - p.x) + Math.abs(LZ[j] - p.z); if (d < bd) { bd = d; bi = i; bj = j; } }
+    for (let i = 0; i < LX.length; i++) for (let j = 0; j < LZ.length; j++) { const d = Math.abs(LX[i] - p.x) + Math.abs(LZ[j] - p.z); if (d < bd && !offLimits(i, j)) { bd = d; bi = i; bj = j; } }
     return [bi, bj];
   }
   // a medio camino entre dos nodos (que no aparezcan todos en las esquinas)
   function placeOnWalk(a) {
-    a.ix = Math.floor(r() * LX.length); a.iz = Math.floor(r() * LZ.length); a.dx = 0; a.dz = 0;
+    do { a.ix = Math.floor(r() * LX.length); a.iz = Math.floor(r() * LZ.length); } while (offLimits(a.ix, a.iz));
+    a.dx = 0; a.dz = 0;
     node(a.ix, a.iz, a.person.root.position);
     nextNode(a);
     a.person.root.position.lerp(a.target, r() * 0.9);
@@ -264,7 +268,7 @@ export function createLife(city, ctx, data) {
     const p = person(seed++);
     p.setPose(theme === 'space' ? 'stand' : 'ride');
     const v = theme === 'space' ? hoverboard() : bicycle();
-    const a = { person: p, kind: 'bike', slot: i % 6, v, from: [Math.floor(r() * (city.n + 1)), Math.floor(r() * (city.m + 1))], pts: [], speed: 4.2 + r() * 1.5, phase: 0 };
+    const a = { person: p, kind: 'bike', slot: i % 6, v, from: startNode(), pts: [], speed: 4.2 + r() * 1.5, phase: 0 };
     planBike(a, true);
     bikes.push(a); all.push(a);
   }
@@ -290,6 +294,11 @@ export function createLife(city, ctx, data) {
     group.add(g);
     return { g, wheels: [], seatH: 0.5 };
   }
+  function startNode() {
+    let a, b;
+    do { a = Math.floor(r() * (city.n + 1)); b = Math.floor(r() * (city.m + 1)); } while (city.skipNode(a, b));
+    return [a, b];
+  }
   function planBike(a, first) {
     const N = city.n, M = city.m;
     const [ax, az] = a.from;
@@ -297,6 +306,7 @@ export function createLife(city, ctx, data) {
     if (ax > 0) opts.push([ax - 1, az]); if (ax < N) opts.push([ax + 1, az]);
     if (az > 0) opts.push([ax, az - 1]); if (az < M) opts.push([ax, az + 1]);
     const back = a.prev;
+    for (let i = opts.length - 1; i >= 0; i--) if (city.skipNode(...opts[i])) opts.splice(i, 1);
     const cand = opts.filter(([x, z]) => !(back && x === back[0] && z === back[1]));
     const nx = pick(cand.length ? cand : opts, r);
     const A = new THREE.Vector3(city.roadX(ax), 0, city.roadZ(az)), B = new THREE.Vector3(city.roadX(nx[0]), 0, city.roadZ(nx[1]));
@@ -307,7 +317,7 @@ export function createLife(city, ctx, data) {
     a.prev = a.from; a.from = nx;
   }
 
-  // ---------- autobús (o diligencia) que da la vuelta a las torres y para en sus paradas ----------
+  // ---------- autobús (o diligencia) que da la vuelta al campus y para en sus paradas ----------
   let bus = null;
   const stops = [];
   {
@@ -399,10 +409,10 @@ export function createLife(city, ctx, data) {
   };
   bus.mover = { x: 0, z: 0, hx: 1.3, hz: 1.3 };
 
-  // ---------- tren elevado (no en el medieval): viaducto sobre la avenida de arriba ----------
+  // ---------- tren elevado (no en el medieval): viaducto una manzana por detrás del campus ----------
   let train = null;
   if (theme !== 'medieval') {
-    const z = city.roadZ(city.E), x0 = city.roadX(0) - 4, x1 = city.roadX(city.n) + 4, H = 7.2;
+    const z = city.roadZ(city.E - 1), x0 = city.roadX(0) - 4, x1 = city.roadX(city.n) + 4, H = 7.2;
     const b = new Baker();
     const beam = theme === 'space' ? 0xe3e7ee : theme === 'mars' ? 0x55585e : 0xb7b1a6;
     b.box(x1 - x0, 0.7, 2.6, beam, (x0 + x1) / 2, H, z);

@@ -2,6 +2,7 @@
 import { icon } from './icons.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { agentName } from './ui.js';
+import { tagChip, tagField, wireTagField } from './tags.js';
 
 const clipTxt = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,7 +139,7 @@ function demoInfo(agent) {
   };
 }
 
-export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onDeleted, onBusy, toast } = {}) {
+export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onDeleted, onBusy, onTag, onCreated, toast } = {}) {
   // agent puede ser null: agente nuevo en el proyecto
   const isNew = !agent;
   let provider = agent?.provider || 'claude';
@@ -149,6 +150,8 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   let following = false; // sigue un envío que lanzaste y dejaste al cerrar la ventana
   let rid = null; // identifica el envío en curso, para poder pararlo aunque aún no haya sesión
   let info = null;
+  let tag = agent?.tag || '';
+  const tagHtml = () => (tag ? tagChip(tag) + icon('edit', { size: 12 }) : `${icon('tag', { size: 12 })} Poner etiqueta`);
   let speak = localStorage.getItem('rsc-tts') === '1';
   const name = agent ? agentName(agent.id) : 'Agente nuevo';
   const canSummon = agent && ['home', 'idle', 'done'].includes(agent.status);
@@ -157,7 +160,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     <header class="mhead">
       <img class="mlogo" src="${logo(provider)}" alt="">
       <div class="mtitle">
-        <div class="mname"><b>${esc(name)}</b>${agent ? `<span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
+        <div class="mname"><b>${esc(name)}</b>${agent ? `<button class="tagedit" title="Cambiar a qué se dedica">${tagHtml()}</button><span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
           <span class="seg"><button data-p="claude" class="on">Claude Code</button><button data-p="codex">Codex</button></span>`}</div>
         <div class="msub">${esc(agent?.title || agent?.prompt || 'Empieza una sesión nueva en este proyecto')}</div>
         <div class="mpath">${esc(project.name)} · ${esc(agent?.cwd || project.path)}${agent?.branch ? ` · ${icon('branch', { size: 11 })} ${esc(agent.branch)}` : ''}</div>
@@ -172,6 +175,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     </header>
     <div class="mbody">
       <section class="chat">
+        ${isNew ? `<div class="newtag"><h5>${icon('tag', { size: 13 })} ¿A qué se va a dedicar?</h5>${tagField()}</div>` : ''}
         <div class="msgs"><div class="hint">Cargando la conversación…</div></div>
         <div class="composer">
           <div class="cbar">
@@ -199,6 +203,9 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   const $ = (s) => m.querySelector(s);
   const msgs = $('.msgs');
   const input = $('textarea');
+  const tagInput = isNew ? wireTagField(m.querySelector('.newtag')) : null;
+  tagInput?.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); input.focus(); } });
+  m.querySelector('.tagedit')?.addEventListener('click', (e) => { const b = e.currentTarget; onTag?.(agent.id, b, (t) => { tag = t; b.innerHTML = tagHtml(); }); });
   let tab = 'skills';
 
   // indicador mientras el agente trabaja: logo, spinner y lo que está haciendo ahora
@@ -278,7 +285,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     renderHistory(isNew ? [] : info.messages);
     fillSelects();
     renderCaps();
-    input.focus();
+    (tagInput || input).focus();
     if (following) follow();
   }
 
@@ -324,6 +331,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       if (ev.type === 'init') {
         if (ev.sessionId && ev.sessionId !== sessionId) {
           sessionId = ev.sessionId;
+          if (isNew && m.querySelector('.newtag')) { tag = tagInput.value.trim(); onCreated?.(sessionId, tag); m.querySelector('.newtag').remove(); m.querySelector('.mname > b').innerHTML = `${esc(agentName(sessionId))} ${tagChip(tag)}`; }
           if (fresh) bubble('sys', `<span>Sesión nueva <code>${esc(ev.sessionId.slice(0, 8))}</code>${ev.model ? ` · ${esc(ev.model)}` : ''}</span>`, 'divider');
         }
         fresh = false;
@@ -338,7 +346,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       if (demo) await demoStream(text, onEvent);
       else {
         rid = Math.random().toString(36).slice(2) + Date.now().toString(36);
-        const res = await api('/api/agent/send', { rid, provider, id: fresh ? (agent?.id || null) : sessionId, project: project.path, cwd: agent?.cwd, text, ...prefs, fresh, fork: agent?.status === 'working' && sessionId === agent.id });
+        const res = await api('/api/agent/send', { rid, provider, id: fresh ? (agent?.id || null) : sessionId, project: project.path, cwd: agent?.cwd, text, tag: isNew ? tag || tagInput.value.trim() : '', ...prefs, fresh, fork: agent?.status === 'working' && sessionId === agent.id });
         reader = res.body.getReader();
         const dec = new TextDecoder();
         let buf = '';
@@ -415,7 +423,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   // ----- eventos -----
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); }
-    e.stopPropagation();
+    if (e.key !== 'Escape') e.stopPropagation(); // Esc cierra la ventana aunque estés escribiendo
   });
   $('.send').addEventListener('click', () => {
     if (!busy) return sendMsg();
@@ -454,7 +462,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   $('.clear')?.addEventListener('click', () => {
     if (busy) return;
     fresh = true;
-    bubble('sys', '<span>' + icon('clear', { size: 12 }) + ' Contexto limpio: el siguiente mensaje abre una sesión nueva en la misma carpeta. La anterior se esconde de la ciudad.</span>', 'divider');
+    bubble('sys', '<span>' + icon('clear', { size: 12 }) + ' Contexto limpio: el siguiente mensaje abre una sesión nueva en la misma carpeta. Conserva su etiqueta. La anterior desaparece de la sede.</span>', 'divider');
     warn();
     input.focus();
   });
@@ -486,9 +494,9 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
   const m = openShell('projects', `
     <header class="mhead">
       <div class="mtitle"><div class="mname"><b>Proyectos</b><span class="count"></span></div>
-      <div class="msub">Cada proyecto es una torre del puerto. Las líneas cuentan todo el código de la carpeta, también lo que git ignora.</div></div>
+      <div class="msub">Cada proyecto tiene su zona en la sede, más grande cuanto más código. Las líneas cuentan toda la carpeta, también lo que git ignora.</div></div>
       <div class="mactions">
-        <span class="vis-actions"><button data-v="all" title="Poner todas las torres">Todos</button><button data-v="active" title="Solo los que tienen agentes despiertos">Solo activos</button><button data-v="none" title="Quitar todas las torres">Ninguno</button></span>
+        <span class="vis-actions"><button data-v="all" title="Poner todas las zonas">Todos</button><button data-v="active" title="Solo los que tienen agentes despiertos">Solo activos</button><button data-v="none" title="Quitar todas las zonas">Ninguno</button></span>
         <input class="filter" placeholder="Buscar proyecto…">
         <select class="sort"><option value="activity">Actividad reciente</option><option value="loc">Líneas de código</option><option value="agents">Agentes</option><option value="name">Nombre</option></select>
         <button class="x" title="Cerrar (Esc)">${icon('x', { size: 16 })}</button>
@@ -505,7 +513,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
         : sort === 'agents' ? b.agents.length - a.agents.length
           : sort === 'name' ? a.name.localeCompare(b.name) : b.lastActivity - a.lastActivity);
     const shown = state.projects.filter((p) => !hidden.has(p.id)).length;
-    $('.count').textContent = `${shown} de ${state.projects.length} en la ciudad`;
+    $('.count').textContent = `${shown} de ${state.projects.length} en la sede`;
     $('.pgrid').innerHTML = list.map((p) => {
       const c = {};
       for (const a of p.agents) c[a.status] = (c[a.status] || 0) + 1;
@@ -514,15 +522,15 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
       const off = hidden.has(p.id);
       return `<article class="pcard ${off ? 'off' : ''}" data-id="${esc(p.id)}">
         <div class="ptop"><h3>${esc(p.name)}</h3>${p.brain ? `<span class="tag brain">${icon('brain', { size: 12 })} ${fmt(p.brain.notes)}</span>` : ''}
-          <label class="vis" title="${off ? 'Fuera de la ciudad' : 'En la ciudad'}"><input type="checkbox" data-a="vis" ${off ? '' : 'checked'}><i></i></label></div>
+          <label class="vis" title="${off ? 'Fuera de la sede' : 'En la sede'}"><input type="checkbox" data-a="vis" ${off ? '' : 'checked'}><i></i></label></div>
         <p class="mpath">${esc(p.path)}</p>
         <div class="loc"><b>${p.loc == null ? '…' : fmt(p.loc)}</b> líneas
           ${p.loc ? `<div class="bar"><i style="width:${100 - pct}%"></i></div>${p.locTracked || ign ? `<small>${fmt(p.locTracked)} en git · ${fmt(ign)} fuera de git (${pct} %)</small>` : ''}` : ''}</div>
-        <div class="pstats"><span><b>${p.floors}</b> plantas</span><span><b>${p.agents.length}</b> mesas</span><span><b>${p.sessions}</b> sesiones</span><span><b>${p.commits ?? 0}</b> commits</span></div>
+        <div class="pstats"><span><b>${p.agents.length}</b> agentes</span><span><b>${p.sessions}</b> sesiones</span><span><b>${p.commits ?? 0}</b> commits</span></div>
         <div class="pagents">${ORDER.filter((s) => c[s]).map((s) => `<span class="pill ${s}">${c[s]} ${STATUS_LABEL[s].toLowerCase()}</span>`).join('') || '<span class="none">Sin agentes estos días</span>'}</div>
         <div class="pfoot"><small>${p.lastActivity ? 'Activo ' + esc(timeAgo(state.now - p.lastActivity)) : ''}</small>
           <div class="pbtns">
-            ${off ? '' : '<button data-a="go">Ir a la torre</button>'}
+            ${off ? '' : '<button data-a="go">Ir a su zona</button>'}
             <button data-a="new" title="Abrir una sesión nueva">＋ Agente</button>
             ${demo ? '' : `<button data-a="code" title="Abrir en VS Code">${icon('code', { size: 14 })} Code</button><button data-a="finder" title="Abrir la carpeta">${icon('folder', { size: 14 })}</button>`}
           </div></div>
@@ -555,7 +563,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
     const p = state.projects.find((x) => x.id === card.dataset.id);
     const a = e.target.closest('button')?.dataset.a;
     if (a === 'new') { onNewAgent?.(p); return; }
-    if (hidden.has(p.id)) { onToggle?.(p.id, false); render(); toast?.(`${p.name} vuelve a la ciudad`, 'done'); return; }
+    if (hidden.has(p.id)) { onToggle?.(p.id, false); render(); toast?.(`${p.name} vuelve a la sede`, 'done'); return; }
     if (a === 'code' || a === 'finder') {
       try { await api('/api/open', { project: p.path, app: a }); toast?.(a === 'code' ? `Abriendo ${p.name} en VS Code` : `Abriendo la carpeta de ${p.name}`, 'done'); }
       catch (err) { toast?.(err.message, 'help'); }

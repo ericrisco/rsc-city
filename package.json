@@ -1,7 +1,7 @@
 {
   "name": "rsc-city",
   "version": "0.1.0",
-  "description": "Una ciudad 3D low poly donde ves trabajar a tus agentes de Claude Code y Codex en local.",
+  "description": "Una sede 3D donde ves trabajar a tus agentes de Claude Code y Codex en local: una zona por proyecto, café y cancha.",
   "type": "module",
   "bin": {
     "rsc-city": "server/index.mjs"

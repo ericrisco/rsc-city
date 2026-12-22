@@ -1,4 +1,4 @@
-// Barrios alrededor de las torres de los proyectos: centro de edificios, bloques medios, casas,
+// Barrios alrededor de la sede: casas y tiendas cerca, bloques medios y rascacielos al fondo,
 // plazas con terraza, mercados y un estadio. Todo lo dibuja el estilo activo (sus torres, tejados,
 // casas y parques) o piezas comunes teñidas con la paleta del estilo. Cada solar se hornea en
 // pocas mallas (mismo material = una malla) y deja apuntados los sitios para la vida de la calle:
@@ -301,7 +301,7 @@ function park(g, r, ctx, life, lot, idx, animated) {
 }
 
 // ---------- reparto de barrios ----------
-// ring = distancia (en solares) a las torres de los proyectos: 1 = centro, 2 = medio, 3 = afueras
+// ring = distancia (en solares) al campus: 1 = bajo, 2 = medio, 3 = alto
 export function buildDistrict(ctx, lot, ring, idx, life) {
   const { r, animated } = ctx;
   const g = new THREE.Group();
@@ -311,7 +311,8 @@ export function buildDistrict(ctx, lot, ring, idx, life) {
   const kind = lot.kind;
   const lr = r;
   life.litLocal = [];
-  if (kind === 'downtown') obs = towers(g, lr, ctx, life, { min: Math.max(2, cap * 0.4), max: cap });
+  if (kind === 'lowrise') obs = towers(g, lr, ctx, life, { min: 1, max: 2 });
+  else if (kind === 'downtown') obs = towers(g, lr, ctx, life, { min: Math.max(2, cap * 0.4), max: cap });
   else if (kind === 'midrise') obs = towers(g, lr, ctx, life, { min: 1, max: Math.max(2, Math.min(6, cap * 0.45)) });
   else if (kind === 'houses') obs = houses(g, lr, ctx, life);
   else if (kind === 'plaza') obs = plaza(g, lr, ctx, life, lot, animated);
@@ -333,7 +334,7 @@ export function buildDistrict(ctx, lot, ring, idx, life) {
   return g;
 }
 
-// qué va en cada solar de fuera: un poco de todo, con el centro más denso
+// qué va en cada solar de fuera: un poco de todo, más alto cuanto más lejos del campus
 export function planDistricts(lots, r) {
   const byRing = new Map();
   for (const l of lots) { if (!byRing.has(l.ring)) byRing.set(l.ring, []); byRing.get(l.ring).push(l); }
@@ -341,9 +342,9 @@ export function planDistricts(lots, r) {
   for (const [ring, list] of byRing) {
     shuffle(list);
     list.forEach((l, i) => {
-      if (ring === 1) l.kind = i === 0 ? 'plaza' : i === 1 ? 'market' : i % 6 === 3 ? 'plaza' : 'downtown';
+      if (ring === 1) l.kind = i === 0 ? 'plaza' : i === 1 ? 'market' : ['park', 'houses', 'lowrise', 'houses', 'plaza'][i % 5];
       else if (ring === 2) l.kind = i === 0 ? 'stadium' : i === 1 ? 'market' : i % 7 === 2 ? 'plaza' : i % 3 === 0 ? 'park' : 'midrise';
-      else l.kind = i === 0 ? 'plaza' : i % 3 === 0 ? 'park' : i % 3 === 1 ? 'houses' : (T.id === 'medieval' ? 'houses' : 'midrise');
+      else l.kind = i % 6 === 1 ? 'park' : i % 6 === 4 ? 'plaza' : 'downtown';
     });
   }
 }

@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { collect, knownProject } from './collect.mjs';
 import { brainGraph, noteDetail } from './brain.mjs';
-import { TOKEN, hiddenList } from './state.mjs';
+import { TOKEN, hiddenList, setTag } from './state.mjs';
 import { history, capabilities, send, stop, isRunning, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
 
 export { TOKEN };
@@ -134,12 +134,18 @@ export async function handleApi(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
       // Si cierras la ventana, el agente sigue trabajando: solo se para con el botón de parar.
       const rid = typeof data.rid === 'string' ? data.rid.slice(0, 64) : '';
-      send({ provider, id: data.id, cwd, text: String(data.text), model, mode, fresh: !!data.fresh || !data.id, fork: !!data.fork, rid },
+      send({ provider, id: data.id, cwd, text: String(data.text), model, mode, fresh: !!data.fresh || !data.id, fork: !!data.fork, rid, tag: typeof data.tag === 'string' ? data.tag : '' },
         (ev) => { if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify(ev) + '\n'); },
         () => { if (!res.writableEnded) res.end(); });
       return true;
     }
     if (url.pathname === '/api/agent/stop' && isPost) { json(res, 200, { ok: stop(data.id) || stop(data.rid ? 'rid:' + data.rid : '') }); return true; }
+    if (url.pathname === '/api/agent/tag' && isPost) {
+      if (!findAgent(data.provider, data.id)) { json(res, 404, { error: 'Agente no encontrado' }); return true; }
+      json(res, 200, { ok: true, tag: setTag(data.id, data.tag) });
+      refresh();
+      return true;
+    }
     if (url.pathname === '/api/agent/delete' && isPost) {
       const found = findAgent(data.provider, data.id);
       if (!found) { json(res, 404, { error: 'Agente no encontrado' }); return true; }

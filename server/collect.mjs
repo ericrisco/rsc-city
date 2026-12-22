@@ -1,12 +1,12 @@
 // Lee los registros que Claude Code y Codex escriben en disco y los convierte
-// en un estado de ciudad: proyectos (edificios) y agentes (personas).
+// en un estado de ciudad: proyectos (zonas de la sede) y agentes (personas).
 // Solo lectura. No toca nada de los agentes.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
-import { isHidden } from './state.mjs';
+import { isHidden, tagOf } from './state.mjs';
 import { linesOfCode } from './code.mjs';
 import { brainSummary } from './brain.mjs';
 
@@ -21,7 +21,7 @@ const DAY = 24 * HOUR;
 export const RULES = {
   // a casa solo los mandas tú (botón «A casa»): el servidor ya no los manda por inactividad
   showWindowMs: 3 * DAY,        // agentes visibles: los de los últimos 3 días
-  importanceWindowMs: 30 * DAY, // tamaño del edificio: actividad de 30 días
+  importanceWindowMs: 30 * DAY, // proyectos que salen: los que han tenido actividad en 30 días
   stalledWorkMs: 20 * MIN,      // "trabajando" sin escribir nada en 20 min → se da por parado
   pendingToolMs: 3 * HOUR,      // pero si espera a que acabe una herramienta (un comando largo, un subagente), aguanta más
   subagentLiveMs: 20 * MIN,     // un subagente cuenta como vivo mientras trabaja (aunque tarde en escribir)
@@ -483,7 +483,7 @@ export async function collect() {
     const p = touch(s.cwd);
     if (!p) continue;
     const age = now - s.lastActivity;
-    p.agents.push({ ...s, project: p.id, status: finalStatus(s.rawStatus, age, s.pending), idleMs: age });
+    p.agents.push({ ...s, tag: tagOf(s.id), project: p.id, status: finalStatus(s.rawStatus, age, s.pending), idleMs: age });
   }
   const list = [...projects.values()].map((p) => {
     p.commits = commitsLast30d(p.path);
@@ -493,16 +493,13 @@ export async function collect() {
     p.locIgnored = code.ignored;
     p.codeFiles = code.files;
     p.brain = brainSummary(p.path); // null si no es un proyecto RSC
-    // plantas = una por cada 10.000 líneas de código (encima va siempre la oficina)
-    p.floors = p.loc ? Math.floor(p.loc / 10_000) : 0;
-    // el solar sigue la escala logarítmica de antes (0,5k → 0 · 64k → 7 · 1M → 11), para que los gigantes no se coman la ciudad
-    p.logFloors = p.loc ? Math.max(0, Math.min(11, Math.ceil(Math.log2(p.loc / 500)))) : 0;
     p.score = (p.loc || 0) + p.sessions;
     p.agents.sort((a, b) => a.startedAt - b.startedAt);
     delete p.bytes;
     return p;
   }).sort((a, b) => b.score - a.score || b.sessions - a.sessions);
-  for (const p of list) p.tier = Math.max(1, Math.min(5, Math.ceil((p.logFloors + 1) / 2.4)));
+  // tamaño de 1 a 5 para la lista (escala logarítmica: 0,5k → 1 · 64k → 4 · 500k → 5). La zona la calcula src/hq/layout.js
+  for (const p of list) p.tier = p.loc ? Math.max(1, Math.min(5, Math.ceil((Math.log2(p.loc / 500) + 1) / 2.4))) : 1;
   lastProjects = new Set(list.map((p) => p.path));
   return { now, rules: RULES, projects: list.slice(0, 24) };
 }

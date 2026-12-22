@@ -555,7 +555,7 @@ export default {
     const lamps = [], flames = [];
     for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) {
       const x = roadX(a) + ROAD / 2 + 0.6, z = roadZ(b) + ROAD / 2 + 0.6;
-      if (x > W / 2 || z > D / 2) continue;
+      if (x > W / 2 || z > D / 2 || ctx.skipNode?.(a, b)) continue;
       lamps.push(torch(group, x, z, flames));
     }
     // todas las llamas en una sola malla instanciada que parpadea
@@ -621,41 +621,6 @@ export default {
   vehicle: (r) => horseRider(r),
   facility: createFacility,
   tree: (r, s = 1) => { const b = new Baker(); bakeTree(b, r, 0, 0, 0, s); const g = new THREE.Group(); g.add(b.mesh()); return g; },
-
-  decorateLot(group, lot, W, r) {
-    const g = new THREE.Group();
-    g.position.set(lot.x, 0.26, lot.z);
-    const b = new Baker();
-    const free = (LOT - 1.2) / 2;
-    const pathLen = free - W / 2;
-    if (pathLen > 0.2) {
-      const p = new THREE.Mesh(boxGeo(2.4, 0.04, pathLen + 0.6), cobbleMat([1, (pathLen + 0.6) / 3]));
-      p.position.set(0, 0.02, W / 2 + (pathLen + 0.6) / 2);
-      g.add(p);
-    }
-    if (pathLen >= 1.6) {
-      const o = W / 2 + pathLen / 2;
-      for (let i = 0; i < 10; i++) {
-        const side = Math.floor(r() * 4);
-        const t = (r() - 0.5) * (LOT - 4);
-        const x = side < 2 ? t : (side === 2 ? -o : o);
-        const z = side >= 2 ? t : (side === 0 ? -o : o);
-        if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
-        const k = r(), s = Math.min(1, pathLen / 3);
-        if (k < 0.4) bakeTree(b, r, x, 0, z, 0.9 * s + 0.2);
-        else if (k < 0.6) bakeBarrel(b, x, 0, z, s);
-        else if (k < 0.8) bakeCrate(b, x, 0, z, s, r());
-        else bakeHay(b, x, 0, z, s);
-      }
-      // poste para atar caballos junto a la entrada
-      b.box(0.12, 1.0, 0.12, M.timber, -2.2, 0.5, W / 2 + 1.2);
-      b.box(0.12, 1.0, 0.12, M.timber, -3.8, 0.5, W / 2 + 1.2);
-      b.box(1.8, 0.1, 0.1, M.timber, -3.0, 0.95, W / 2 + 1.2);
-    }
-    if (b.parts.length) g.add(b.mesh());
-    group.add(g);
-    return g;
-  },
 
   // torre del homenaje de piedra
   tower({ shell, W, floors, accent, r, FLOOR_H }) {

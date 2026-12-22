@@ -241,6 +241,6 @@ export const STATUS_LABEL = {
   working: 'Trabajando',
   help: 'Necesita ayuda',
   done: 'Ha terminado',
-  idle: 'En su mesa',
+  idle: 'Libre',
   home: 'En casa',
 };

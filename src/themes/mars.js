@@ -360,7 +360,7 @@ export default {
     const lamps = [];
     for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) {
       const x = roadX(a) + ROAD / 2 + 0.55, z = roadZ(b) + ROAD / 2 + 0.55;
-      if (x > W / 2 || z > D / 2) continue;
+      if (x > W / 2 || z > D / 2 || ctx.skipNode?.(a, b)) continue;
       const lamp = new THREE.Group();
       const bk = new Baker();
       bk.box(0.5, 0.3, 0.5, MARS.habDark, 0, 0.15, 0);
@@ -384,42 +384,6 @@ export default {
   vehicle: (r) => rover(r),
   facility: createFacility,
   tree: (r, s = 1) => plantPod(r, s),
-
-  decorateLot(group, lot, W, r) {
-    const g = new THREE.Group();
-    g.position.set(lot.x, 0.26, lot.z);
-    const b = new Baker();
-    const free = (LOT - 0.6) / 2;
-    const pathLen = free - W / 2;
-    if (pathLen > 0.2) {
-      b.box(2.4, 0.05, pathLen, MARS.metalDark, 0, 0.025, W / 2 + pathLen / 2);
-      for (let z = 0.6; z < pathLen; z += 1.4) for (const s of [-1, 1]) b.box(0.12, 0.08, 0.5, MARS.habOrange, s * 1.25, 0.05, W / 2 + z);
-    }
-    if (pathLen >= 1.6) {
-      const o = W / 2 + pathLen / 2;
-      for (let i = 0; i < 8; i++) {
-        const side = Math.floor(r() * 4);
-        const t = (r() - 0.5) * (LOT - 4);
-        const x = side < 2 ? t : (side === 2 ? -o : o);
-        const z = side >= 2 ? t : (side === 0 ? -o : o);
-        if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
-        const k = r(), s = Math.min(1, pathLen / 3);
-        if (k < 0.35) { const p = plantPod(r, s); p.position.set(x, 0, z); g.add(p); }
-        else if (k < 0.7) {
-          const nC = 1 + Math.floor(r() * 3);
-          for (let c = 0; c < nC; c++) {
-            const col = pick([MARS.hab, MARS.habBeige, MARS.habOrange, MARS.habMid], r);
-            b.box(0.9 * s, 0.7 * s, 0.9 * s, col, x + c * 0.95 * s - 0.5, 0.35 * s, z);
-          }
-        } else {
-          for (let c = 0; c < 3; c++) b.cyl(0.25 * s, 0.25 * s, 1.3 * s, 8, c === 1 ? 0x6fb0ff : 0xe8e8e8, x + c * 0.55 * s, 0.65 * s, z);
-        }
-      }
-    }
-    if (b.parts.length) g.add(b.mesh());
-    group.add(g);
-    return g;
-  },
 
   // módulo de composite: paneles blancos, bandas naranjas, ventanas cálidas
   tower({ shell, W, floors, accent, r, FLOOR_H }) {

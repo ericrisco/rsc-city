@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn, execFile } from 'node:child_process';
 import { describeTool, describeCodexCall } from './collect.mjs';
-import { hide, unhide, TRASH_DIR, rememberSession, sessionInfo } from './state.mjs';
+import { hide, unhide, TRASH_DIR, rememberSession, sessionInfo, tagOf, setTag } from './state.mjs';
 
 const HOME = os.homedir();
 const CLAUDE_DIR = process.env.RSC_CITY_CLAUDE_DIR || path.join(HOME, '.claude', 'projects');
@@ -213,7 +213,7 @@ export function stop(id) {
   return true;
 }
 
-export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid }, write, end) {
+export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, tag }, write, end) {
   if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: 'No encuentro la carpeta del agente.' }); return end(); }
   let cmd, args;
   if (provider === 'claude') {
@@ -255,6 +255,9 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid },
           newId = ev.sessionId;
           if (newId) running.set(newId, child);
           rememberSession(ev.sessionId, { model: ev.model, mode: ev.mode, mcps: ev.mcps, tools: ev.tools, skills: ev.skills });
+          // la etiqueta: la que le has puesto al crearlo, o la de la sesión de la que sale esta
+          const label = tag || (id && id !== newId ? tagOf(id) : '');
+          if (newId && label) setTag(newId, label);
           if (fresh && id && newId !== id) hide(id, { reason: 'contexto limpiado', replacedBy: newId, provider, cwd });
         }
         write(ev);

@@ -67,6 +67,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
     const c = getCity();
     let best = [0, 0], bd = Infinity;
     for (let a = 0; a <= c.n; a++) for (let b = 0; b <= c.m; b++) {
+      if (c.skipNode?.(a, b)) continue;
       const d = Math.hypot(c.roadX(a) - p.x, c.roadZ(b) - p.z);
       if (d < bd) { bd = d; best = [a, b]; }
     }
@@ -79,6 +80,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
     // un cruce lejos de ti (pero no en la otra punta del mundo)
     const opts = [];
     for (let a = 0; a <= c.n; a++) for (let b = 0; b <= c.m; b++) {
+      if (c.skipNode?.(a, b)) continue;
       const p = node(a, b);
       const d = Math.hypot(p.x - target.pos.x, p.z - target.pos.z);
       if (d > 38) opts.push([d, p]);
@@ -185,8 +187,9 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
           const [a, b] = u.nav;
           const opts = [[a + Math.sign(him.a - a), b], [a, b + Math.sign(him.b - b)]].filter(([x, y]) => x !== a || y !== b);
           if (opts.length) {
+            for (let i = opts.length - 1; i >= 0; i--) if (getCity().skipNode?.(...opts[i])) opts.splice(i, 1);
             opts.sort((x, y) => node(...x).distanceTo(tp) - node(...y).distanceTo(tp));
-            u.nav = opts[0];
+            u.nav = opts[0] || u.nav;
             np = node(...u.nav);
           }
         }

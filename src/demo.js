@@ -1,4 +1,4 @@
-// Ciudad de ejemplo que cambia sola: sirve para probar y para grabar.
+// Sede de ejemplo que cambia sola: sirve para probar y para grabar.
 const PROJECTS = [
   ['facturalia', 5, 6], ['app-reservas', 4, 4], ['api-pagos', 3, 3], ['web-corporativa', 3, 2],
   ['dashboard-ventas', 2, 3], ['scraper-precios', 2, 1], ['blog', 1, 1], ['infra-terraform', 1, 2],
@@ -12,6 +12,7 @@ const ACTS = [
   'Editando auth.ts', 'Leyendo schema.prisma', 'Ejecutando los tests', 'Buscando «useCart»', 'Escribiendo invoice.service.ts',
   'Terminal: npm run build', 'Revisando el resultado', 'Pensando…', 'Editando PricingPage.tsx', 'Leyendo docker-compose.yml',
 ];
+const TAGS = ['Frontend', 'Backend', 'Tests', 'Diseño', 'Infra', 'Docs', 'Datos', 'Revisión', ''];
 const ASK = ['Te ha hecho una pregunta: ¿borro la tabla antigua?', 'Necesita tu permiso', 'Te ha hecho una pregunta: ¿Stripe o Redsys?'];
 
 export function startDemo(onState) {
@@ -21,16 +22,23 @@ export function startDemo(onState) {
   const now0 = Date.now();
   const projects = PROJECTS.map(([name, tier, n], pi) => ({
     id: '/demo/' + name, name, path: '~/proyectos/' + name, tier, sessions: 4 + tier * 7, commits: tier * 12,
-    loc: Math.round(800 * Math.pow(4.2, tier)), floors: Math.floor(800 * Math.pow(4.2, tier) / 10_000), // una planta por cada 10k líneas
+    loc: Math.round(800 * Math.pow(4.2, tier)),
     brain: pi < 3 || name === 'blog' ? { notes: 160 } : null,
     lastActivity: now0,
     agents: Array.from({ length: n }, (_, i) => ({
-      id: `${name}-${i}`, provider: r() < 0.7 ? 'claude' : 'codex', title: pick(TASKS), prompt: '',
+      id: `${name}-${i}`, provider: r() < 0.7 ? 'claude' : 'codex', title: pick(TASKS), prompt: '', tag: pick(TAGS),
       branch: 'main', model: '', status: pi === 0 && i === 1 ? 'help' : pick(['working', 'working', 'working', 'done', 'idle']),
       activity: pick(ACTS), startedAt: now0 - i * 1000, lastActivity: now0 - r() * 600_000, idleMs: 0,
       subagents: [], nextChange: now0 + 4000 + r() * 12000,
     })),
   }));
+
+  // «Nuevo agente» en la demo: aparece por la puerta y se sienta
+  addEventListener('rsc-demo-agent', ({ detail: d }) => {
+    const p = projects.find((x) => x.id === d.project), now = Date.now();
+    p?.agents.push({ id: d.id, provider: 'claude', title: pick(TASKS), prompt: '', tag: d.tag, branch: 'main', model: '', status: 'working', activity: 'Leyendo tu mensaje', startedAt: now, lastActivity: now, idleMs: 0, subagents: [], nextChange: now + 15000 });
+    tick();
+  });
 
   function tick() {
     const now = Date.now();

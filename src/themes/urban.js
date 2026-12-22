@@ -300,7 +300,7 @@ export default {
     const rot = (x, z, lx, ly, lz) => { const c = Math.cos(Math.PI / 4), s = Math.sin(Math.PI / 4); return [x + lx * c + lz * s, ly, z - lx * s + lz * c]; };
     for (let a = 0; a <= n; a++) for (let b = 0; b <= m; b++) {
       const x = roadX(a) + ROAD / 2 + 0.55, z = roadZ(b) + ROAD / 2 + 0.55;
-      if (x > W / 2 || z > D / 2) continue;
+      if (x > W / 2 || z > D / 2 || ctx.skipNode?.(a, b)) continue;
       const P = (lx, ly, lz) => rot(x, z, lx, 0.26 + ly, lz);
       bk.add(cylGeo(0.08, 0.12, 4.2, 6), U.dark, ...P(0, 2.1, 0));
       bk.add(cylGeo(0.2, 0.24, 0.3, 6), U.dark, ...P(0, 0.15, 0));
@@ -392,39 +392,6 @@ export default {
   vehicle: (r) => makeVehicle(r),
   facility: createFacility,
   tree: (r, s) => makeTree(r, s),
-
-  decorateLot(group, lot, W, r) {
-    const g = new THREE.Group();
-    g.position.set(lot.x, 0.26, lot.z);
-    const b = new Baker();
-    const free = (LOT - 3.4) / 2;
-    const pathLen = free - W / 2;
-    if (pathLen > 0.2) {
-      const p = new THREE.Mesh(boxGeo(2.4, 0.04, pathLen + 1.7), paveMat(U.plaza, 1));
-      p.position.set(0, 0.02, W / 2 + (pathLen + 1.7) / 2);
-      g.add(p);
-    }
-    if (pathLen >= 1.6) {
-      const o = W / 2 + pathLen / 2;
-      for (let i = 0; i < 9; i++) {
-        const side = Math.floor(r() * 4);
-        const t = (r() - 0.5) * (LOT - 5);
-        const x = side < 2 ? t : (side === 2 ? -o : o);
-        const z = side >= 2 ? t : (side === 0 ? -o : o);
-        if (side === 1 && x > -2.4 && x < Math.max(3.7, W / 2 - 1.8) + 2.2) continue; // ni en la entrada ni tapando el cartel
-        const k = r(), s = Math.min(1, pathLen / 3);
-        if (k < 0.45) bakeTree(b, r, x, 0, z, 0.9 * s + 0.2);
-        else if (k < 0.65) bakeBush(b, r, x, 0, z, s);
-        else if (k < 0.8 && side < 2) bakeBench(b, x, 0, z, side === 0 ? 0 : Math.PI);
-        else bakeFlowerBed(b, r, x, 0, z, 1.6 * s + 0.3, 0.7);
-      }
-      // aparcabicis junto a la entrada
-      for (let i = 0; i < 4; i++) b.add(new THREE.TorusGeometry(0.35, 0.04, 4, 10, Math.PI), U.metal, -1.8 - i * 0.4, 0, W / 2 + 1.0, 0, Math.PI / 2, 0);
-    }
-    if (b.parts.length) g.add(b.mesh());
-    group.add(g);
-    return g;
-  },
 
   // torre: tres estilos (ladrillo, hormigón, muro cortina)
   tower({ shell, W, floors, accent, r, FLOOR_H }) {

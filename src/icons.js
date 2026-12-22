@@ -5,6 +5,7 @@ import {
   Wrench, TriangleAlert, Check, Folder, ExternalLink, ArrowLeft, ArrowUp, ArrowDown, GitBranch, Rocket, Building2,
   Castle, Orbit, SlidersHorizontal, Hand, Monitor, CornerDownRight, Code, LoaderCircle, Eye, EyeOff, CircleCheck,
   CircleAlert, SquareCheck, Star, Sword, Siren, Shirt, Zap, Shuffle, Save, Compass, User, Palette, Glasses, Scissors, House,
+  Tag, Pencil, Coffee, Volleyball, Plus, Armchair,
 } from 'lucide';
 
 const SET = {
@@ -15,6 +16,7 @@ const SET = {
   screen: Monitor, sub: CornerDownRight, code: Code, spin: LoaderCircle, eye: Eye, eyeOff: EyeOff, ok: CircleCheck,
   alert: CircleAlert, task: SquareCheck, box: Square, star: Star, sword: Sword, siren: Siren, shirt: Shirt,
   zap: Zap, shuffle: Shuffle, save: Save, compass: Compass, user: User, palette: Palette, glasses: Glasses, scissors: Scissors, home: House,
+  tag: Tag, edit: Pencil, coffee: Coffee, ball: Volleyball, plus: Plus, seat: Armchair,
 };
 
 const attrs = (o) => Object.entries(o).map(([k, v]) => `${k}="${v}"`).join(' ');

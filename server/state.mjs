@@ -12,7 +12,7 @@ export const TRASH_DIR = path.join(HOME_DIR, 'papelera');
 // token por arranque: sin él, el servidor no ejecuta nada
 export const TOKEN = crypto.randomBytes(24).toString('hex');
 
-let state = { hidden: {}, sessions: {} };
+let state = { hidden: {}, sessions: {}, tags: {} };
 try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch { /* primera vez */ }
 
 function save() {
@@ -47,3 +47,13 @@ export function rememberSession(id, info) {
 }
 
 export const sessionInfo = (id) => state.sessions[id] || null;
+
+// etiqueta de cada agente: a qué se dedica (la pones tú al crearlo o después)
+export const TAG_MAX = 28;
+export const tagOf = (id) => state.tags[id] || '';
+export function setTag(id, tag) {
+  const t = String(tag ?? '').replace(/\s+/g, ' ').trim().slice(0, TAG_MAX);
+  if (t) state.tags[id] = t; else delete state.tags[id];
+  save();
+  return t;
+}
