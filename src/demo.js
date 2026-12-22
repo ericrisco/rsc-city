@@ -31,12 +31,29 @@ export function startDemo(onState) {
       activity: pick(ACTS), startedAt: now0 - i * 1000, lastActivity: now0 - r() * 600_000, idleMs: 0,
       subagents: [], nextChange: now0 + 4000 + r() * 12000,
     })),
+    tasks: pi < 4 ? Array.from({ length: 3 - (pi % 2) }, (_, i) => ({ id: `${name}-t${i}`, text: pick(TASKS), tag: pick(TAGS), state: i === 2 ? 'done' : 'todo', createdAt: now0 - 9e5, doneAt: now0 - 6e5 })) : [],
   }));
 
   // «Nuevo agente» en la demo: aparece por la puerta y se sienta
   addEventListener('rsc-demo-agent', ({ detail: d }) => {
     const p = projects.find((x) => x.id === d.project), now = Date.now();
     p?.agents.push({ id: d.id, provider: 'claude', title: pick(TASKS), prompt: '', tag: d.tag, branch: 'main', model: '', status: 'working', activity: 'Leyendo tu mensaje', startedAt: now, lastActivity: now, idleMs: 0, subagents: [], nextChange: now + 15000 });
+    tick();
+  });
+
+  // el tablón de la demo: las mismas acciones que server/tasks.mjs, pero sin agentes de verdad
+  addEventListener('rsc-demo-task', ({ detail: d }) => {
+    const p = projects.find((x) => x.id === d.project), now = Date.now(), t = p.tasks.find((x) => x.id === d.id);
+    if (d.action === 'add') p.tasks.push({ id: crypto.randomUUID(), text: d.text, tag: d.tag, state: 'todo', createdAt: now });
+    if (d.action === 'edit') t.text = d.text.trim();
+    if (d.action === 'delete') p.tasks = p.tasks.filter((x) => x !== t);
+    if (d.action === 'move') { t.state = d.state; t.doneAt = now; if (d.state === 'todo') delete t.agentId; }
+    if (d.action === 'start') {
+      let a = p.agents.find((x) => x.id === d.agentId);
+      if (!a) p.agents.push(a = { id: crypto.randomUUID(), provider: d.provider, tag: t.tag, prompt: '', branch: 'main', model: '', startedAt: now, subagents: [] });
+      Object.assign(a, { status: 'working', title: t.text, activity: 'Leyendo tu mensaje', lastActivity: now, idleMs: 0, nextChange: now + 12000 });
+      Object.assign(t, { state: 'doing', agentId: a.id, startedAt: now });
+    }
     tick();
   });
 
@@ -65,6 +82,7 @@ export function startDemo(onState) {
         a.idleMs = a.status === 'done' ? 0 : now - a.lastActivity;
         if (a.status !== 'working') a.subagents = [];
       }
+      for (const t of p.tasks) if (t.state === 'doing' && p.agents.find((a) => a.id === t.agentId)?.status === 'done') { t.state = 'done'; t.doneAt = now; }
     }
     onState({ now, projects: structuredClone(projects) });
   }

@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { tagChip } from './tags.js';
+import { COLUMNS, boardOf } from './tasks.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ORDER = { help: 0, working: 1, done: 2, idle: 3, home: 4 };
@@ -14,7 +15,7 @@ export function agentName(id) {
   return NAMES[h % NAMES.length];
 }
 
-export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, onProjects, onAgent, onSummon, onSendHome, onNewAgent, onHide, onTag, onArea, where = () => '', onStyle, onPlay, themes = [], style, demo }) {
+export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, onProjects, onAgent, onSummon, onSendHome, onNewAgent, onHide, onTag, onBoard, onArea, where = () => '', onStyle, onPlay, themes = [], style, demo }) {
   const root = document.getElementById('ui');
   root.innerHTML = `
     <header class="brand card">
@@ -78,7 +79,8 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
   panel.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
     if (act) { e.stopPropagation(); if (act.dataset.act === 'call') onSummon(act.dataset.id); else if (act.dataset.act === 'home') onSendHome?.(act.dataset.id); else if (act.dataset.act === 'new') onNewAgent(); else if (act.dataset.act === 'tag') onTag(act.dataset.id, act); else onAgent(act.dataset.id); return; }
-    if (e.target.closest('.brain-btn')) onBrain();
+    if (e.target.closest('.board-btn')) onBoard();
+    else if (e.target.closest('.brain-btn')) onBrain();
     else if (e.target.closest('.up-btn')) onLeaveBrain();
     else if (e.target.closest('.back')) onClose();
     else { const row = e.target.closest('li[data-agent]'); if (row) onAgent(row.dataset.agent); }
@@ -121,6 +123,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
           <span><b>${project.agents.length}</b> agente${project.agents.length === 1 ? '' : 's'}</span>
           <span><b>${project.sessions}</b> sesiones (30 d)</span>
         </div>
+        <button class="board-btn"><span>${icon('board', { size: 22, stroke: 1.6 })}</span><div><b>Equipo y tablón</b><small>${COLUMNS.map((c) => `<i style="--k:${c.color}" title="${c.label}">${boardOf(project)[c.id].length}</i>`).join('')}</small></div><kbd>T</kbd></button>
         ${project.brain ? `<button class="brain-btn"><span>${icon('brain', { size: 22, stroke: 1.6 })}</span><div><b>Bajar al cerebro</b><small>${fmt(project.brain.notes)} notas · grafo de Obsidian</small></div><kbd>${icon('down', { size: 12 })}</kbd></button>` : ''}
         <div class="aheader"><h4>Agentes</h4><button class="mini" data-act="new">＋ Nuevo agente</button></div>
         <ul class="agents">

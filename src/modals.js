@@ -90,7 +90,7 @@ export function markdown(src, { wikilink } = {}) {
 let current = null;
 export const modalOpen = () => !!current;
 
-function openShell(cls, html, onClose) {
+export function openShell(cls, html, onClose) {
   closeModal();
   const back = document.createElement('div');
   back.className = 'mback';

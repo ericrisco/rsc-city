@@ -148,6 +148,17 @@ export function createHQ(projects, city) {
 
   // ---------- zonas de los proyectos ----------
   const zones = new Map();
+  // el tablón de trabajo de una zona: un lienzo que pinta src/tasks.js, por las dos caras
+  const workBoard = (x, z, id) => {
+    b.box(2.76, 1.66, 0.08, S.trim, x, F + 1.62, z);
+    for (const k of [-1, 1]) { b.box(0.07, 1.6, 0.07, S.trim, x + k * 1.2, F + 0.8, z); b.box(0.08, 0.05, 0.5, S.trim, x + k * 1.2, F + 0.03, z); }
+    const canvas = document.createElement('canvas'); canvas.width = 960; canvas.height = 576;
+    const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const material = new THREE.MeshBasicMaterial({ map: tex, color: 0xdddddd });
+    for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.56), material); m.position.set(x, F + 1.62, z + s * 0.05); if (s < 0) m.rotation.y = Math.PI; m.userData.boardOf = id; group.add(m); }
+    solid(x, z, 1.38, 0.2, 2.4);
+    return { canvas, tex, key: '', at: w(x, z) };
+  };
   const spinners = []; // hologramas de los cerebros
   const accents = T.accents || SPACE.accents;
   const base = new THREE.Color(), tint = new THREE.Color();
@@ -315,11 +326,12 @@ export function createHQ(projects, city) {
     } else if (free > 1) { const x = (endX + farX) / 2; plant(x, V(1.0), true); if (zn.rows === 2) plant(x, V(6.4), true); }
     if (zn.rows === 2) {
       // al fondo, un armario de servidores por cada 60.000 líneas
-      const n = Math.min(8, Math.floor((zw - 5) / 0.95), Math.max(1, Math.round(zn.loc / 60_000)));
-      for (let k = 0; k < n; k++) rack(farX - side * (0.2 + k * 0.95), V(backV), dir, k);
+      const n = Math.min(8, Math.floor((zw - 7.6) / 0.95), Math.max(1, Math.round(zn.loc / 60_000)));
+      for (let k = 0; k < n; k++) rack(farX - side * (3.15 + k * 0.95), V(backV), dir, k);
       plant(zn.laneX - side * 0.2, V(backV + 0.1), true);
     } else plant(farX, V(zn.depth - 0.6));
 
+    const workboard = zn.rows === 2 ? workBoard(farX - side * 1.2, V(backV + 0.1), zn.id) : workBoard(zn.laneX + side * 3.0, V(zn.depth - 0.42), zn.id);
     // el cerebro: una peana con un holograma; un clic y bajas a la sala del grafo
     if (zn.brain) {
       const bxp = zn.rows === 2 ? zn.laneX + side * 1.9 : farX - side * 0.75, bz = zn.rows === 2 ? V(backV - 0.2) : V(ROW0 + 1.7);
@@ -343,7 +355,7 @@ export function createHQ(projects, city) {
     halo.visible = false;
     group.add(halo);
     zones.set(zn.id, {
-      id: zn.id, project, accent, desks, halo,
+      id: zn.id, project, accent, desks, halo, board: workboard,
       x: ox + mx, z: oz + mz, w: zw, d: zn.depth, 
       minX: ox + zn.x0, maxX: ox + zn.x1, minZ: oz + zn.z0, maxZ: oz + zn.z1,
     });

@@ -5,6 +5,8 @@ import { brainGraph, noteDetail } from './brain.mjs';
 import { TOKEN, hiddenList, setTag } from './state.mjs';
 import { history, capabilities, send, stop, isRunning, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
 
+import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTasks } from './tasks.mjs';
+
 export { TOKEN };
 
 // Solo el navegador de este ordenador: Host local (evita DNS rebinding) + token del index.html (evita CSRF).
@@ -38,9 +40,21 @@ const clients = new Set();
 let last = null;
 let timer = null;
 
+function withTasks(state) {
+  for (const p of state.projects) p.tasks = settleTasks(p.path, p.agents);
+  return state;
+}
+// tras tocar el tablón: se ve al momento, sin esperar a la siguiente lectura
+function pushTasks() {
+  if (!last) return;
+  for (const p of last.projects) p.tasks = tasksOf(p.path);
+  const data = `data: ${JSON.stringify(last)}\n\n`;
+  for (const res of clients) res.write(data);
+}
+
 async function refresh() {
   try {
-    last = await collect();
+    last = withTasks(await collect());
     const data = `data: ${JSON.stringify(last)}\n\n`;
     for (const res of clients) res.write(data);
   } catch (err) {
@@ -60,7 +74,7 @@ export async function handleApi(req, res) {
   if (url.pathname.startsWith('/api/') && !localHost(req)) { json(res, 403, { error: 'Solo desde este ordenador' }); return true; }
   if (url.pathname === '/api/state') {
     ensureLoop();
-    if (!last) last = await collect();
+    if (!last) last = withTasks(await collect());
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(last));
     return true;
@@ -93,7 +107,7 @@ export async function handleApi(req, res) {
       json(res, 200, { server: process.memoryUsage().rss, free, total: os.totalmem() });
       return true;
     }
-    if (!last) last = await collect();
+    if (!last) last = withTasks(await collect());
     const q = (k) => url.searchParams.get(k) || '';
     const isPost = req.method === 'POST';
     const data = isPost ? await body(req) : {};
@@ -146,6 +160,25 @@ export async function handleApi(req, res) {
       refresh();
       return true;
     }
+    if (url.pathname === '/api/task' && isPost) {
+      const project = data.project;
+      if (!knownProject(project)) { json(res, 404, { error: 'Proyecto desconocido' }); return true; }
+      try {
+        if (data.action === 'add') addTask(project, data);
+        else if (data.action === 'edit') editTask(project, data.id, data);
+        else if (data.action === 'move') moveTask(project, data.id, data.state);
+        else if (data.action === 'delete') deleteTask(project, data.id);
+        else if (data.action === 'start') {
+          // el agente, de lo que la ciudad ya sabe: tiene que ser de este proyecto
+          const found = data.agentId ? findAgent(data.provider, data.agentId) : null;
+          if (data.agentId && found?.project.path !== project) throw new Error('Ese agente no es de este proyecto');
+          startTask(project, data.id, { ...data, agent: found?.agent }, pushTasks);
+        } else throw new Error('Acción desconocida');
+      } catch (e) { json(res, 400, { error: e.message }); return true; }
+      json(res, 200, { ok: true });
+      pushTasks();
+      return true;
+    }
     if (url.pathname === '/api/agent/delete' && isPost) {
       const found = findAgent(data.provider, data.id);
       if (!found) { json(res, 404, { error: 'Agente no encontrado' }); return true; }
@@ -170,7 +203,7 @@ export async function handleApi(req, res) {
     ensureLoop();
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
     res.write('retry: 2000\n\n');
-    if (!last) last = await collect();
+    if (!last) last = withTasks(await collect());
     res.write(`data: ${JSON.stringify(last)}\n\n`);
     clients.add(res);
     req.on('close', () => clients.delete(res));

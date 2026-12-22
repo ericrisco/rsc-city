@@ -1,0 +1,67 @@
+// El tablón de un proyecto en columnas: lo que hace cada agente (sale solo) y tus tarjetas.
+import { agentName } from './ui.js';
+
+export const COLUMNS = [
+  { id: 'todo', label: 'Por hacer', color: '#94a3b8' },
+  { id: 'doing', label: 'En marcha', color: '#3b82f6' },
+  { id: 'help', label: 'Te necesita', color: '#ef4444' },
+  { id: 'done', label: 'Hecho', color: '#22c55e' },
+];
+
+// → { todo, doing, help, done }: listas de { id, text, tag, agent, note, auto, at, error }
+export function boardOf(project) {
+  const cols = { todo: [], doing: [], help: [], done: [] };
+  const tasks = project.tasks || [];
+  const busy = new Set(); // agentes que ya salen con una tarjeta tuya
+  for (const t of tasks) {
+    const agent = t.agentId ? project.agents.find((a) => a.id === t.agentId) : null;
+    const card = { id: t.id, text: t.text, tag: t.tag, agent, error: t.error, at: t.doneAt || t.startedAt || t.createdAt, note: '' };
+    if (t.state === 'doing') {
+      if (agent) busy.add(agent.id);
+      const stuck = agent && (agent.status === 'help' || agent.status === 'idle' || agent.status === 'home');
+      // recién encargada, el agente aún figura como libre
+      if (stuck && Date.now() - t.startedAt > 15_000) { card.note = agent.status === 'help' ? agent.activity : 'Se ha parado a medias'; cols.help.push(card); }
+      else { card.note = agent?.status === 'working' ? agent.activity : 'Empezando…'; cols.doing.push(card); }
+    } else if (t.state === 'done') {
+      // si después no ha hecho nada más, su trabajo de ahora es esta tarjeta
+      if (agent && agent.status === 'done' && agent.lastActivity <= t.doneAt + 10_000) busy.add(agent.id);
+      card.note = t.result || ''; cols.done.push(card);
+    } else cols.todo.push(card);
+  }
+  for (const a of project.agents) {
+    const col = { working: 'doing', help: 'help', done: 'done' }[a.status];
+    if (!col || busy.has(a.id)) continue;
+    cols[col].push({ id: 'auto:' + a.id, auto: true, text: a.title || a.prompt || 'Sin título', tag: a.tag, agent: a, at: a.lastActivity, note: String(a.activity || '').replace(/^Ha terminado:?\s*/, '') });
+  }
+  cols.done.sort((a, b) => b.at - a.at);
+  return cols;
+}
+
+// el tablón físico de la zona: las mismas columnas, dibujadas en un lienzo
+export function drawBoard(canvas, project) {
+  const cols = boardOf(project), g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, cw = W / 4;
+  g.fillStyle = '#e9e5da'; g.fillRect(0, 0, W, H);
+  const cut = (s, w) => { if (g.measureText(s).width <= w) return s; while (s && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
+  COLUMNS.forEach((c, i) => {
+    const x = i * cw, list = cols[c.id];
+    if (i) { g.fillStyle = 'rgba(40, 50, 70, .14)'; g.fillRect(x - 1, 12, 2, H - 24); }
+    g.fillStyle = c.color; g.fillRect(x + 10, 12, cw - 20, 34);
+    g.fillStyle = '#fff'; g.font = '700 20px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
+    g.textAlign = 'left'; g.fillText(c.label, x + 18, 30);
+    g.textAlign = 'right'; g.fillText(String(list.length), x + cw - 18, 30);
+    g.textAlign = 'left';
+    list.slice(0, 5).forEach((k, j) => {
+      const y = 56 + j * 62;
+      g.fillStyle = 'rgba(30, 35, 50, .18)'; g.fillRect(x + 13, y + 3, cw - 22, 54);
+      g.fillStyle = k.auto ? '#ffffff' : '#ffe98a'; g.fillRect(x + 10, y, cw - 22, 54);
+      g.fillStyle = c.color; g.fillRect(x + 10, y, 5, 54);
+      g.fillStyle = '#1f2937'; g.font = '700 17px Inter, system-ui, sans-serif'; g.fillText(cut(k.text.replace(/\s+/g, ' '), cw - 46), x + 22, y + 18);
+      g.fillStyle = '#64748b'; g.font = '600 15px Inter, system-ui, sans-serif'; g.fillText(cut(k.agent ? agentName(k.agent.id) + (k.agent.tag ? ' · ' + k.agent.tag : '') : k.tag || 'Sin asignar', cw - 46), x + 22, y + 39);
+    });
+  });
+}
+// lo que cambia el dibujo: si es igual, no se repinta
+export function boardKey(project) {
+  const cols = boardOf(project);
+  return COLUMNS.map((c) => cols[c.id].length + cols[c.id].slice(0, 5).map((k) => k.id + k.text + (k.agent?.id || '') + (k.agent?.tag || k.tag || '')).join('|')).join('#');
+}

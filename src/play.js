@@ -22,7 +22,7 @@ const escHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': 
 // bandas del páramo: solo en el estilo «wasteland» (allí no hay policía). ?raiders=1 las fuerza en cualquier estilo (pruebas)
 const RAIDERS_FLAG = typeof location !== 'undefined' && new URLSearchParams(location.search).get('raiders') === '1';
 
-export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getHQ, T, onStart, onStop, isBlocked = () => false, getAgents = () => [], onKillAgent = null, onTalk = null, onWhipAgent = null, renderer = null, bloom = null, hemi = null, rim = null, sun: sunLight = null }) {
+export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getHQ, T, onStart, onStop, isBlocked = () => false, getAgents = () => [], onKillAgent = null, onTalk = null, onBoard = null, onWhipAgent = null, renderer = null, bloom = null, hemi = null, rim = null, sun: sunLight = null }) {
   const cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 9000);
   scene.add(cam);
   const r = rng(99);
@@ -526,7 +526,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   function stop() {
     if (!active) return;
     if (car) leaveCar();
-    active = false; roofOpen = false; talkTo = null;
+    active = false; roofOpen = false; talkTo = null; boardBy = null;
     teardownSession();
     if (realm) leaveParamo();
     sun = null; sunHome = null; shadowHome = null;
@@ -1023,6 +1023,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       localStorage.setItem('rsc-mute', muted ? '1' : '0');
     }
     if (e.code === 'Enter' && !car && talkTo) { e.preventDefault(); keys.clear(); onTalk?.(talkTo.id); return; }
+    if (e.code === 'Enter' && !car && boardBy) { e.preventDefault(); keys.clear(); onBoard?.(boardBy.id); return; }
     if (e.code === 'Space' && !car && player.onGround) { player.vel.y = JUMP; player.onGround = false; blip(300, 600, 0.12, 'sine', 0.12); }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   });
@@ -1075,7 +1076,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const k = (...codes) => codes.some((c) => keys.has(c));
 
   // ---------- bucle ----------
-  let talkTo = null;
+  let talkTo = null, boardBy = null; // con quién puedes hablar · tablón que tienes delante
   function update(dt, t) {
     if (!active) return;
     if (paused || isBlocked()) { keys.clear(); mouseFire = mouseMG = mouseCannon = mgHeld = cannonHeld = false; cam.lookAt(player.pos.x, player.pos.y + 1.7, player.pos.z); return; }
@@ -1257,10 +1258,12 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       cam.updateProjectionMatrix();
       // pistas: un agente al que hablar o un vehículo cerca
       talkTo = agentNear();
-      const c = talkTo ? null : nearestCar();
+      boardBy = talkTo || !hqNow() ? null : [...hqNow().zones.values()].find((z) => Math.hypot(z.board.at.x - player.pos.x, z.board.at.z - player.pos.z) < 2.4) || null;
+      const c = talkTo || boardBy ? null : nearestCar();
       if (talkTo) hint(`<kbd>Enter</kbd> hablar con <b>${escHtml(talkTo.name)}</b> · <kbd>L</kbd> latigazo`);
+      else if (boardBy) hint(`<kbd>Enter</kbd> ver el tablón de <b>${escHtml(boardBy.project.name)}</b>`);
       else if (c) hint('Pulsa <kbd>F</kbd> para subirte');
-      else if (hintText.includes('kbd>F</kbd> para subirte') || hintText.includes('hablar con <b>')) hint('');
+      else if (hintText.includes('kbd>F</kbd> para subirte') || hintText.includes('hablar con <b>') || hintText.includes('ver el tablón')) hint('');
     }
 
     // peatones

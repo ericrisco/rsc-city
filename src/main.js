@@ -11,6 +11,8 @@ import { createCity } from './city.js';
 import { createHQ, FRONT, FLOOR_Y } from './hq/index.js';
 import { layoutHQ, layoutKey, campusCells } from './hq/layout.js';
 import { tickScreens } from './hq/desks.js';
+import { openBoardModal, refreshBoard } from './board.js';
+import { drawBoard, boardKey } from './tasks.js';
 import { createCrew } from './crew.js';
 import { openTagEditor, closeTagEditor, setUsedTags } from './tags.js';
 import { createBasement, basementSize } from './basement.js';
@@ -167,6 +169,7 @@ const ui = createUI({
   onClose: () => exitZone(),
   onTag: (id, anchor) => editTag(id, anchor),
   onArea: (k) => focusArea(k),
+  onBoard: () => openBoard(openId),
   where: (id) => crew?.where(id) || '',
   onRotate: (d) => rotateCamera(d),
   onZoom: (f) => { tween(0.35, (e, k) => {}, {}); camera.zoom = THREE.MathUtils.clamp(camera.zoom * f, controls.minZoom, controls.maxZoom); camera.updateProjectionMatrix(); },
@@ -276,6 +279,26 @@ function openAgent(id) {
       refreshView();
     },
   });
+}
+
+// el equipo y el tablón de un proyecto
+function openBoard(id) {
+  const project = lastState?.projects.find((p) => p.id === id);
+  if (!project) return;
+  openBoardModal(project, {
+    demo: DEMO, toast: (t, k) => ui.toast(t, k), where: (aid) => crew.where(aid),
+    onAgent: (aid) => openAgent(aid), onNewAgent: (p) => newAgent(p), onTag: (aid, anchor) => editTag(aid, anchor),
+  });
+}
+// los tablones de las zonas: se repintan solo si ha cambiado algo
+function paintBoards(projects) {
+  for (const p of projects) {
+    const bd = zones.get(p.id)?.zone.board;
+    if (!bd) continue;
+    const key = boardKey(p);
+    if (bd.key !== key) { bd.key = key; drawBoard(bd.canvas, p); bd.tex.needsUpdate = true; }
+  }
+  refreshBoard(projects);
 }
 
 // a qué se dedica: se guarda en el servidor (en la demo, solo mientras dure la página)
@@ -606,6 +629,7 @@ function reconcile(state, firstLoad) {
   crew.sync(projects.filter((p) => zones.has(p.id)), { first: firstLoad, frozen: killing });
   setUsedTags(projects.flatMap((p) => p.agents.map((a) => a.tag)));
   updateTags(projects);
+  paintBoards(projects);
   for (const h of city.houses) h.winMat.emissiveIntensity = h.residents.size ? 1.4 : nightGlow * 0.5;
   ui.render(state, openId);
   if (underground) renderBrainPanel();
@@ -794,6 +818,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (closeTagEditor() || closeModal()) return; if (underground) exitBasement(); else exitZone(); return; }
   if (modalOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (e.key === 'p' || e.key === 'P') showProjects();
+  if ((e.key === 't' || e.key === 'T') && openId && !underground) openBoard(openId);
   if (e.key === 'q' || e.key === 'Q') rotateCamera(-1);
   if (e.key === 'e' || e.key === 'E') rotateCamera(1);
   if ((e.key === 'l' || e.key === 'L') && !underground) whip.setOn(!whip.on);
@@ -803,6 +828,7 @@ addEventListener('keydown', (e) => {
 // clic: primero la gente, luego los cerebros, luego la zona del suelo
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
+const _foot = new THREE.Vector3(), _hit = new THREE.Vector3(), _body = new THREE.Box3();
 let downAt = null;
 labels.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
 labels.domElement.addEventListener('pointerup', (e) => {
@@ -819,14 +845,20 @@ labels.domElement.addEventListener('pointerup', (e) => {
     return;
   }
   if (!hq) return;
-  const roots = [...crew.people.values()].filter((r) => r.person.root.visible).map((r) => r.person.root);
-  for (const h of ray.intersectObjects(roots, true)) {
-    let o = h.object;
-    while (o && !o.userData.agentId) o = o.parent;
-    if (o) { const id = o.userData.agentId; if (kill.on) killAgent(id); else if (whip.on) whipAgent(id); else openAgent(id); return; }
+  // una caja por persona: mirar su malla animada vértice a vértice congelaba el clic
+  let who = null, near = Infinity;
+  for (const r of crew.people.values()) {
+    if (!r.person.root.visible) continue;
+    r.person.root.getWorldPosition(_foot);
+    _body.min.set(_foot.x - 0.42, _foot.y, _foot.z - 0.42); _body.max.set(_foot.x + 0.42, _foot.y + 2.3, _foot.z + 0.42);
+    const hit = ray.ray.intersectBox(_body, _hit);
+    if (hit && hit.distanceTo(ray.ray.origin) < near) { near = hit.distanceTo(ray.ray.origin); who = r.id; }
   }
-  const holo = [];
-  hq.group.traverse((o) => { if (o.userData.brainOf) holo.push(o); });
+  if (who) { if (kill.on) killAgent(who); else if (whip.on) whipAgent(who); else openAgent(who); return; }
+  const holo = [], boards = [];
+  hq.group.traverse((o) => { if (o.userData.brainOf) holo.push(o); if (o.userData.boardOf) boards.push(o); });
+  const wb = ray.intersectObjects(boards, false)[0];
+  if (wb) { openBoard(wb.object.userData.boardOf); return; }
   const bh = ray.intersectObjects(holo, false)[0];
   if (bh) { const id = bh.object.userData.brainOf; if (openId === id) enterBasement(); else { enterZone(id); setTimeout(() => { if (openId === id) enterBasement(); }, 1150); } return; }
   const at = floorPoint();
@@ -954,6 +986,7 @@ play = createPlay({
   onStop: () => { controls.enabled = true; city?.life?.setPlay(false); hq?.setCut(azIndex); hq?.setRoof(true); placeCamera(); if (lastState) updateTags(lastState.projects); },
   getAgents: playAgents,
   onTalk: (id) => openAgent(id),
+  onBoard: (id) => openBoard(id),
   onWhipAgent: (id, hand) => whipAgent(id, { from: hand }),
   onKillAgent: async (a) => {
     const f = findAgent(a.id);
@@ -979,4 +1012,4 @@ function fmtLoc(n) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-window.__rscCity = { sendHome, enterBasement, get renderer() { return renderer; }, get scene() { return scene; }, get city() { return city; }, renderInfo: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, life: city?.life?.count }), whip: () => whip, whipAgent, killAgent, state: () => lastState, enterZone, exitZone, focusArea, rotateCamera, zones, get hq() { return hq; }, get crew() { return crew; }, camera, controls, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: zones.get(openId)?.graphData }) };
+window.__rscCity = { sendHome, enterBasement, get renderer() { return renderer; }, get scene() { return scene; }, get city() { return city; }, renderInfo: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, life: city?.life?.count }), whip: () => whip, whipAgent, killAgent, state: () => lastState, enterZone, exitZone, focusArea, openBoard, rotateCamera, zones, get hq() { return hq; }, get crew() { return crew; }, camera, controls, openAgent, showProjects, summon, play: () => play, setProjectHidden, openNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: zones.get(openId)?.graphData }) };

@@ -12,6 +12,11 @@ Una sede 3D donde ves trabajar en directo a tus agentes de **Claude Code** y **C
   - **Libre** (gris): al **café** (pide en la barra, se sienta, charla) o a la **cancha**. En cuanto le escribes, vuelve corriendo a su mesa.
 - **La cancha juega de verdad.** Uno solo tira a canasta; de dos en adelante hay partido: botan, pasan, defienden, fallan y van al rebote. El marcador cuenta. Solo juegan los que no están trabajando.
 - **Etiquetas: a qué se dedica cada uno.** Al crear un agente le pones una (Frontend, Tests, Pagos…). Se cambia con un clic en el lápiz, en el panel o en su chat. Se guardan en `~/.rsc-city/state.json` y siguen con él al limpiar el contexto.
+- **Equipo y tablón de cada proyecto.** Botón «Equipo y tablón», tecla `T` dentro de una zona o clic en el tablón que hay en ella (a pie, `Intro` delante):
+  - **Equipo:** quién hay, a qué se dedica, qué hace ahora mismo y desde cuándo.
+  - **Tablón** con cuatro columnas: Por hacer, En marcha, Te necesita y Hecho. Lo que hace cada agente aparece solo.
+  - **Tus tareas:** las escribes y las encargas a alguien libre (arrastrándolas encima o con «Encargar») o a un agente nuevo, que hereda la etiqueta. Se le manda de verdad, con el modelo y el modo que usaste la última vez. Al terminar pasa sola a Hecho; si falla, vuelve a Por hacer con el motivo.
+  - Se guarda en `~/.rsc-city/state.json`, no en tus proyectos.
 - **Clic en el nombre = su chat.** En la etiqueta flotante, en la lista de la izquierda, en el panel, en la propia persona o en un aviso.
 - **Entra en una zona:** un clic en el suelo o en su cartel acerca la cámara y abre el panel. También puedes acercarte al café y a la cancha.
 - **A casa solo lo mandas tú:** el botón «A casa» lo saca del edificio y camina hasta su casa. Vuelve cuando se pone a trabajar o cuando le llamas.
@@ -116,6 +121,7 @@ server/collect.mjs   lee los registros → proyectos y agentes con estado
 server/code.mjs      cuenta las líneas de código (tamaño de la zona)
 server/brain.mjs     lee el vault de Obsidian de un proyecto RSC → grafo
 server/agents.mjs    hablar con un agente, sus skills y MCPs, borrar a la papelera
+server/tasks.mjs     el tablón de cada proyecto: tarjetas, encargos y cuándo se dan por hechas
 server/state.mjs     token por arranque y estado propio (~/.rsc-city)
 server/api.mjs       /api/state, /api/events (SSE cada 2 s) y acciones con token
 server/index.mjs     servidor local (npx rsc-city)
@@ -126,6 +132,8 @@ src/hq/court.js      la cancha y el partido
 src/hq/desks.js      pantallas de las mesas y de los subagentes
 src/hq/style.js      colores de la sede en cada estilo
 src/crew.js          los agentes: mesa, café, cancha, casa, y sus nombres flotantes
+src/board.js         ventana «Equipo y tablón»
+src/tasks.js         columnas del tablón y dibujo del tablón físico
 src/tags.js          etiquetas: colores, sugerencias y editor
 src/theme.js         elige el estilo activo
 src/themes/*.js      estilos: space, urban, medieval, mars (contrato en themes/README.md)

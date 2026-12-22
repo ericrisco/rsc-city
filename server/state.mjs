@@ -12,13 +12,17 @@ export const TRASH_DIR = path.join(HOME_DIR, 'papelera');
 // token por arranque: sin él, el servidor no ejecuta nada
 export const TOKEN = crypto.randomBytes(24).toString('hex');
 
-let state = { hidden: {}, sessions: {}, tags: {} };
+let state = { hidden: {}, sessions: {}, tags: {}, boards: {} };
 try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch { /* primera vez */ }
 
 function save() {
   fs.mkdirSync(HOME_DIR, { recursive: true });
   fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
 }
+
+export const saveState = save;
+// tablones: carpeta del proyecto → tarjetas (los gestiona tasks.mjs)
+export const boards = () => state.boards;
 
 export const isHidden = (id) => !!state.hidden[id];
 
