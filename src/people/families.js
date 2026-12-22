@@ -9,6 +9,7 @@
 //   idle · walk · run · die · hit · attack · shoot · dance · fidgets[] · hold.sword · hold.gun
 // What the animations do not bring (sitting, riding, typing) is drawn by the adapter, aiming
 // bones in model space (+Z forward, +Y up, +X to its left) with aim().
+import { say, tc } from '../i18n.js';
 
 // ---------------------------------------------------------------------------------------
 // Quaternius "Ultimate Modular Men / Women" (CC0): realistic proportions, one skeleton per
@@ -89,26 +90,26 @@ export const FAMILIES = {
 const M = (label, kind, extra) => ({ family: 'qm', label, kind, ...extra });
 const F = (label, kind, extra) => ({ family: 'qf', label, kind, ...extra });
 export const MODELS = {
-  'm-suit': M('Traje', 'office'),
-  'f-suit': F('Traje', 'office'),
+  'm-suit': M(say('Suit'), 'office'),
+  'f-suit': F(say('Suit'), 'office'),
   'f-formal': F('Formal', 'office'),
   'm-casual-2': M('Casual', 'citizen'),
-  'm-casual-hoodie': M('Sudadera', 'citizen'),
+  'm-casual-hoodie': M(say('Hoodie'), 'citizen'),
   'f-casual': F('Casual', 'citizen'),
   'm-punk': M('Punk', 'citizen'),
   'f-punk': F('Punk', 'citizen'),
-  'm-beach': M('Playa', 'citizen'),
-  'm-worker': M('Obrero', 'worker'),
-  'f-worker': F('Obrera', 'worker'),
-  'm-swat': M('Policía', 'guard'),
-  'f-soldier': F('Soldado', 'guard'),
-  'f-scifi': F('Ciencia ficción', 'space'),
-  'm-king': M('Rey', 'medieval'),
+  'm-beach': M(say('Beach'), 'citizen'),
+  'm-worker': M(say('Worker'), 'worker'),
+  'f-worker': F(tc('f', 'Worker'), 'worker'),
+  'm-swat': M(say('Police'), 'guard'),
+  'f-soldier': F(say('Soldier'), 'guard'),
+  'f-scifi': F(say('Sci-fi'), 'space'),
+  'm-king': M(say('King'), 'medieval'),
   'f-medieval': F('Medieval', 'medieval'),
-  'f-witch': F('Bruja', 'medieval'),
-  'm-farmer': M('Granjero', 'medieval'),
-  'm-adventurer': M('Aventurero', 'medieval'),
-  'f-adventurer': F('Aventurera', 'medieval'),
+  'f-witch': F(say('Witch'), 'medieval'),
+  'm-farmer': M(say('Farmer'), 'medieval'),
+  'm-adventurer': M(say('Adventurer'), 'medieval'),
+  'f-adventurer': F(tc('f', 'Adventurer'), 'medieval'),
 };
 // roles: police (at random from the list), fallback, default player
 export const ROLE_MODELS = { police: ['m-swat', 'f-soldier'], fallback: 'm-casual-2', player: 'm-casual-hoodie' };

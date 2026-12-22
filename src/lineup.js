@@ -200,10 +200,10 @@ function build() {
   const models = LOOK_OPTIONS.model.choices;
   models.forEach((m, i) => {
     const x = (i - (models.length - 1) / 2) * 1.8;
-    const p = addPerson(createPerson('modelo-' + i, 'claude', { look: { model: m.id, tint: null }, logo: false }), x, -4.5);
+    const p = addPerson(createPerson('model-' + i, 'claude', { look: { model: m.id, tint: null }, logo: false }), x, -4.5);
     p.setPose('stand');
     label(m.label, x, -4.5);
-    const p2 = addPerson(createPerson('agente-' + i, i % 2 ? 'codex' : 'claude', { look: { model: m.id, tint: i % 2 ? '#10a37f' : '#d97757' } }), x, -8);
+    const p2 = addPerson(createPerson('agent-' + i, i % 2 ? 'codex' : 'claude', { look: { model: m.id, tint: i % 2 ? '#10a37f' : '#d97757' } }), x, -8);
     p2.setPose('stand');
   });
   if (q.has('iso')) {
@@ -212,9 +212,9 @@ function build() {
   }
   if (q.has('custom')) {
     const b = document.createElement('button');
-    b.textContent = 'Personalizar';
+    b.textContent = 'Customize';
     Object.assign(b.style, { position: 'fixed', top: '12px', left: '12px', zIndex: 5, padding: '8px 14px' });
-    b.onclick = () => openCustomizer({ onSave: (l) => console.log('guardado', l) });
+    b.onclick = () => openCustomizer({ onSave: (l) => console.log('saved', l) });
     document.body.appendChild(b);
     if (q.get('custom') === 'open') openCustomizer();
   }

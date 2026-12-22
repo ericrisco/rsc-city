@@ -173,7 +173,7 @@ function frame() {
   if (now - lastDbg > 200) {
     lastDbg = now;
     const s = world.stats;
-    dbg.textContent = `${T.id}  fps ${fps.toFixed(0)}\nchunks ${s.chunks} (pendientes ${s.pending})\ngen ${s.genCount ? (s.genMs / s.genCount).toFixed(1) : '-'} ms/trozo (último ${s.lastGenMs.toFixed(1)})\ndraw calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\npos ${st.x.toFixed(0)}, ${st.z.toFixed(0)}  y ${gy.toFixed(2)}  ${world.surfaceAt(st.x, st.z)}\n${(Math.abs(st.v) * 3.6).toFixed(0)} km/h`;
+    dbg.textContent = `${T.id}  fps ${fps.toFixed(0)}\nchunks ${s.chunks} (pending ${s.pending})\ngen ${s.genCount ? (s.genMs / s.genCount).toFixed(1) : '-'} ms/chunk (last ${s.lastGenMs.toFixed(1)})\ndraw calls ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\npos ${st.x.toFixed(0)}, ${st.z.toFixed(0)}  y ${gy.toFixed(2)}  ${world.surfaceAt(st.x, st.z)}\n${(Math.abs(st.v) * 3.6).toFixed(0)} km/h`;
     drawMini();
   }
   requestAnimationFrame(frame);

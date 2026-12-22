@@ -4,10 +4,11 @@ import { markdown } from './markdown.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { agentName } from './ui.js';
 import { tagChip, tagField, wireTagField } from './tags.js';
+import { say, tn, ts, num, locale } from './i18n.js';
 
 const clipTxt = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n) => Number(n || 0).toLocaleString('es-ES');
+const fmt = num;
 const logo = (p) => `/logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
 
 // ---------- calls to the server (with the token the server puts in the page) ----------
@@ -28,7 +29,7 @@ export async function api(path, body, retried = false) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (res.status === 403 && !retried && (await refreshToken())) return api(path, body, true);
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+  if (!res.ok) throw new Error(ts((await res.json().catch(() => ({}))).error) || res.statusText);
   return res;
 }
 
@@ -63,24 +64,24 @@ export function closeModal() {
 // Talk to an agent
 // ============================================================
 const DEMO_MODELS = {
-  claude: [{ id: '', label: 'El de la sesión' }, { id: 'claude-opus-5-5', label: 'Opus 5.5' }, { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { id: 'claude-haiku-5-5', label: 'Haiku 5.5' }],
-  codex: [{ id: '', label: 'El de la sesión' }, { id: 'gpt-6.3-astra', label: 'gpt-6.3-astra' }],
+  claude: [{ id: '', label: 'Session model' }, { id: 'claude-opus-5-5', label: 'Opus 5.5' }, { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { id: 'claude-haiku-5-5', label: 'Haiku 5.5' }],
+  codex: [{ id: '', label: 'Session model' }, { id: 'gpt-6.3-astra', label: 'gpt-6.3-astra' }],
 };
 const DEMO_MODES = {
-  claude: [{ id: 'auto', label: 'Auto' }, { id: 'acceptEdits', label: 'Aceptar ediciones' }, { id: 'plan', label: 'Plan (no toca nada)' }, { id: 'bypassPermissions', label: 'Bypass (sin preguntar)' }],
-  codex: [{ id: 'full-auto', label: 'Auto (workspace-write)' }, { id: 'read-only', label: 'Solo lectura' }, { id: 'bypass', label: 'Bypass (sin sandbox)' }],
+  claude: [{ id: 'auto', label: 'Auto' }, { id: 'acceptEdits', label: 'Accept edits' }, { id: 'plan', label: 'Plan (touches nothing)' }, { id: 'bypassPermissions', label: 'Bypass (never asks)' }],
+  codex: [{ id: 'full-auto', label: 'Auto (workspace-write)' }, { id: 'read-only', label: 'Read only' }, { id: 'bypass', label: 'Bypass (no sandbox)' }],
 };
 
 function demoInfo(agent) {
   return {
     meta: { model: agent.model || (agent.provider === 'codex' ? 'gpt-6.3-astra' : 'claude-opus-5-5'), mode: agent.provider === 'codex' ? 'full-auto' : 'auto' },
     messages: [
-      { role: 'user', text: agent.prompt || agent.title || 'Arregla el login' },
-      { role: 'tool', text: 'Leyendo src/auth/login.ts', count: 4 },
-      { role: 'assistant', text: `Hecho. He revisado **${agent.title || 'la tarea'}** y he dejado los cambios en la rama \`${agent.branch || 'main'}\`.\n\n- Tests en verde\n- Falta que revises el texto del email` },
+      { role: 'user', text: agent.prompt || agent.title || say('Fix the login') },
+      { role: 'tool', text: 'Reading src/auth/login.ts', count: 4 },
+      { role: 'assistant', text: say('Done. I went over **{a}** and left the changes on the branch `{b}`.\n\n- Tests are green\n- You still have to check the wording of the email', { a: agent.title || say('the task'), b: agent.branch || 'main' }) },
     ],
-    skills: ['frontend-design', 'code-review', 'debug', 'verify', 'ship', 'secure-coding', 'remotion-video', 'earshot'].map((name, i) => ({ name, description: 'Skill de ejemplo para el modo demo.', source: i < 3 ? 'proyecto' : 'usuario' })),
-    mcps: [{ name: 'context7', type: 'http', source: 'usuario' }, { name: 'chrome-devtools', type: 'stdio', source: 'usuario' }, { name: 'postgres', type: 'stdio', source: 'proyecto (.mcp.json)' }],
+    skills: ['frontend-design', 'code-review', 'debug', 'verify', 'ship', 'secure-coding', 'remotion-video', 'earshot'].map((name, i) => ({ name, description: say('Sample skill for the demo mode.'), source: i < 3 ? 'project' : 'user' })),
+    mcps: [{ name: 'context7', type: 'http', source: 'user' }, { name: 'chrome-devtools', type: 'stdio', source: 'user' }, { name: 'postgres', type: 'stdio', source: 'project (.mcp.json)' }],
     models: DEMO_MODELS[agent.provider], modes: DEMO_MODES[agent.provider],
   };
 }
@@ -97,50 +98,50 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   let rid = null; // identifies the request in progress, so it can be stopped even without a session yet
   let info = null;
   let tag = agent?.tag || '';
-  const tagHtml = () => (tag ? tagChip(tag) + icon('edit', { size: 12 }) : `${icon('tag', { size: 12 })} Poner etiqueta`);
+  const tagHtml = () => (tag ? tagChip(tag) + icon('edit', { size: 12 }) : `${icon('tag', { size: 12 })} ${say('Add a tag')}`);
   let speak = localStorage.getItem('rsc-tts') === '1';
-  const name = agent ? agentName(agent.id) : 'Agente nuevo';
+  const name = agent ? agentName(agent.id) : say('New agent');
   const canSummon = agent && ['home', 'idle', 'done'].includes(agent.status);
 
   const m = openShell('agent', `
     <header class="mhead">
       <img class="mlogo" src="${logo(provider)}" alt="">
       <div class="mtitle">
-        <div class="mname"><b>${esc(name)}</b>${agent ? `<button class="tagedit" title="Cambiar a qué se dedica">${tagHtml()}</button><span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
+        <div class="mname"><b>${esc(name)}</b>${agent ? `<button class="tagedit" title="${say('Change what it works on')}">${tagHtml()}</button><span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
           <span class="seg"><button data-p="claude" class="on">Claude Code</button><button data-p="codex">Codex</button></span>`}</div>
-        <div class="msub">${esc(agent?.title || agent?.prompt || 'Empieza una sesión nueva en este proyecto')}</div>
+        <div class="msub">${esc(agent?.title || agent?.prompt || say('Start a new session in this project'))}</div>
         <div class="mpath">${esc(project.name)} · ${esc(agent?.cwd || project.path)}${agent?.branch ? ` · ${icon('branch', { size: 11 })} ${esc(agent.branch)}` : ''}</div>
       </div>
       <div class="mactions">
-        ${canSummon ? `<button class="btn summon" title="Que vuelva a su mesa">${icon('call', { size: 14 })} Llamar</button>` : ''}
-        ${agent && ['idle', 'done'].includes(agent.status) && onSendHome ? `<button class="btn sendhome" title="Mandarlo a casa: vuelve cuando le escribas o le llames">${icon('home', { size: 14 })} A casa</button>` : ''}
-        ${agent ? `<button class="btn clear" title="Empezar una sesión nueva en la misma carpeta">${icon('clear', { size: 14 })} Limpiar contexto</button>` : ''}
-        ${agent ? `<button class="btn danger del" title="Mover la sesión a la papelera">${icon('trash', { size: 14 })} Borrar</button>` : ''}
-        <button class="x" title="Cerrar (Esc)">${icon('x', { size: 16 })}</button>
+        ${canSummon ? `<button class="btn summon" title="${say('Bring it back to its desk')}">${icon('call', { size: 14 })} ${say('Call')}</button>` : ''}
+        ${agent && ['idle', 'done'].includes(agent.status) && onSendHome ? `<button class="btn sendhome" title="${say('Send it home: it comes back when you write to it or call it')}">${icon('home', { size: 14 })} ${say('Go home')}</button>` : ''}
+        ${agent ? `<button class="btn clear" title="${say('Start a new session in the same folder')}">${icon('clear', { size: 14 })} ${say('Clear context')}</button>` : ''}
+        ${agent ? `<button class="btn danger del" title="${say('Move the session to the trash')}">${icon('trash', { size: 14 })} ${say('Delete')}</button>` : ''}
+        <button class="x" title="${say('Close (Esc)')}">${icon('x', { size: 16 })}</button>
       </div>
     </header>
     <div class="mbody">
       <section class="chat">
-        ${isNew ? `<div class="newtag"><h5>${icon('tag', { size: 13 })} ¿A qué se va a dedicar?</h5>${tagField()}</div>` : ''}
-        <div class="msgs"><div class="hint">Cargando la conversación…</div></div>
+        ${isNew ? `<div class="newtag"><h5>${icon('tag', { size: 13 })} ${say('What will it work on?')}</h5>${tagField()}</div>` : ''}
+        <div class="msgs"><div class="hint">${say('Loading the conversation…')}</div></div>
         <div class="composer">
           <div class="cbar">
-            <label>Modelo <select class="model"></select></label>
-            <label>Modo <select class="mode"></select></label>
-            <button class="tts ${speak ? 'on' : ''}" title="Leer en voz alta las respuestas">${icon('voice', { size: 14 })} Voz</button>
+            <label>${say('Model')} <select class="model"></select></label>
+            <label>${say('Mode')} <select class="mode"></select></label>
+            <button class="tts ${speak ? 'on' : ''}" title="${say('Read the answers aloud')}">${icon('voice', { size: 14 })} ${say('Voice')}</button>
             <span class="ctx"></span>
           </div>
           <div class="cin">
-            <textarea rows="2" placeholder="Escribe a ${esc(name)}…  (Enter envía · Mayús+Enter salto de línea)"></textarea>
-            <button class="mic" title="Dictar por voz">${icon('mic', { size: 17 })}</button>
-            <button class="send" title="Enviar">${icon('send', { size: 17 })}</button>
+            <textarea rows="2" placeholder="${say('Write to {name}…  (Enter sends · Shift+Enter new line)', { name: esc(name) })}"></textarea>
+            <button class="mic" title="${say('Dictate')}">${icon('mic', { size: 17 })}</button>
+            <button class="send" title="${say('Send')}">${icon('send', { size: 17 })}</button>
           </div>
           <div class="cwarn"></div>
         </div>
       </section>
       <aside class="caps">
         <div class="tabs"><button data-t="skills" class="on">Skills <span></span></button><button data-t="mcps">MCPs <span></span></button></div>
-        <input class="filter" placeholder="Filtrar…">
+        <input class="filter" placeholder="${say('Filter…')}">
         <ul class="caplist"></ul>
         <p class="capnote"></p>
       </aside>
@@ -158,7 +159,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   function thinkingEl() {
     const d = document.createElement('div');
     d.className = 'msg thinking';
-    d.innerHTML = `<img src="${logo(provider)}" alt=""><div class="tpill">${icon('spin', { size: 14, cls: 'spin' })}<span class="t">Pensando</span><i class="dots"><b></b><b></b><b></b></i></div>`;
+    d.innerHTML = `<img src="${logo(provider)}" alt=""><div class="tpill">${icon('spin', { size: 14, cls: 'spin' })}<span class="t">${say('Thinking')}</span><i class="dots"><b></b><b></b><b></b></i></div>`;
     msgs.appendChild(d);
     msgs.scrollTop = msgs.scrollHeight;
     return d;
@@ -178,9 +179,9 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
 
   function renderHistory(list) {
     msgs.innerHTML = '';
-    if (!list.length) msgs.innerHTML = `<div class="hint">${isNew ? 'Escribe el primer encargo. Se abrirá una sesión nueva en la carpeta del proyecto.' : 'Sin mensajes que mostrar.'}</div>`;
+    if (!list.length) msgs.innerHTML = `<div class="hint">${isNew ? say('Write the first task. A new session will open in the project folder.') : say('No messages to show.')}</div>`;
     for (const x of list) {
-      if (x.role === 'tool') bubble('tool', x.count > 1 ? `${x.text}  ·  ${x.count} pasos` : x.text);
+      if (x.role === 'tool') bubble('tool', x.count > 1 ? `${ts(x.text)}  ·  ${x.count} ${say('steps')}` : ts(x.text));
       else bubble(x.role, x.text);
     }
   }
@@ -192,30 +193,30 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     m.querySelector('[data-t="skills"] span').textContent = info.skills.length;
     m.querySelector('[data-t="mcps"] span').textContent = info.mcps.length;
     $('.caplist').innerHTML = list.map((x) => tab === 'skills'
-      ? `<li><b>/${esc(x.name)}</b><small>${esc(x.source)}</small><p>${esc(x.description)}</p></li>`
-      : `<li><b>${esc(x.name)}</b><small>${esc(x.source)} · ${esc(x.type)}${x.status ? ` · <i class="st ${x.status === 'connected' ? 'ok' : 'ko'}">${esc(x.status)}</i>` : ''}</small></li>`).join('')
-      || '<li class="none">Nada por aquí.</li>';
-    $('.capnote').textContent = tab === 'mcps' && !info.live ? 'El estado de cada MCP aparece después del primer mensaje.' : '';
+      ? `<li><b>/${esc(x.name)}</b><small>${esc(ts(x.source))}</small><p>${esc(x.description)}</p></li>`
+      : `<li><b>${esc(x.name)}</b><small>${esc(ts(x.source))} · ${esc(x.type)}${x.status ? ` · <i class="st ${x.status === 'connected' ? 'ok' : 'ko'}">${esc(x.status)}</i>` : ''}</small></li>`).join('')
+      || `<li class="none">${say('Nothing here.')}</li>`;
+    $('.capnote').textContent = tab === 'mcps' && !info.live ? say('The status of each MCP shows after the first message.') : '';
   }
 
   function fillSelects() {
-    const sel = (el, items, value) => { el.innerHTML = items.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join(''); el.value = items.some((o) => o.id === value) ? value : items[0]?.id || ''; };
+    const sel = (el, items, value) => { el.innerHTML = items.map((o) => `<option value="${esc(o.id)}">${esc(ts(o.label))}</option>`).join(''); el.value = items.some((o) => o.id === value) ? value : items[0]?.id || ''; };
     const saved = JSON.parse(localStorage.getItem('rsc-prefs-' + provider) || '{}');
     sel($('.model'), info.models, saved.model ?? '');
     const sessionMode = info.meta?.mode === 'bypassPermissions' || info.meta?.mode === 'acceptEdits' || info.meta?.mode === 'plan' ? info.meta.mode : null;
     sel($('.mode'), info.modes, saved.mode || sessionMode || info.modes[0].id);
-    $('.model').options[0].textContent = info.meta?.model ? `El de la sesión (${info.meta.model})` : 'Por defecto';
+    $('.model').options[0].textContent = info.meta?.model ? say('Session model ({m})', { m: info.meta.model }) : say('Default');
     warn();
   }
 
   function warn() {
     const mode = $('.mode').value;
     const w = [];
-    if (/bypass/i.test(mode)) w.push('Bypass: el agente puede ejecutar y escribir sin pedir permiso.');
-    if (agent?.status === 'working' && !fresh && sessionId === agent.id && !following) w.push(provider === 'claude' ? 'Está trabajando en otra terminal: tu mensaje irá a una copia de la sesión (fork) para no pisarle.' : 'Está trabajando en otra terminal: espera a que termine o limpia el contexto.');
-    if (mode === 'plan') w.push('Modo plan: propone, no toca ficheros.');
+    if (/bypass/i.test(mode)) w.push(say('Bypass: the agent can run and write without asking for permission.'));
+    if (agent?.status === 'working' && !fresh && sessionId === agent.id && !following) w.push(provider === 'claude' ? say('It is working in another terminal: your message goes to a copy of the session (fork) so as not to get in its way.') : say('It is working in another terminal: wait for it to finish or clear the context.'));
+    if (mode === 'plan') w.push(say('Plan mode: it proposes, it touches no files.'));
     $('.cwarn').innerHTML = w.map((x) => `<div>${icon('warn', { size: 13 })}<span>${esc(x)}</span></div>`).join('');
-    $('.ctx').textContent = fresh ? 'Contexto limpio · sesión nueva' : sessionId ? `sesión ${sessionId.slice(0, 8)}` : '';
+    $('.ctx').textContent = fresh ? say('Clean context · new session') : sessionId ? say('session {id}', { id: sessionId.slice(0, 8) }) : '';
   }
 
   async function load() {
@@ -224,7 +225,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       else if (isNew) info = await (await api(`/api/project/caps?project=${encodeURIComponent(project.path)}&provider=${provider}`)).json();
       else info = await (await api(`/api/agent?provider=${provider}&id=${encodeURIComponent(agent.id)}`)).json();
     } catch (e) {
-      msgs.innerHTML = `<div class="hint err">No he podido leer al agente: ${esc(e.message)}</div>`;
+      msgs.innerHTML = `<div class="hint err">${say('I could not read the agent: {why}', { why: esc(e.message) })}</div>`;
       return;
     }
     following = !!info.running;
@@ -240,7 +241,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   async function follow() {
     setBusy(true);
     let thinking = thinkingEl();
-    thinking.querySelector('.t').textContent = 'Sigue trabajando';
+    thinking.querySelector('.t').textContent = say('Still working');
     let seen = info.messages.length;
     while (following && current?.el?.contains(m)) {
       await new Promise((r) => setTimeout(r, 2000));
@@ -251,7 +252,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
         renderHistory(next.messages);
         const last = [...next.messages].reverse().find((x) => x.role === 'tool');
         thinking = thinkingEl();
-        thinking.querySelector('.t').textContent = last ? clipTxt(last.text, 70) : 'Sigue trabajando';
+        thinking.querySelector('.t').textContent = last ? clipTxt(ts(last.text), 70) : say('Still working');
       }
       if (!next.running) following = false;
     }
@@ -278,15 +279,15 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
         if (ev.sessionId && ev.sessionId !== sessionId) {
           sessionId = ev.sessionId;
           if (isNew && m.querySelector('.newtag')) { tag = tagInput.value.trim(); onCreated?.(sessionId, tag); m.querySelector('.newtag').remove(); m.querySelector('.mname > b').innerHTML = `${esc(agentName(sessionId))} ${tagChip(tag)}`; }
-          if (fresh) bubble('sys', `<span>Sesión nueva <code>${esc(ev.sessionId.slice(0, 8))}</code>${ev.model ? ` · ${esc(ev.model)}` : ''}</span>`, 'divider');
+          if (fresh) bubble('sys', `<span>${say('New session')} <code>${esc(ev.sessionId.slice(0, 8))}</code>${ev.model ? ` · ${esc(ev.model)}` : ''}</span>`, 'divider');
         }
         fresh = false;
         if (ev.mcps?.length && info) { info.live = ev; for (const x of info.mcps) { const s = ev.mcps.find((y) => y.name === x.name); if (s) x.status = s.status; } renderCaps(); }
         warn();
-      } else if (ev.type === 'tool') { bubble('tool', ev.text); thinking.querySelector('.t').textContent = clipTxt(ev.text, 70); msgs.appendChild(thinking); msgs.scrollTop = msgs.scrollHeight; }
+      } else if (ev.type === 'tool') { bubble('tool', ts(ev.text)); thinking.querySelector('.t').textContent = clipTxt(ts(ev.text), 70); msgs.appendChild(thinking); msgs.scrollTop = msgs.scrollHeight; }
       else if (ev.type === 'text') { lastText = ev.text; msgs.insertBefore(bubbleEl('assistant', ev.text), thinking); msgs.scrollTop = msgs.scrollHeight; }
-      else if (ev.type === 'error') bubble('sys', `<span class="err">${icon('alert', { size: 13 })} ${esc(ev.text)}</span>`);
-      else if (ev.type === 'done') { if (ev.cost != null) bubble('sys', `<span>${icon('ok', { size: 12 })} ${ev.turns || 1} turno${ev.turns > 1 ? 's' : ''} · ${ev.cost.toFixed(3)} $</span>`, 'divider'); }
+      else if (ev.type === 'error') bubble('sys', `<span class="err">${icon('alert', { size: 13 })} ${esc(ts(ev.text))}</span>`);
+      else if (ev.type === 'done') { if (ev.cost != null) bubble('sys', `<span>${icon('ok', { size: 12 })} ${tn(ev.turns || 1, '{n} turn', '{n} turns')} · $${ev.cost.toFixed(3)}</span>`, 'divider'); }
     };
     try {
       if (demo) await demoStream(text, onEvent);
@@ -315,7 +316,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     setBusy(false);
     if (speak && lastText && 'speechSynthesis' in window) {
       const u = new SpeechSynthesisUtterance(lastText.replace(/[#*`_>|[\]()]/g, '').slice(0, 1200));
-      u.lang = 'es-ES';
+      u.lang = locale;
       speechSynthesis.speak(u);
     }
   }
@@ -326,16 +327,16 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     busy = on;
     onBusy?.(agent?.id, on);
     $('.send').innerHTML = icon(on ? 'stop' : 'send', { size: 17 });
-    $('.send').title = on ? 'Parar' : 'Enviar';
+    $('.send').title = on ? say('Stop') : say('Send');
     $('.send').classList.toggle('stop', on);
   }
 
   async function demoStream(text, onEvent) {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     if (fresh) onEvent({ type: 'init', sessionId: crypto.randomUUID(), model: $('.model').value || 'claude-opus-5-5' });
-    for (const t of ['Leyendo el proyecto', 'Buscando: ' + text.split(' ').slice(0, 3).join(' '), 'Editando src/app.ts']) { await wait(600); onEvent({ type: 'tool', text: t }); }
+    for (const step of [say('Reading the project'), `Searching for “${text.split(' ').slice(0, 3).join(' ')}”`, 'Editing src/app.ts']) { await wait(600); onEvent({ type: 'tool', text: step }); }
     await wait(700);
-    onEvent({ type: 'text', text: `Entendido: «${text}». (Modo demo: en tu ordenador aquí responde el agente de verdad, con su modelo y su modo.)` });
+    onEvent({ type: 'text', text: say('Got it: “{text}”. (Demo mode: on your computer the real agent answers here, with its model and its mode.)', { text }) });
     onEvent({ type: 'done', cost: 0.012, turns: 2 });
   }
 
@@ -345,9 +346,9 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   function toggleMic() {
     if (rec) return stopMic();
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { toast?.('Tu navegador no permite dictar. Usa Chrome o Edge.', 'help'); return; }
+    if (!SR) { toast?.(say('Your browser does not support dictation. Use Chrome or Edge.'), 'help'); return; }
     rec = new SR();
-    rec.lang = 'es-ES';
+    rec.lang = locale;
     rec.interimResults = true;
     rec.continuous = true;
     const base = input.value ? input.value.replace(/\s*$/, ' ') : '';
@@ -360,7 +361,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       }
       input.value = base + finalText + interim;
     };
-    rec.onerror = (e) => { if (e.error !== 'no-speech') toast?.('Micrófono: ' + e.error, 'help'); stopMic(); };
+    rec.onerror = (e) => { if (e.error !== 'no-speech') toast?.(`${say('Microphone:')} ` + e.error, 'help'); stopMic(); };
     rec.onend = () => stopMic();
     rec.start();
     $('.mic').classList.add('on');
@@ -401,14 +402,14 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   $('.summon')?.addEventListener('click', (e) => {
     onSummon?.(agent.id);
     e.currentTarget.disabled = true;
-    e.currentTarget.innerHTML = icon('call', { size: 14 }) + ' Viene de camino';
-    if (!input.value) input.value = '¿Puedes retomar donde lo dejaste? Resume en dos líneas qué falta.';
+    e.currentTarget.innerHTML = icon('call', { size: 14 }) + ` ${say('On its way')}`;
+    if (!input.value) input.value = say('Can you pick up where you left off? Sum up in two lines what is left.');
     input.focus();
   });
   $('.clear')?.addEventListener('click', () => {
     if (busy) return;
     fresh = true;
-    bubble('sys', '<span>' + icon('clear', { size: 12 }) + ' Contexto limpio: el siguiente mensaje abre una sesión nueva en la misma carpeta. Conserva su etiqueta. La anterior desaparece de la sede.</span>', 'divider');
+    bubble('sys', '<span>' + icon('clear', { size: 12 }) + ` ${say('Clean context: the next message opens a new session in the same folder. It keeps its tag. The previous one leaves the HQ.')}</span>`, 'divider');
     warn();
     input.focus();
   });
@@ -416,8 +417,8 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     const b = e.currentTarget;
     if (!b.classList.contains('sure')) {
       b.classList.add('sure');
-      b.textContent = '¿Seguro? Pulsa otra vez';
-      setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.innerHTML = icon('trash', { size: 14 }) + ' Borrar'; } }, 4000);
+      b.textContent = say('Sure? Press again');
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.innerHTML = icon('trash', { size: 14 }) + ` ${say('Delete')}`; } }, 4000);
       return;
     }
     try {
@@ -425,7 +426,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       if (!demo) trash = (await (await api('/api/agent/delete', { provider, id: agent.id })).json()).trash;
       closeModal();
       onDeleted?.(agent.id, trash);
-    } catch (err) { toast?.('No se pudo borrar: ' + err.message, 'help'); }
+    } catch (err) { toast?.(`${say('Could not delete it:')} ` + err.message, 'help'); }
   });
 
   load();
@@ -439,13 +440,13 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
   let sort = localStorage.getItem('rsc-psort') || 'activity';
   const m = openShell('allprojects', `
     <header class="mhead">
-      <div class="mtitle"><div class="mname"><b>Proyectos</b><span class="count"></span></div>
-      <div class="msub">Cada proyecto tiene su zona en la sede, más grande cuanto más código. Las líneas cuentan toda la carpeta, también lo que git ignora.</div></div>
+      <div class="mtitle"><div class="mname"><b>${say('Projects')}</b><span class="count"></span></div>
+      <div class="msub">${say('Each project has its zone in the HQ, bigger the more code it has. Lines count the whole folder, including what git ignores.')}</div></div>
       <div class="mactions">
-        <span class="vis-actions"><button data-v="all" title="Poner todas las zonas">Todos</button><button data-v="active" title="Solo los que tienen agentes despiertos">Solo activos</button><button data-v="none" title="Quitar todas las zonas">Ninguno</button></span>
-        <input class="filter" placeholder="Buscar proyecto…">
-        <select class="sort"><option value="activity">Actividad reciente</option><option value="loc">Líneas de código</option><option value="agents">Agentes</option><option value="name">Nombre</option></select>
-        <button class="x" title="Cerrar (Esc)">${icon('x', { size: 16 })}</button>
+        <span class="vis-actions"><button data-v="all" title="${say('Show every zone')}">${say('All')}</button><button data-v="active" title="${say('Only those with agents awake')}">${say('Active only')}</button><button data-v="none" title="${say('Remove every zone')}">${say('None')}</button></span>
+        <input class="filter" placeholder="${say('Find a project…')}">
+        <select class="sort"><option value="activity">${say('Recent activity')}</option><option value="loc">${say('Lines of code')}</option><option value="agents">${say('Agents')}</option><option value="name">${say('Name')}</option></select>
+        <button class="x" title="${say('Close (Esc)')}">${icon('x', { size: 16 })}</button>
       </div>
     </header>
     <div class="pgrid"></div>`);
@@ -459,7 +460,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
         : sort === 'agents' ? b.agents.length - a.agents.length
           : sort === 'name' ? a.name.localeCompare(b.name) : b.lastActivity - a.lastActivity);
     const shown = state.projects.filter((p) => !hidden.has(p.id)).length;
-    $('.count').textContent = `${shown} de ${state.projects.length} en la sede`;
+    $('.count').textContent = say('{a} of {b} in the HQ', { a: shown, b: state.projects.length });
     $('.pgrid').innerHTML = list.map((p) => {
       const c = {};
       for (const a of p.agents) c[a.status] = (c[a.status] || 0) + 1;
@@ -468,20 +469,20 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
       const off = hidden.has(p.id);
       return `<article class="pcard ${off ? 'off' : ''}" data-id="${esc(p.id)}">
         <div class="ptop"><h3>${esc(p.name)}</h3>${p.brain ? `<span class="tag brain">${icon('brain', { size: 12 })} ${fmt(p.brain.notes)}</span>` : ''}
-          <label class="vis" title="${off ? 'Fuera de la sede' : 'En la sede'}"><input type="checkbox" data-a="vis" ${off ? '' : 'checked'}><i></i></label></div>
+          <label class="vis" title="${off ? say('Out of the HQ') : say('In the HQ')}"><input type="checkbox" data-a="vis" ${off ? '' : 'checked'}><i></i></label></div>
         <p class="mpath">${esc(p.path)}</p>
-        <div class="loc"><b>${p.loc == null ? '…' : fmt(p.loc)}</b> líneas
-          ${p.loc ? `<div class="bar"><i style="width:${100 - pct}%"></i></div>${p.locTracked || ign ? `<small>${fmt(p.locTracked)} en git · ${fmt(ign)} fuera de git (${pct} %)</small>` : ''}` : ''}</div>
-        <div class="pstats"><span><b>${p.agents.length}</b> agentes</span><span><b>${p.sessions}</b> sesiones</span><span><b>${p.commits ?? 0}</b> commits</span></div>
-        <div class="pagents">${ORDER.filter((s) => c[s]).map((s) => `<span class="pill ${s}">${c[s]} ${STATUS_LABEL[s].toLowerCase()}</span>`).join('') || '<span class="none">Sin agentes estos días</span>'}</div>
-        <div class="pfoot"><small>${p.lastActivity ? 'Activo ' + esc(timeAgo(state.now - p.lastActivity)) : ''}</small>
+        <div class="loc"><b>${p.loc == null ? '…' : fmt(p.loc)}</b> ${say('lines')}
+          ${p.loc ? `<div class="bar"><i style="width:${100 - pct}%"></i></div>${p.locTracked || ign ? `<small>${say('{a} in git · {b} not in git ({pct}%)', { a: fmt(p.locTracked), b: fmt(ign), pct })}</small>` : ''}` : ''}</div>
+        <div class="pstats"><span>${tn(p.agents.length, '<b>{n}</b> agent', '<b>{n}</b> agents')}</span><span>${tn(p.sessions, '<b>{n}</b> session', '<b>{n}</b> sessions')}</span><span>${tn(p.commits ?? 0, '<b>{n}</b> commit', '<b>{n}</b> commits')}</span></div>
+        <div class="pagents">${ORDER.filter((s) => c[s]).map((s) => `<span class="pill ${s}">${c[s]} ${STATUS_LABEL[s].toLowerCase()}</span>`).join('') || `<span class="none">${say('No agents these days')}</span>`}</div>
+        <div class="pfoot"><small>${p.lastActivity ? `${say('Active')} ` + esc(timeAgo(state.now - p.lastActivity)) : ''}</small>
           <div class="pbtns">
-            ${off ? '' : '<button data-a="go">Ir a su zona</button>'}
-            <button data-a="new" title="Abrir una sesión nueva">＋ Agente</button>
-            ${demo ? '' : `<button data-a="code" title="Abrir en VS Code">${icon('code', { size: 14 })} Code</button><button data-a="finder" title="Abrir la carpeta">${icon('folder', { size: 14 })}</button>`}
+            ${off ? '' : `<button data-a="go">${say('Go to its zone')}</button>`}
+            <button data-a="new" title="${say('Open a new session')}">＋ ${say('Agent')}</button>
+            ${demo ? '' : `<button data-a="code" title="${say('Open in VS Code')}">${icon('code', { size: 14 })} Code</button><button data-a="finder" title="${say('Open the folder')}">${icon('folder', { size: 14 })}</button>`}
           </div></div>
       </article>`;
-    }).join('') || '<p class="hint">Ningún proyecto coincide.</p>';
+    }).join('') || `<p class="hint">${say('No project matches.')}</p>`;
   }
   $('.filter').addEventListener('input', render);
   $('.filter').addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
@@ -509,9 +510,9 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
     const p = state.projects.find((x) => x.id === card.dataset.id);
     const a = e.target.closest('button')?.dataset.a;
     if (a === 'new') { onNewAgent?.(p); return; }
-    if (hidden.has(p.id)) { onToggle?.(p.id, false); render(); toast?.(`${p.name} vuelve a la sede`, 'done'); return; }
+    if (hidden.has(p.id)) { onToggle?.(p.id, false); render(); toast?.(say('{p} is back in the HQ', { p: p.name }), 'done'); return; }
     if (a === 'code' || a === 'finder') {
-      try { await api('/api/open', { project: p.path, app: a }); toast?.(a === 'code' ? `Abriendo ${p.name} en VS Code` : `Abriendo la carpeta de ${p.name}`, 'done'); }
+      try { await api('/api/open', { project: p.path, app: a }); toast?.(a === 'code' ? say('Opening {p} in VS Code', { p: p.name }) : say('Opening the folder of {p}', { p: p.name }), 'done'); }
       catch (err) { toast?.(err.message, 'help'); }
       return;
     }
@@ -526,7 +527,7 @@ export function openProjectsModal(state, { demo, onGo, onNewAgent, toast, hidden
 // Card of a brain note
 // ============================================================
 export async function openNoteModal(project, noteId, { demo, graph, onFocus } = {}) {
-  const m = openShell('note', `<div class="hint">Abriendo la nota…</div>`);
+  const m = openShell('note', `<div class="hint">${say('Opening the note…')}</div>`);
   let note;
   try {
     if (demo) {
@@ -534,37 +535,37 @@ export async function openNoteModal(project, noteId, { demo, graph, onFocus } = 
       const nb = (id) => { const x = graph.notes.find((y) => y.id === id); return { id: x.id, title: x.title, folder: x.folder }; };
       note = {
         ...n, props: { status: 'active', type: n.folder }, words: 180,
-        body: `# ${n.title}\n\n${n.excerpt}\n\n## Decisión\n\n- Usamos **Postgres** para todo lo transaccional\n- Ver también [[${graph.notes[0].title}]]\n\n> Nota de ejemplo del modo demo.`,
+        body: `# ${n.title}\n\n${n.excerpt}${say('\n\n## Decision\n\n- We use **Postgres** for everything transactional\n- See also [[{n}]]\n\n> Sample note of the demo mode.', { n: graph.notes[0].title })}`,
         outgoing: graph.links.filter(([a]) => a === noteId).map(([, b]) => nb(b)),
         backlinks: graph.links.filter(([, b]) => b === noteId).map(([a]) => nb(a)),
       };
     } else note = await (await api(`/api/note?project=${encodeURIComponent(project.path)}&id=${encodeURIComponent(noteId)}`)).json();
   } catch (e) {
-    m.innerHTML = `<div class="hint err">No he podido abrir la nota: ${esc(e.message)}</div><button class="x">${icon('x', { size: 16 })}</button>`;
+    m.innerHTML = `<div class="hint err">${say('I could not open the note: {why}', { why: esc(e.message) })}</div><button class="x">${icon('x', { size: 16 })}</button>`;
     m.querySelector('.x').onclick = () => closeModal();
     return;
   }
   onFocus?.(noteId);
-  const linkList = (arr) => arr.length ? arr.map((x) => `<li><a class="wl" data-id="${esc(x.id)}">${esc(x.title)}</a><small>${esc(x.folder || 'raíz')}</small></li>`).join('') : '<li class="none">Ninguna</li>';
+  const linkList = (arr) => arr.length ? arr.map((x) => `<li><a class="wl" data-id="${esc(x.id)}">${esc(x.title)}</a><small>${esc(x.folder || say('root'))}</small></li>`).join('') : `<li class="none">${say('None yet')}</li>`;
   const props = Object.entries(note.props || {}).filter(([k]) => k !== 'title').slice(0, 8);
   m.innerHTML = `
     <header class="mhead">
       <div class="mtitle">
-        <div class="crumb">${icon('brain', { size: 12 })} ${esc(project.name)} / ${esc(note.folder || 'raíz')}</div>
+        <div class="crumb">${icon('brain', { size: 12 })} ${esc(project.name)} / ${esc(note.folder || say('root'))}</div>
         <div class="mname"><b>${esc(note.title)}</b></div>
-        <div class="msub">${fmt(note.words)} palabras · editada ${esc(timeAgo(Date.now() - note.mtime))} · ${note.outgoing.length} enlaces salen · ${note.backlinks.length} entran</div>
+        <div class="msub">${say('{n} words · edited {ago} · {o} links out · {i} in', { n: fmt(note.words), ago: esc(timeAgo(Date.now() - note.mtime)), o: note.outgoing.length, i: note.backlinks.length })}</div>
         ${props.length ? `<div class="props">${props.map(([k, v]) => `<span><i>${esc(k)}</i>${esc(String(v).slice(0, 60))}</span>`).join('')}</div>` : ''}
       </div>
       <div class="mactions">
-        ${note.obsidian ? `<a class="btn" href="${esc(note.obsidian)}">Abrir en Obsidian ${icon('open', { size: 12 })}</a>` : ''}
-        <button class="x" title="Cerrar (Esc)">${icon('x', { size: 16 })}</button>
+        ${note.obsidian ? `<a class="btn" href="${esc(note.obsidian)}">${say('Open in Obsidian')} ${icon('open', { size: 12 })}</a>` : ''}
+        <button class="x" title="${say('Close (Esc)')}">${icon('x', { size: 16 })}</button>
       </div>
     </header>
     <div class="mbody">
       <article class="md doc">${markdown(note.body)}</article>
       <aside class="links">
-        <h4>Enlaza a</h4><ul>${linkList(note.outgoing)}</ul>
-        <h4>La enlazan</h4><ul>${linkList(note.backlinks)}</ul>
+        <h4>${say('Links to')}</h4><ul>${linkList(note.outgoing)}</ul>
+        <h4>${say('Linked from')}</h4><ul>${linkList(note.backlinks)}</ul>
       </aside>
     </div>`;
   m.querySelector('.x').onclick = () => closeModal();

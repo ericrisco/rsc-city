@@ -14,6 +14,7 @@ import { WL } from './wasteland/palette.js';
 import { roadTex, crossTex, crackedTex, corrugatedTex, containerTex, plankTex, plateTex, glowTex, dustTex, repeated } from './wasteland/textures.js';
 import { makeVehicle } from './wasteland/vehicles.js';
 import { xf, torusGeo, bakeDrum, bakeTyre, bakeTyreStack, bakeWreck, bakeScrapPile, bakeSkull, bakeWindPump, windRotorGeo, WINDPUMP_HUB, bakeDeadTree, bakeCactus, bakeScrub, bakeWatchtower } from './wasteland/props.js';
+import { say } from '../i18n.js';
 
 const LOT = 22, ROAD = 6;
 
@@ -311,7 +312,7 @@ function createFacility(lot, r, idx, animated, col) {
 
 const theme = {
   id: 'wasteland',
-  name: 'Páramo',
+  name: say('Wasteland'),
   icon: 'fuel',
   css: 'linear-gradient(180deg, #a8673f 0%, #d18f55 30%, #ebb57a 60%, #f4d3a2 100%)',
   lights: { hemi: [0xffd8a6, 0x6e4426, 1.12], rim: [0xffa860, 0.55], sun: [0xffc58a, 2.9], exposure: 1.0 },

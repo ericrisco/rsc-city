@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { createPerson } from '../person.js';
 import { neon } from '../kit.js';
+import { say } from '../i18n.js';
 
 const STAR_HEAT = [0, 30, 120, 260, 450, 700]; // minimum heat for each star
 const UNITS = [0, 1, 2, 3, 5, 7]; // patrols at once depending on the stars
@@ -105,7 +106,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
   }
 
   function makeCop(at, heading) {
-    const person = createPerson('agente-' + Math.floor(r() * 1e6), 'claude', { shirt: 0x1e3a8a, logo: false, cap: 0x0f172a });
+    const person = createPerson('officer-' + Math.floor(r() * 1e6), 'claude', { shirt: 0x1e3a8a, logo: false, cap: 0x0f172a });
     person.setPose('walk');
     person.hold?.('gun');
     person.root.scale.setScalar(1.25);
@@ -350,7 +351,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
         c.vel.copy(vel).multiplyScalar(0.9).add(new THREE.Vector3((r() - 0.5) * 4, 8 + speed * 0.35, (r() - 0.5) * 4));
         c.spin.set((r() - 0.5) * 14, 0, (r() - 0.5) * 14);
         burst(pr, 18);
-        addScore(250, pr, 'AGENTE');
+        addScore(250, pr, say('OFFICER'));
         addHeat(90);
         n++;
       }
@@ -367,7 +368,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
         if (rel > 7 && !(u._hitAt > t - 1)) {
           u._hitAt = t; u.stunned = 1.6; u.heading += (r() - 0.5) * 1.4;
           damageUnit(u, rel * 2.5, vel.clone().normalize());
-          addScore(80, up, 'PATRULLA');
+          addScore(80, up, say('PATROL'));
           addHeat(25);
           sfx.noise(0.3, 0.4, 400);
         }
@@ -386,7 +387,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
       if (d < range && d > 0.01 && (dx * dir.x + dz * dir.z) / d > cosArc) {
         c.state = 'cut'; c.timer = 0;
         c.parts = cut(c.person, dir);
-        addScore(300, pr, 'AGENTE');
+        addScore(300, pr, say('OFFICER'));
         addHeat(110);
         n++;
       }
@@ -404,7 +405,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
     u.bar.visible = false; u.glow.visible = false;
     u.wv = new THREE.Vector3((dir?.x || 0) * 5 + (r() - 0.5) * 3, 10 + r() * 4, (dir?.z || 0) * 5 + (r() - 0.5) * 3);
     u.ws = new THREE.Vector3((r() - 0.5) * 6, 0, (r() - 0.5) * 6);
-    addScore(400, u.mesh.position, 'PATRULLA DESTRUIDA');
+    addScore(400, u.mesh.position, say('PATROL DESTROYED'));
     addHeat(140);
     explode?.(u.mesh.position.clone(), 5, 0.8);
   }
@@ -416,7 +417,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, onBuste
     c.spin.set((r() - 0.5) * 14, 0, (r() - 0.5) * 14);
     if (c.person.die) c.person.die(); else c.person.setPose('stand');
     burst(c.person.root.position, 14);
-    addScore(pts, c.person.root.position, 'AGENTE');
+    addScore(pts, c.person.root.position, say('OFFICER'));
     addHeat(90);
   }
 

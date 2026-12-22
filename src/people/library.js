@@ -190,7 +190,7 @@ export function loadPeople() {
         const g = await loader.loadAsync(p.file);
         g.scene.traverse((o) => { if (o.isMesh) { o.material = tuneMaterial(o.material); o.castShadow = true; } });
         lib.props[k] = g.scene;
-      } catch (e) { console.warn('Objeto no cargado:', k, e); }
+      } catch (e) { console.warn('Object not loaded:', k, e); }
     }));
     lib.ready = true;
   })();
@@ -262,7 +262,7 @@ function mergeSkinned(scene, sphere) {
 }
 
 export function assertReady() {
-  if (!lib.ready) throw new Error('createPerson: llama antes a await loadPeople()');
+  if (!lib.ready) throw new Error('createPerson: call await loadPeople() first');
 }
 
 // copy of a character with its own skeleton (shared geometry and materials)

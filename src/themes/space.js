@@ -6,12 +6,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS, SPACE, mat, box, cyl, at, pick, neon, neonBox, neonFrame, deckMat } from '../kit.js';
 import { createBackdrop } from '../space.js';
 import { inst } from './urban/parts.js';
+import { say } from '../i18n.js';
 
 const LOT = 22, ROAD = 6;
 
 export default {
   id: 'space',
-  name: 'Puerto espacial',
+  name: say('Spaceport'),
   icon: 'orbit',
   // --- scene ---
   css: 'radial-gradient(120% 90% at 60% 30%, #141a3a, #03040b)',

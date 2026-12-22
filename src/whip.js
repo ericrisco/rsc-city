@@ -3,6 +3,7 @@
 // the snap, the "CRACK!"); main.js decides who gets it and sends the message.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { say } from './i18n.js';
 
 // our own icon (lucide has no whip): handle + curved lash
 export const WHIP_SVG = (size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-4"/><path d="M8 16c3-3 4-7 9-9 2-.8 3.5 0 3.5 1.5S19 11 16 11.5c-2.5.4-4 2-4.5 4.5"/><path d="M11.5 16l.8 2.2"/></svg>`;
@@ -18,8 +19,8 @@ export function createWhip({ scene, camera, onToggle }) {
   // ---------- floating button (only visible inside a company) ----------
   const btn = document.createElement('button');
   btn.className = 'whipbtn';
-  btn.title = 'Modo látigo (L): un latigazo a un agente parado y se pone a trabajar';
-  btn.innerHTML = `${WHIP_SVG(18)}<span>Látigo</span>`;
+  btn.title = say('Whip mode (L): one crack at an idle agent and it gets to work');
+  btn.innerHTML = `${WHIP_SVG(18)}<span>${say('Whip')}</span>`;
   btn.addEventListener('click', (e) => { e.stopPropagation(); setOn(!on); });
   document.body.appendChild(btn);
 
@@ -75,7 +76,7 @@ export function createWhip({ scene, camera, onToggle }) {
   const handleMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.6 });
 
   // whip crack at a person: returns when it cracks (s), to synchronise the reaction
-  function lash(person, { text = '¡ZAS!', onCrack, from = null } = {}) {
+  function lash(person, { text = say('CRACK!'), onCrack, from = null } = {}) {
     const target = new THREE.Vector3();
     person.root.getWorldPosition(target);
     const s = person.root.getWorldScale(new THREE.Vector3()).y || 1;

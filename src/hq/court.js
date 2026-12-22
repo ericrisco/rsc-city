@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SPACE, mat, neon } from '../kit.js';
 import { Baker } from '../themes/urban/parts.js';
+import { say } from '../i18n.js';
 
 const Y = 0.26 + 0.05; // floor of the court
 const RIM_Y = 3.95; // rim (at the scale of the people)
@@ -74,7 +75,7 @@ export function createCourt({ S, W, L, r }) {
   sb.position.set(-hw + 3.2, 4.6, -hl - 0.9);
   group.add(sb);
   const score = [0, 0];
-  let names = ['Libre', ''];
+  let names = [say('Free'), ''];
   function drawBoard() {
     cx.fillStyle = '#0d1220'; cx.fillRect(0, 0, 768, 256);
     cx.textAlign = 'center'; cx.textBaseline = 'middle';
@@ -85,8 +86,8 @@ export function createCourt({ S, W, L, r }) {
       cx.fillText(n, x + w / 2, 72);
       cx.fillStyle = '#ffd76a'; cx.font = '800 130px "SF Mono", Menlo, monospace'; cx.fillText(String(v), x + w / 2, 176);
     };
-    if (!players.length) { cx.fillStyle = '#8f9bbd'; cx.font = '700 60px Inter, system-ui, sans-serif'; cx.fillText('PISTA LIBRE', 384, 128); }
-    else if (solo) cell(0, 768, `${names[0]} · canastas`, score[0], '#ff8a3d');
+    if (!players.length) { cx.fillStyle = '#8f9bbd'; cx.font = '700 60px Inter, system-ui, sans-serif'; cx.fillText(say('COURT FREE'), 384, 128); }
+    else if (solo) cell(0, 768, `${names[0]} · ${say('baskets')}`, score[0], '#ff8a3d');
     else { cell(0, 384, names[0], score[0], '#ff8a3d'); cell(384, 384, names[1], score[1], '#38bdf8'); }
     tex.needsUpdate = true;
   }
@@ -265,6 +266,6 @@ export function createCourt({ S, W, L, r }) {
     setOrigin(x, z) { O = { x, z }; },
     get count() { return players.length; },
     get full() { return players.length >= MAX_PLAYERS; },
-    get text() { return players.length > 1 ? `${score[0]} – ${score[1]}` : players.length ? `${score[0]} canastas` : 'libre'; },
+    get text() { return players.length > 1 ? `${score[0]} – ${score[1]}` : players.length ? say('{n} baskets', { n: score[0] }) : say('free'); },
   };
 }

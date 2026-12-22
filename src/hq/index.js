@@ -29,7 +29,7 @@ export function createHQ(projects, city) {
   const ox = (C.minX + C.maxX) / 2 - (COURT.gap + COURT.W) / 2;
   const oz = C.minZ + 4.2 + Math.max(L.D, COURT.L) / 2;
   const group = new THREE.Group();
-  group.name = 'sede';
+  group.name = 'hq';
   group.position.set(ox, 0, oz);
   const fixed = new THREE.Group(); // everything that does not move: merged into a few meshes
   group.add(fixed);

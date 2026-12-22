@@ -6,12 +6,13 @@
 // out of sight and disappear far away. Same style as police.js: everything through callbacks.
 import * as THREE from 'three';
 import { createPerson } from '../person.js';
+import { say } from '../i18n.js';
 
 // the three gangs (names made up for the game)
 export const GANGS = [
-  { id: 'oxido', name: 'Óxido', color: 0xff6a1a, css: '#ff6a1a', models: ['m-punk', 'f-punk'], sword: 0.35, speed: 1.0, glasses: 'sun', style: 0.7 },
-  { id: 'hueso', name: 'Hueso', color: 0xe9e1c8, css: '#e9e1c8', models: ['m-adventurer', 'f-adventurer'], sword: 0.6, speed: 0.95, glasses: 'none', style: 0.45 },
-  { id: 'voltio', name: 'Voltio', color: 0x3ab8ff, css: '#3ab8ff', models: ['m-worker', 'f-worker'], sword: 0.2, speed: 1.12, glasses: 'glasses', style: 0.3 },
+  { id: 'rust', name: say('Rust'), color: 0xff6a1a, css: '#ff6a1a', models: ['m-punk', 'f-punk'], sword: 0.35, speed: 1.0, glasses: 'sun', style: 0.7 },
+  { id: 'bone', name: say('Bone'), color: 0xe9e1c8, css: '#e9e1c8', models: ['m-adventurer', 'f-adventurer'], sword: 0.6, speed: 0.95, glasses: 'none', style: 0.45 },
+  { id: 'volt', name: say('Volt'), color: 0x3ab8ff, css: '#3ab8ff', models: ['m-worker', 'f-worker'], sword: 0.2, speed: 1.12, glasses: 'glasses', style: 0.3 },
 ];
 
 const CARS_WANT = 12, MEN_WANT = 18; // population around the player
@@ -21,8 +22,8 @@ const HOSTILE = 30; // from this hostility on, a gang goes after you
 const G = 24;
 const TRACERS = 64, LOOT_MAX = 16;
 const LOOT = {
-  vida: { color: 0x22e07a, label: 'VIDA' },
-  chapa: { color: 0xffb020, label: 'CHAPA' },
+  health: { color: 0x22e07a, label: say('HEALTH') },
+  armour: { color: 0xffb020, label: say('ARMOUR') },
   turbo: { color: 0x22d3ee, label: 'TURBO' },
 };
 
@@ -90,7 +91,7 @@ export function createRaiders({
     const p = pool[g][weapon].pop();
     if (p) { p.restore?.(); p.root.rotation.set(0, 0, 0); p.root.scale.setScalar(1.2); p.root.visible = true; p.lookTarget = null; return p; }
     const G0 = GANGS[g];
-    const person = createPerson(`banda-${G0.id}-${uid++}`, 'claude', {
+    const person = createPerson(`gang-${G0.id}-${uid++}`, 'claude', {
       look: { model: G0.models[Math.floor(r() * G0.models.length)], tint: G0.css, glasses: r() < 0.6 ? G0.glasses : 'none', bag: r() < 0.25 },
       logo: false,
     });
@@ -223,14 +224,14 @@ export function createRaiders({
   function dropLoot(pos, chance) {
     if (r() > chance || loot.length >= LOOT_MAX) return;
     const x = r();
-    const kind = x < 0.5 ? 'vida' : x < 0.8 ? 'chapa' : 'turbo';
+    const kind = x < 0.5 ? 'health' : x < 0.8 ? 'armour' : 'turbo';
     const grp = new THREE.Group();
     const crate = new THREE.Mesh(crateGeo, lootMat[kind].crate);
     const c1 = new THREE.Mesh(crossGeo, lootMat[kind].glow), c2 = new THREE.Mesh(crossGeo, lootMat[kind].glow);
     c1.position.y = c2.position.y = 0.3; c2.rotation.y = Math.PI / 2;
     const c3 = new THREE.Mesh(crossGeo, lootMat[kind].glow); c3.rotation.z = Math.PI / 2; c3.position.y = 0.3; c3.scale.set(0.6, 1, 1);
     grp.add(crate, c1, c2);
-    if (kind === 'vida') grp.add(c3);
+    if (kind === 'health') grp.add(c3);
     grp.position.set(pos.x, fy(pos.x, pos.z) + 0.5, pos.z);
     scene.add(grp);
     loot.push({ grp, kind, t: 0, base: grp.position.y });
@@ -245,7 +246,7 @@ export function createRaiders({
     const tp = getTarget().pos;
     if (feedCd <= 0 && Math.hypot(pos.x - tp.x, pos.z - tp.z) < 55) {
       feedCd = 1.6;
-      floatText(pos, `<small><b style="color:${GANGS[killer.g].css}">${gangName(killer.g)}</b> abate a <b style="color:${GANGS[victimG].css}">${gangName(victimG)}</b></small>`, 'gangfeed');
+      floatText(pos, `<small>${say('{a} takes down {b}', { a: `<b style="color:${GANGS[killer.g].css}">${gangName(killer.g)}</b>`, b: `<b style="color:${GANGS[victimG].css}">${gangName(victimG)}</b>` })}</small>`, 'gangfeed');
     }
   }
   function byPlayer(g, amount, pos, pts, label) {
@@ -315,7 +316,7 @@ export function createRaiders({
     }
     stats.carsBlown++;
     noteDanger(u.pos);
-    if (killer === 'player') { stats.byPlayer[u.g]++; byPlayer(u.g, 45, u.pos, 450, `BUGA DE ${gangName(u.g).toUpperCase()}`); dropLoot(u.pos, 1); }
+    if (killer === 'player') { stats.byPlayer[u.g]++; byPlayer(u.g, 45, u.pos, 450, say('{gang} RIDE', { gang: gangName(u.g).toUpperCase() })); dropLoot(u.pos, 1); }
     else { feed(u.g, killer, u.pos); dropLoot(u.pos, 0.35); }
     // the explosion: whatever it catches is also credited to whoever caused it
     const prev = credit, prevNpc = npcBlast;
@@ -842,7 +843,7 @@ export function createRaiders({
           u.hitAt = t; u.stunned = 1.4; u.heading += (r() - 0.5) * 1.4;
           _d.set(nx, 0, nz);
           host[u.g] = Math.min(100, host[u.g] + 10);
-          if (u.hp - rel * 2.5 > 0) addScore(90, up, '¡EMBESTIDA!');
+          if (u.hp - rel * 2.5 > 0) addScore(90, up, say('RAMMED!'));
           damageCar(u, rel * 2.5, _d, 'player');
           sfx.noise(0.3, 0.4, 400);
         }

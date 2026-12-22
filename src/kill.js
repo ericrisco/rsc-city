@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import './kill.css';
+import { say } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -18,8 +19,8 @@ export function createKill({ scene, camera, onToggle }) {
 
   const btn = document.createElement('button');
   btn.className = 'killbtn';
-  btn.title = 'Modo pistola (K): dispara a un agente para eliminarlo (te pedirá confirmación)';
-  btn.innerHTML = `${SIGHT_SVG(18)}<span>Pistola</span>`;
+  btn.title = say('Gun mode (K): shoot an agent to delete it (you will be asked to confirm)');
+  btn.innerHTML = `${SIGHT_SVG(18)}<span>${say('Gun')}</span>`;
   btn.addEventListener('click', (e) => { e.stopPropagation(); setOn(!on); });
   document.body.appendChild(btn);
 
@@ -72,7 +73,7 @@ export function createKill({ scene, camera, onToggle }) {
     scene.add(tr, fl);
     const el = document.createElement('div');
     el.className = 'killpum';
-    const sp = document.createElement('span'); sp.textContent = '¡PUM!'; el.appendChild(sp);
+    const sp = document.createElement('span'); sp.textContent = say('BANG!'); el.appendChild(sp);
     const lab = new CSS2DObject(el);
     lab.position.copy(target).add(new THREE.Vector3(0, 0.9 * s, 0));
     scene.add(lab);
@@ -104,14 +105,14 @@ export function createKill({ scene, camera, onToggle }) {
       back.innerHTML = `
         <div class="killcard" role="dialog" aria-modal="true" aria-labelledby="killt">
           <div class="killicon">${SIGHT_SVG(28)}</div>
-          <h3 id="killt">Has matado al agente «${esc(name)}»</h3>
-          <p class="killlabel">Tu último prompt a este fue:</p>
-          <blockquote>${prompt ? `«${esc(prompt)}»` : '<em>No le habías escrito nada</em>'}</blockquote>
-          <p class="killq">Si confirmamos su muerte lo eliminaremos. ¿Estás seguro?</p>
-          <p class="killnote">${working ? 'Estaba trabajando: se para lo que le mandaste desde aquí. Si lo tienes abierto en una terminal, allí sigue. ' : ''}Su sesión se mueve a la papelera (~/.rsc-city/papelera), no se borra del disco.</p>
+          <h3 id="killt">${say('You killed the agent “{name}”', { name: esc(name) })}</h3>
+          <p class="killlabel">${say('Your last prompt to it was:')}</p>
+          <blockquote>${prompt ? say('“{text}”', { text: esc(prompt) }) : `<em>${say('You had not written anything to it')}</em>`}</blockquote>
+          <p class="killq">${say('If you confirm its death, we will delete it. Are you sure?')}</p>
+          <p class="killnote">${working ? `${say('It was working: what you sent it from here stops. If you have it open in a terminal, it goes on there.')} ` : ''}${say('Its session moves to the trash (~/.rsc-city/trash). It is not erased from the disk.')}</p>
           <div class="killbtns">
-            <button class="killno">No, que resucite</button>
-            <button class="killyes">Sí, eliminarlo</button>
+            <button class="killno">${say('No, bring it back')}</button>
+            <button class="killyes">${say('Yes, delete it')}</button>
           </div>
         </div>`;
       document.body.appendChild(back);

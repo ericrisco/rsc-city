@@ -1,5 +1,6 @@
 // Palette, shared materials, tweens and small helpers.
 import * as THREE from 'three';
+import { say } from './i18n.js';
 
 // Space port palette
 export const SPACE = {
@@ -229,18 +230,18 @@ export function logoTexture(provider) {
 
 export function timeAgo(ms) {
   const s = Math.round(ms / 1000);
-  if (s < 60) return 'ahora mismo';
+  if (s < 60) return say('just now');
   const m = Math.round(s / 60);
-  if (m < 60) return `hace ${m} min`;
+  if (m < 60) return say('{m} min ago', { m });
   const h = Math.round(m / 60);
-  if (h < 48) return `hace ${h} h`;
-  return `hace ${Math.round(h / 24)} días`;
+  if (h < 48) return say('{h} h ago', { h });
+  return say('{d} days ago', { d: Math.round(h / 24) });
 }
 
 export const STATUS_LABEL = {
-  working: 'Trabajando',
-  help: 'Necesita ayuda',
-  done: 'Ha terminado',
-  idle: 'Libre',
-  home: 'En casa',
+  working: say('Working'),
+  help: say('Needs help'),
+  done: say('Finished'),
+  idle: say('Free'),
+  home: say('At home'),
 };

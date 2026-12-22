@@ -13,6 +13,7 @@ import {
   loadPeople, peopleReady, cloneModel, cloneProp, cloneWeapon, tintedMaterial, assertReady,
   MODELS, MODEL_IDS, ROLE_MODELS, POOLS, AGENT_POOLS, findBone,
 } from './people/library.js';
+import { say } from './i18n.js';
 
 export { loadPeople, peopleReady };
 
@@ -27,13 +28,13 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const num = (c) => (typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16) || 0);
 const TINTS = [0xd97757, 0x10a37f, 0x111827, 0xf4f4f5, 0x1e3a8a, 0x2563eb, 0x38bdf8, 0x0f766e, 0x16a34a, 0x84cc16, 0xfacc15, 0xf97316, 0xdc2626, 0xbe185d, 0xa855f7, 0x5b4636];
 const ch = (id, label) => ({ id, label });
-export const KIND_LABELS = { office: 'Oficina', citizen: 'Ciudad', worker: 'Trabajo', guard: 'Seguridad', space: 'Espacio', medieval: 'Medieval' };
+export const KIND_LABELS = { office: say('Office'), citizen: say('City'), worker: say('Work'), guard: say('Security'), space: say('Space'), medieval: 'Medieval' };
 
 export const LOOK_OPTIONS = {
-  model: { label: 'Personaje', choices: MODEL_IDS.map((id) => ({ ...ch(id, MODELS[id].label), kind: MODELS[id].kind, sex: MODELS[id].family === 'qf' ? 'f' : 'm' })) },
-  tint: { label: 'Color de la ropa', colors: TINTS.map(hex), none: 'Original' },
-  glasses: { label: 'Gafas', choices: [ch('none', 'Sin gafas'), ch('glasses', 'Gafas'), ch('sun', 'De sol')] },
-  bag: { label: 'Maleta', toggle: true },
+  model: { label: say('Character'), choices: MODEL_IDS.map((id) => ({ ...ch(id, MODELS[id].label), kind: MODELS[id].kind, sex: MODELS[id].family === 'qf' ? 'f' : 'm' })) },
+  tint: { label: say('Colour of the clothes'), colors: TINTS.map(hex), none: 'Original' },
+  glasses: { label: say('Glasses'), choices: [ch('none', say('No glasses')), ch('glasses', say('Glasses')), ch('sun', say('Sunglasses'))] },
+  bag: { label: say('Wheeled case'), toggle: true },
 };
 
 export const DEFAULT_PLAYER_LOOK = Object.freeze({ model: ROLE_MODELS.player, tint: null, glasses: 'none', bag: false });

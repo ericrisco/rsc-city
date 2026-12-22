@@ -11,9 +11,10 @@ import { icon } from './icons.js';
 import { createPolice } from './play/police.js';
 import { createRaiders, GANGS } from './play/raiders.js';
 import { FLOOR_Y } from './hq/index.js';
-import { openParamo } from './play/paramo.js';
+import { openWasteland } from './play/wasteland.js';
 import { makeKatana, slashTrail, cutPerson } from './play/katana.js';
 import { createWeapons } from './play/weapons.js';
+import { say, num } from './i18n.js';
 
 const SHIRTS = [0xe07a5f, 0x3d5a80, 0x81b29a, 0xf2cc8f, 0x9b5de5, 0xf15bb5, 0x00bbf9, 0xfee440, 0x8d99ae, 0xef476f];
 const WALK = 4.2, RUN = 8.5, JUMP = 7, G = 24;
@@ -84,21 +85,21 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     hud = document.createElement('div');
     hud.className = 'hud';
     hud.innerHTML = `
-      <div class="hscore"><small>PUNTOS</small><b class="pts">0</b><span class="combo"></span><em class="best">Récord ${best.toLocaleString('es-ES')}</em></div>
+      <div class="hscore"><small>${say('POINTS')}</small><b class="pts">0</b><span class="combo"></span><em class="best">${say('Best {n}', { n: num(best) })}</em></div>
       <div class="hstars">${[0, 1, 2, 3, 4].map(() => `<i>${icon('star', { size: 22, stroke: 2.2 })}</i>`).join('')}<u class="hbust"><b></b></u></div>
-      <!-- páramo (o ?raiders=1, clase .gangs del HUD): en vez de estrellas, el peligro de cada banda y el botín -->
-      <div class="hgangs"><small>${icon('warn', { size: 12 })} Peligro · tus bajas</small>${GANGS.map((g) => `<p style="--c:${g.css}"><i></i><b>${g.name}</b><u><s></s></u><em>0</em></p>`).join('')}<span class="hloot">${icon('tool', { size: 13 })} Botín <b>0</b></span></div>
+      <!-- wasteland (or ?raiders=1, .gangs class of the HUD): instead of stars, the danger of each gang and the loot -->
+      <div class="hgangs"><small>${icon('warn', { size: 12 })} ${say('Danger · your kills')}</small>${GANGS.map((g) => `<p style="--c:${g.css}"><i></i><b>${g.name}</b><u><s></s></u><em>0</em></p>`).join('')}<span class="hloot">${icon('tool', { size: 13 })} ${say('Loot <b>0</b>')}</span></div>
       <button class="hrealm"></button>
       <div class="hlife"><span class="hhp"><b></b></span><span class="hvhp"><b></b></span></div>
-      <div class="hguns"><span>${icon('zap', { size: 13 })} Ametralladora <kbd>J</kbd> / clic</span><span class="hcannon">${icon('rocket', { size: 13 })} Cañón <kbd>K</kbd> / clic derecho<i><u></u></i></span><span class="hgunhint">${icon('compass', { size: 13 })} Apunta con el ratón</span></div>
+      <div class="hguns"><span>${icon('zap', { size: 13 })} ${say('Machine gun <kbd>J</kbd> / click')}</span><span class="hcannon">${icon('rocket', { size: 13 })} ${say('Cannon <kbd>K</kbd> / right click')}<i><u></u></i></span><span class="hgunhint">${icon('compass', { size: 13 })} ${say('Aim with the mouse')}</span></div>
       <div class="hbanner"></div>
       <div class="hhint"></div>
       <div class="hspeed"><b>0</b><small>km/h</small><i><u></u></i><em class="hnitro">${icon('zap', { size: 12 })}<i><u></u></i></em></div>
       <div class="hkeys">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse</span>
-        <span><kbd>⇧</kbd> correr</span><span><kbd>Espacio</kbd> saltar · freno de mano</span>
-        <span><kbd>F</kbd> subir / bajar</span><span><kbd>Q</kbd> katana / pistola / nada</span><span><kbd>Clic</kbd> cortar o disparar hacia el puntero</span>
-        <span><kbd>⇧</kbd> en coche: turbo · <kbd>H</kbd> claxon</span><span><kbd>J</kbd> ametralladora · <kbd>K</kbd> cañón</span><span><kbd>C</kbd> personalizar tu muñeco</span><span><kbd>Enter</kbd> junto a un agente: hablar con él · <kbd>L</kbd> latigazo</span><span><kbd>Ratón</kbd> apuntar · arrastrar con clic derecho: girar cámara</span><span><kbd>M</kbd> sonido</span><span><kbd>N</kbd> Páramo / ciudad</span><span><kbd>Esc</kbd> salir</span>
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ${say('move')}</span>
+        <span><kbd>⇧</kbd> ${say('run')}</span><span>${say('<kbd>Space</kbd> jump · handbrake')}</span>
+        <span><kbd>F</kbd> ${say('get in / out')}</span><span><kbd>Q</kbd> ${say('katana / gun / nothing')}</span><span>${say('<kbd>Click</kbd> slash or shoot at the pointer')}</span>
+        <span><kbd>⇧</kbd> ${say('in a car: turbo · <kbd>H</kbd> horn')}</span><span>${say('<kbd>J</kbd> machine gun · <kbd>K</kbd> cannon')}</span><span><kbd>C</kbd> ${say('customize your character')}</span><span><kbd>Enter</kbd> ${say('next to an agent: talk to it · <kbd>L</kbd> whip')}</span><span>${say('<kbd>Mouse</kbd> aim · right-click drag: turn the camera')}</span><span><kbd>M</kbd> ${say('sound')}</span><span><kbd>N</kbd> ${say('Wasteland / city')}</span><span><kbd>Esc</kbd> ${say('leave')}</span>
       </div>
       <canvas class="hmini" width="220" height="220"></canvas>
       <div class="hflash"></div>
@@ -294,9 +295,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (score > best) { best = score; localStorage.setItem('rsc-best', String(best)); }
     floatText(pos, `+${gain}${label ? `<small>${label}</small>` : ''}${combo > 1 ? `<i>COMBO x${combo}</i>` : ''}`, combo > 2 ? 'big' : '');
     const b = $('.pts');
-    b.textContent = score.toLocaleString('es-ES');
+    b.textContent = num(score);
     b.classList.remove('pump'); void b.offsetWidth; b.classList.add('pump');
-    $('.best').textContent = `Récord ${best.toLocaleString('es-ES')}`;
+    $('.best').textContent = say('Best {n}', { n: num(best) });
   }
 
   // ---------- going in and out ----------
@@ -315,7 +316,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const sc = sun.shadow.camera;
       shadowHome = { left: sc.left, right: sc.right, top: sc.top, bottom: sc.bottom };
     }
-    const person = createPerson('jugador', 'claude', { look: loadPlayerLook(), logo: false });
+    const person = createPerson('player', 'claude', { look: loadPlayerLook(), logo: false });
     scene.add(person.root);
     player = { person, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, onGround: true };
     cam.aspect = innerWidth / innerHeight;
@@ -326,7 +327,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     katana = makeKatana();
     armed = false; gunOut = false; mouseFire = false;
     setupSession();
-    hint(gangsOn() ? 'Tres bandas se matan entre ellas y, si te acercas o les disparas, irán a por ti. Recoge el botín que sueltan.' : `Entra en la sede por la puerta de enfrente: con <kbd>Enter</kbd> hablas con tus agentes. O súbete a un vehículo con <kbd>F</kbd>.`);
+    hint(gangsOn() ? say('Three gangs are killing each other and, if you come close or shoot them, they will come for you. Pick up the loot they drop.') : say('Go into the HQ through the door ahead: <kbd>Enter</kbd> talks to your agents. Or get into a vehicle with <kbd>F</kbd>.'));
     setTimeout(() => hint(''), 6000);
     if (opts.world === 'wasteland') travel(); // for the interface button that plays in the Wasteland
   }
@@ -378,9 +379,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     lastGang = -1; shownGangs = -1;
     hp = 100; dead = false; lastHurt = -10;
     hud?.classList.toggle('gangs', gangsOn());
-    hud?.classList.toggle('paramo', !!realm);
-    document.body.classList.toggle('paramo', !!realm); // hides the city labels (main.js shows them again every frame)
-    if (hud) $('.hrealm').innerHTML = realm ? `${icon('city', { size: 14 })} Volver a la ciudad <kbd>N</kbd>` : `${icon('compass', { size: 14 })} Ir al Páramo <kbd>N</kbd>`;
+    hud?.classList.toggle('wasteland', !!realm);
+    document.body.classList.toggle('wasteland', !!realm); // hides the city labels (main.js shows them again every frame)
+    if (hud) $('.hrealm').innerHTML = realm ? `${icon('city', { size: 14 })} ${say('Back to the city')} <kbd>N</kbd>` : `${icon('compass', { size: 14 })} ${say('Go to the Wasteland')} <kbd>N</kbd>`;
   }
   // where you appear: in the city, in front of the HQ door; in the Wasteland, the fort (next to a vehicle)
   function spawnPoint(out) {
@@ -449,26 +450,26 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       teardownSession();
       if (!realm) {
         const before = new Set(scene.children); // the city, as it is now
-        const P = openParamo({ scene, seed: 1234 });
+        const P = openWasteland({ scene, seed: 1234 });
         hiddenCity = hideCity(before); // city, traffic, people, labels and the sky of the style
         P.applyLook(lookTargets()); // lights, exposure, bloom, fog, background and its sky
         realm = P;
         T = P.T;
-        city = paramoCity(P);
-      } else leaveParamo();
+        city = wastelandCity(P);
+      } else leaveWasteland();
       setupSession();
       // what belonged only to the Wasteland (what is no longer in the scene) leaves the graphics card
       if (leaving) disposeResources(leaving, gatherResources(scene));
-      hint(realm ? '<b>El Páramo</b>: tres bandas se matan entre ellas y, si te acercas o les disparas, irán a por ti. Tienes un vehículo al lado (<kbd>F</kbd>).' : '');
+      hint(realm ? say('<b>The Wasteland</b>: three gangs are killing each other and, if you come close or shoot them, they will come for you. There is a vehicle next to you (<kbd>F</kbd>).') : '');
       setTimeout(() => hint(''), 6000);
     } catch (err) {
-      console.error('No se ha podido viajar', err);
+      console.error('Could not travel', err);
     } finally {
       await fadeTo(false);
       traveling = false;
     }
   }
-  function leaveParamo() {
+  function leaveWasteland() {
     realm.restoreLook();
     realm.dispose();
     hiddenCity?.(); hiddenCity = null;
@@ -478,10 +479,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   }
   // the Wasteland fort seen as a "city" by the rest of play mode: its grid of streets
   // (pavements for the scavengers, navigation of the gangs, minimap) and its parked cars to steal
-  function paramoCity(P) {
+  function wastelandCity(P) {
     const h = P.hub;
     return {
-      paramo: true, group: h.group, n: h.n, m: h.m, roadX: h.roadX, roadZ: h.roadZ, sw: h.sw, sd: h.sd, W: h.W, D: h.D,
+      wasteland: true, group: h.group, n: h.n, m: h.m, roadX: h.roadX, roadZ: h.roadZ, sw: h.sw, sd: h.sd, W: h.W, D: h.D,
       SIDE: 4, houses: [], cars: P.parked,
       releaseCar(c) { c.driven = false; },
     };
@@ -502,7 +503,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       const score = aimOk ? Math.hypot(p.x - aimAt.x, p.z - aimAt.z) + d * 0.25 : d;
       if (score < bd) { bd = score; best = { a, p }; }
     }
-    if (!best) { hint('Acércate a un agente para darle un latigazo'); setTimeout(() => { hint(''); }, 2000); return; }
+    if (!best) { hint(say('Get close to an agent to whip it')); setTimeout(() => { hint(''); }, 2000); return; }
     lashCd = 0.6;
     const pr = player.person.root;
     pr.rotation.y = Math.atan2(best.p.x - player.pos.x, best.p.z - player.pos.z);
@@ -528,7 +529,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (car) leaveCar();
     active = false; roofOpen = false; talkTo = null; boardBy = null;
     teardownSession();
-    if (realm) leaveParamo();
+    if (realm) leaveWasteland();
     sun = null; sunHome = null; shadowHome = null;
     weapons = null;
     mgHeld = cannonHeld = false;
@@ -543,11 +544,11 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (backdrop) orthoCamera.add(backdrop.group);
     audio?.eg.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
     audio?.ctx.suspend();
-    document.body.classList.remove('playing', 'paramo');
+    document.body.classList.remove('playing', 'wasteland');
     onStop?.();
   }
 
-  let hintText = '';
+  let hintText = '', nearHint = ''; // nearHint: the last one about something you had next to you
   function hint(html) {
     if (!hud || html === hintText) return;
     hintText = html;
@@ -620,7 +621,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       onSave: (look) => {
         if (!player || car) return;
         const old = player.person.root;
-        const person = createPerson('jugador', 'claude', { look, logo: false });
+        const person = createPerson('player', 'claude', { look, logo: false });
         person.root.position.copy(old.position);
         person.root.rotation.copy(old.rotation);
         scene.remove(old);
@@ -749,7 +750,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
         ped.state = 'cut'; ped.timer = 0;
         ped.parts = cutPerson(scene, ped.person, dir, r);
         sparks(pp);
-        addScore(150, pp, '¡CORTE!');
+        addScore(150, pp, say('SLASH!'));
         police?.addHeat(45);
         n++;
       }
@@ -757,7 +758,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     for (const tg of lifeTargets()) {
       const pp = tg.person.root.position;
       const dx = pp.x - player.pos.x, dz = pp.z - player.pos.z, dd = Math.hypot(dx, dz);
-      if (dd < 2.9 && dd > 0.01 && (dx * dir.x + dz * dir.z) / dd > 0.35 && city.life.knock(tg, dir.clone().multiplyScalar(6).setY(5))) { sparks(pp); addScore(150, pp, '¡CORTE!'); police?.addHeat(45); n++; }
+      if (dd < 2.9 && dd > 0.01 && (dx * dir.x + dz * dir.z) / dd > 0.35 && city.life.knock(tg, dir.clone().multiplyScalar(6).setY(5))) { sparks(pp); addScore(150, pp, say('SLASH!')); police?.addHeat(45); n++; }
     }
     for (const sa of agents.targets) {
       const pp = sa.person.root.position;
@@ -794,8 +795,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     const lost = Math.round(score * 0.2);
     score -= lost;
     combo = 1;
-    $('.pts').textContent = score.toLocaleString('es-ES');
-    banner(`<b>DETENIDO</b><small>−${lost.toLocaleString('es-ES')} puntos</small>`);
+    $('.pts').textContent = num(score);
+    banner(say('<b>BUSTED</b><small>−{n} points</small>', { n: num(lost) }));
     flash('rgba(60, 110, 255, .35)');
     blip(400, 100, 0.8, 'square', 0.2);
     player.vel.set(0, 0, 0);
@@ -862,16 +863,16 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (c.wrecked || c === car) return;
     c.wrecked = true; c.stunned = 1e9;
     wrecks.push({ c, v: new THREE.Vector3(vel.x, 11 + r() * 5, vel.z), s: new THREE.Vector3((r() - 0.5) * 7, 0, (r() - 0.5) * 7), t: 0, landed: false });
-    if (!silent) addScore(200, c.mesh.position, '¡BOOM!');
+    if (!silent) addScore(200, c.mesh.position, say('BOOM!'));
     police?.addHeat(40);
   }
   // the first thing a shot finds: pedestrians, agents, patrols, cars or a wall
   function hitRay(o, d, range) {
     let best = rayWalls(o, d, range), hit = null;
     const consider = (t, apply) => { if (t != null && t < best) { best = t; hit = apply; } };
-    for (const ped of peds) if (ped.state === 'walk') consider(raySphere(o, d, _c.copy(ped.person.root.position).setY(1), 0.75, best), (dir) => launchPed(ped, dir.clone().multiplyScalar(9).setY(6), 120, 'DIANA'));
+    for (const ped of peds) if (ped.state === 'walk') consider(raySphere(o, d, _c.copy(ped.person.root.position).setY(1), 0.75, best), (dir) => launchPed(ped, dir.clone().multiplyScalar(9).setY(6), 120, say('HIT')));
     for (const sa of agents.targets) consider(raySphere(o, d, _c.copy(sa.person.root.position).setY(1), 0.75, best), (dir) => agentDown(sa, dir.clone().multiplyScalar(9).setY(6)));
-    for (const tg of lifeTargets()) consider(raySphere(o, d, _c.copy(tg.person.root.position).setY(0.9), 0.75, best), (dir) => { if (city.life.knock(tg, dir.clone().multiplyScalar(9).setY(6))) { burst(tg.person.root.position, 14); addScore(120, tg.person.root.position, 'DIANA'); police?.addHeat(30); } });
+    for (const tg of lifeTargets()) consider(raySphere(o, d, _c.copy(tg.person.root.position).setY(0.9), 0.75, best), (dir) => { if (city.life.knock(tg, dir.clone().multiplyScalar(9).setY(6))) { burst(tg.person.root.position, 14); addScore(120, tg.person.root.position, say('HIT')); police?.addHeat(30); } });
     if (police) {
       for (const c of police.cops) if (c.state === 'run') consider(raySphere(o, d, _c.copy(c.person.root.position).setY(1), 0.75, best), (dir) => police.hitCop(c, dir.clone().multiplyScalar(9).setY(6)));
       for (const u of police.units) if (!u.wreck) consider(raySphere(o, d, _c.copy(u.mesh.position).setY(0.9), 1.7, best), (dir) => police.damageUnit(u, 7, dir));
@@ -899,9 +900,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   function blast(p, R, power) {
     const push = (pos, k) => new THREE.Vector3(pos.x - p.x, 0, pos.z - p.z).normalize().multiplyScalar(14 * k).setY(10 + 8 * k);
     const npc = !!raiders?.npcBlast; // a gang caused it: they are not your points
-    for (const ped of peds) { const d = ped.person.root.position.distanceTo(p); if (d < R) launchPed(ped, push(ped.person.root.position, 1 - d / R), npc ? 0 : 150, 'EXPLOSIÓN'); }
+    for (const ped of peds) { const d = ped.person.root.position.distanceTo(p); if (d < R) launchPed(ped, push(ped.person.root.position, 1 - d / R), npc ? 0 : 150, say('EXPLOSION')); }
     for (const sa of agents.targets) { const d = sa.person.root.position.distanceTo(p); if (d < R) agentDown(sa, push(sa.person.root.position, 1 - d / R)); }
-    for (const tg of lifeTargets()) { const d = tg.person.root.position.distanceTo(p); if (d < R && city.life.knock(tg, push(tg.person.root.position, 1 - d / R))) addScore(150, tg.person.root.position, 'EXPLOSIÓN'); }
+    for (const tg of lifeTargets()) { const d = tg.person.root.position.distanceTo(p); if (d < R && city.life.knock(tg, push(tg.person.root.position, 1 - d / R))) addScore(150, tg.person.root.position, say('EXPLOSION')); }
     raiders?.blast(p, R, power);
     if (police) {
       for (const c of police.cops) { const d = c.person.root.position.distanceTo(p); if (d < R) police.hitCop(c, push(c.person.root.position, 1 - d / R)); }
@@ -960,10 +961,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   }
   function takeLoot(kind, pos, label) {
     let txt = '';
-    if (kind === 'vida') { hp = Math.min(100, hp + 35); txt = '+35 VIDA'; }
-    else if (kind === 'chapa') { if (car) { car.hp = Math.min(100, (car.hp ?? 100) + 45); txt = '+45 CHAPA'; } else { hp = Math.min(100, hp + 15); txt = '+15 VIDA'; } }
-    else { nitro = 1; txt = 'TURBO LLENO'; if (!car) hp = Math.min(100, hp + 10); }
-    floatText(pos, `${txt}<small>${label === 'TURBO' ? 'BOTÍN' : 'BOTÍN · ' + label}</small>`, 'loot');
+    if (kind === 'health') { hp = Math.min(100, hp + 35); txt = say('+35 HEALTH'); }
+    else if (kind === 'armour') { if (car) { car.hp = Math.min(100, (car.hp ?? 100) + 45); txt = say('+45 ARMOUR'); } else { hp = Math.min(100, hp + 15); txt = say('+15 HEALTH'); } }
+    else { nitro = 1; txt = say('FULL TURBO'); if (!car) hp = Math.min(100, hp + 10); }
+    floatText(pos, `${txt}<small>${kind === 'turbo' ? say('LOOT') : `${say('LOOT ·')} ` + label}</small>`, 'loot');
     blip(660, 1320, 0.18, 'triangle', 0.18);
     flash('rgba(80, 255, 160, .16)');
     if (hud) $('.hloot b').textContent = String(raiders.stats.lootTaken);
@@ -984,11 +985,11 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     const lost = Math.round(score * 0.2);
     score -= lost;
     combo = 1;
-    $('.pts').textContent = score.toLocaleString('es-ES');
+    $('.pts').textContent = num(score);
     const byCops = police && police.stars > 0;
     const byGang = raiders && lastGang >= 0 && time - lastGangAt < 4 ? GANGS[lastGang] : null;
-    if (byGang) banner(`<b class="ko">LIQUIDADO</b><small>Te ha cazado la banda <span style="color:${byGang.css}">${byGang.name}</span> · −${lost.toLocaleString('es-ES')} puntos</small>`);
-    else banner(`<b class="ko">${byCops ? 'ABATIDO' : 'K.O.'}</b><small>${byCops ? 'La policía no detiene: dispara · ' : ''}−${lost.toLocaleString('es-ES')} puntos</small>`);
+    if (byGang) banner(`<b class="ko">${say('WIPED OUT')}</b><small>${say('Hunted down by the gang {gang}', { gang: `<span style="color:${byGang.css}">${byGang.name}</span>` })} · −${say('{n} points', { n: num(lost) })}</small>`);
+    else banner(`<b class="ko">${byCops ? say('SHOT DOWN') : 'K.O.'}</b><small>${byCops ? `${say('The police do not arrest: they shoot ·')} ` : ''}−${say('{n} points', { n: num(lost) })}</small>`);
     player.person.die?.();
     police?.clear();
     raiders?.playerDied();
@@ -1154,7 +1155,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
           if (ped.person.die) ped.person.die(); else ped.person.setPose('stand');
           hits++;
           burst(pp);
-          addScore(100 + Math.round(speed * 4), pp, speed > 25 ? '¡A TODO GAS!' : '');
+          addScore(100 + Math.round(speed * 4), pp, speed > 25 ? say('FULL THROTTLE!') : '');
           police?.addHeat(35);
           blip(700 + r() * 300, 120, 0.35, 'square', 0.22);
           noise(0.12, 0.25, 2200);
@@ -1191,7 +1192,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
           if (rel > 0) d.vel.addScaledVector(new THREE.Vector3(nx, 0, nz), -rel * 0.8);
           if (rel > 6 && !(c._hitAt > time - 1)) {
             c._hitAt = time;
-            addScore(50, cp, '¡CHAPA!');
+            addScore(50, cp, say('CRUNCH!'));
             noise(0.3, 0.4, 400);
             shake = Math.max(shake, 0.5);
           }
@@ -1220,7 +1221,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       focus = p.clone().add(new THREE.Vector3(0, 1.4, 0));
       cam.fov += ((58 + Math.min(boost ? 34 : 22, speed * (boost ? 0.8 : 0.6))) - cam.fov) * Math.min(1, dt * 3);
       cam.updateProjectionMatrix();
-      hint(speed < 1 ? '<kbd>F</kbd> bajar del vehículo · <kbd>Espacio</kbd> freno de mano para derrapar' : '');
+      hint(speed < 1 ? say('<kbd>F</kbd> get out · <kbd>Space</kbd> handbrake to drift') : '');
     } else {
       // --- walking (relative to the camera) ---
       $('.hspeed')?.classList.remove('on');
@@ -1260,10 +1261,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       talkTo = agentNear();
       boardBy = talkTo || !hqNow() ? null : [...hqNow().zones.values()].find((z) => Math.hypot(z.board.at.x - player.pos.x, z.board.at.z - player.pos.z) < 2.4) || null;
       const c = talkTo || boardBy ? null : nearestCar();
-      if (talkTo) hint(`<kbd>Enter</kbd> hablar con <b>${escHtml(talkTo.name)}</b> · <kbd>L</kbd> latigazo`);
-      else if (boardBy) hint(`<kbd>Enter</kbd> ver el tablón de <b>${escHtml(boardBy.project.name)}</b>`);
-      else if (c) hint('Pulsa <kbd>F</kbd> para subirte');
-      else if (hintText.includes('kbd>F</kbd> para subirte') || hintText.includes('hablar con <b>') || hintText.includes('ver el tablón')) hint('');
+      if (talkTo) hint(nearHint = say('<kbd>Enter</kbd> talk to <b>{name}</b> · <kbd>L</kbd> whip', { name: escHtml(talkTo.name) }));
+      else if (boardBy) hint(nearHint = say('<kbd>Enter</kbd> see the board of <b>{p}</b>', { p: escHtml(boardBy.project.name) }));
+      else if (c) hint(nearHint = say('Press <kbd>F</kbd> to get in'));
+      else if (nearHint && hintText === nearHint) hint('');
     }
 
     // pedestrians

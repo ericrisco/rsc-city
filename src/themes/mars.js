@@ -8,6 +8,7 @@ import { MARS } from './mars/palette.js';
 import { createTerrain, scatterRocks, dustMotes, dustDevil } from './mars/terrain.js';
 import { panelTex, padTex, roadTex, crossTex, landingTex, solarTex, glowTex, dustCloudTex, repeated } from './mars/textures.js';
 import { windowRing } from './space.js';
+import { say } from '../i18n.js';
 
 const LOT = 22, ROAD = 6;
 const padMats = [];
@@ -239,7 +240,7 @@ function createFacility(lot, r, idx, animated) {
 
 export default {
   id: 'mars',
-  name: 'Marte',
+  name: say('Mars'),
   icon: 'rocket',
   css: 'linear-gradient(180deg, #b8714a 0%, #d79a6c 40%, #ecc29a 75%, #f3d6b4 100%)',
   lights: { hemi: [0xffd6b0, 0x7a3a20, 1.15], rim: [0x9fc8ff, 0.4], sun: [0xffe6cc, 2.6], exposure: 1.0 },

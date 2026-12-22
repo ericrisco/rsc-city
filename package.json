@@ -1,7 +1,7 @@
 {
   "name": "rsc-city",
   "version": "0.1.0",
-  "description": "Una sede 3D donde ves trabajar a tus agentes de Claude Code y Codex en local: una zona por proyecto, café y cancha.",
+  "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café and a basketball court.",
   "type": "module",
   "bin": {
     "rsc-city": "server/index.mjs"

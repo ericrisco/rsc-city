@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 
 export const HOME_DIR = process.env.RSC_CITY_HOME || path.join(os.homedir(), '.rsc-city');
 const STATE_FILE = path.join(HOME_DIR, 'state.json');
-export const TRASH_DIR = path.join(HOME_DIR, 'papelera');
+export const TRASH_DIR = path.join(HOME_DIR, 'trash');
 
 // one token per start: without it the server runs nothing
 export const TOKEN = crypto.randomBytes(24).toString('hex');
@@ -21,7 +21,7 @@ function save() {
   try {
     fs.mkdirSync(HOME_DIR, { recursive: true });
     fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
-  } catch (err) { console.error(`[rsc-city] no he podido guardar ${STATE_FILE}: ${err.message}`); }
+  } catch (err) { console.error(`[rsc-city] could not save ${STATE_FILE}: ${err.message}`); }
 }
 
 export const saveState = save;

@@ -116,23 +116,23 @@ const clip = (s, n = 70) => {
 
 export function describeTool(name, input = {}) {
   switch (name) {
-    case 'Read': return `Leyendo ${base(input.file_path)}`;
-    case 'Edit': case 'MultiEdit': return `Editando ${base(input.file_path)}`;
-    case 'Write': return `Escribiendo ${base(input.file_path)}`;
-    case 'NotebookEdit': return `Editando ${base(input.notebook_path)}`;
+    case 'Read': return `Reading ${base(input.file_path)}`;
+    case 'Edit': case 'MultiEdit': return `Editing ${base(input.file_path)}`;
+    case 'Write': return `Writing ${base(input.file_path)}`;
+    case 'NotebookEdit': return `Editing ${base(input.notebook_path)}`;
     case 'Bash': return input.description ? clip(input.description, 60) : `Terminal: ${clip(input.command, 50)}`;
-    case 'Grep': return `Buscando «${clip(input.pattern, 30)}»`;
-    case 'Glob': return `Buscando ficheros ${clip(input.pattern, 30)}`;
-    case 'WebSearch': return `Buscando en internet: ${clip(input.query, 40)}`;
-    case 'WebFetch': return 'Leyendo una web';
-    case 'Agent': case 'Task': return `Delegando: ${clip(input.description, 45)}`;
-    case 'TodoWrite': return 'Organizando tareas';
-    case 'Skill': return `Usando la skill ${clip(input.skill, 30)}`;
-    case 'AskUserQuestion': return 'Te está haciendo una pregunta';
-    case 'ExitPlanMode': return 'Espera que apruebes su plan';
+    case 'Grep': return `Searching for “${clip(input.pattern, 30)}”`;
+    case 'Glob': return `Looking for files ${clip(input.pattern, 30)}`;
+    case 'WebSearch': return `Searching the web: ${clip(input.query, 40)}`;
+    case 'WebFetch': return 'Reading a web page';
+    case 'Agent': case 'Task': return `Delegating: ${clip(input.description, 45)}`;
+    case 'TodoWrite': return 'Organising tasks';
+    case 'Skill': return `Using the skill ${clip(input.skill, 30)}`;
+    case 'AskUserQuestion': return 'Is asking you a question';
+    case 'ExitPlanMode': return 'Waiting for you to approve its plan';
     default:
-      if (name?.startsWith('mcp__')) return `Usando ${name.split('__')[1]}`;
-      return name ? `Usando ${name}` : 'Trabajando';
+      if (name?.startsWith('mcp__')) return `Using ${name.split('__')[1]}`;
+      return name ? `Using ${name}` : 'Working';
   }
 }
 
@@ -145,30 +145,30 @@ export function describeCodexCall(name, args) {
     const cmd = Array.isArray(a.command) ? a.command.join(' ') : a.command || a.cmd;
     return `Terminal: ${clip(cmd, 50)}`;
   }
-  if (name === 'apply_patch') return 'Editando código';
-  if (name === 'update_plan') return 'Organizando tareas';
-  if (name === 'web_search') return 'Buscando en internet';
-  return name ? `Usando ${name}` : 'Trabajando';
+  if (name === 'apply_patch') return 'Editing code';
+  if (name === 'update_plan') return 'Organising tasks';
+  if (name === 'web_search') return 'Searching the web';
+  return name ? `Using ${name}` : 'Working';
 }
 
 function describeCodexCode(code) {
   const calls = [...code.matchAll(/tools\.([A-Za-z0-9_]+)\s*\(/g)].map((m) => m[1]);
   const first = calls.find((c) => !/^(clock__|ts$|test$)/.test(c)) || calls[0] || '';
-  if (/request_user_input|send_user_message_question/.test(first)) return 'Te ha hecho una pregunta';
+  if (/request_user_input|send_user_message_question/.test(first)) return 'Asked you a question';
   if (first === 'apply_patch') {
     const f = code.match(/\*\*\* (?:Update|Add|Delete) File: ([^\n\\]+)/);
-    return f ? `Editando ${clip(path.basename(f[1].trim()), 40)}` : 'Editando código';
+    return f ? `Editing ${clip(path.basename(f[1].trim()), 40)}` : 'Editing code';
   }
   if (first === 'exec_command' || first === 'shell') {
     const c = code.match(/(?:cmd|command)\s*:\s*(?:\[\s*)?(["'`])((?:\\.|(?!\1).)*)\1/);
     return `Terminal: ${clip(c ? c[2].replace(/\\n/g, ' ') : '', 50)}`;
   }
-  if (first === 'write_stdin') return 'Escribiendo en la terminal';
-  if (first === 'update_plan') return 'Organizando tareas';
-  if (first === 'web_search' || first === 'search') return 'Buscando en internet';
-  if (first === 'view_image') return 'Mirando una imagen';
-  if (first.startsWith('mcp__')) { const [, srv, tool] = first.split('__'); return `Usando ${tool || srv} (${srv})`; }
-  return first ? `Usando ${first}` : 'Ejecutando código';
+  if (first === 'write_stdin') return 'Typing in the terminal';
+  if (first === 'update_plan') return 'Organising tasks';
+  if (first === 'web_search' || first === 'search') return 'Searching the web';
+  if (first === 'view_image') return 'Looking at an image';
+  if (first.startsWith('mcp__')) { const [, srv, tool] = first.split('__'); return `Using ${tool || srv} (${srv})`; }
+  return first ? `Using ${first}` : 'Running code';
 }
 
 const ASKS_USER = new Set(['AskUserQuestion', 'ExitPlanMode']);
@@ -198,7 +198,7 @@ function claudeState(entries) {
     if (e.gitBranch) branch = e.gitBranch;
     if (e.type === 'assistant' && e.message?.model) model = e.message.model;
   }
-  let status = 'idle', activity = 'Esperando instrucciones', pending = false;
+  let status = 'idle', activity = 'Waiting for instructions', pending = false;
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
     if (e.type !== 'assistant' && e.type !== 'user') continue;
@@ -209,24 +209,24 @@ function claudeState(entries) {
       const tool = [...content].reverse().find((c) => c.type === 'tool_use');
       if (m.stop_reason === 'tool_use' || (tool && !m.stop_reason)) {
         if (tool && ASKS_USER.has(tool.name)) { status = 'help'; activity = describeTool(tool.name, tool.input); }
-        else { status = 'working'; activity = tool ? describeTool(tool.name, tool.input) : 'Pensando…'; pending = !!tool; }
+        else { status = 'working'; activity = tool ? describeTool(tool.name, tool.input) : 'Thinking…'; pending = !!tool; }
       } else if (m.stop_reason === 'end_turn' || m.stop_reason === 'stop_sequence') {
         const text = lastText(content);
-        if (endsAsking(text)) { status = 'help'; activity = 'Te ha hecho una pregunta'; }
-        else { status = 'done'; activity = 'Ha terminado'; }
+        if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; }
+        else { status = 'done'; activity = 'Finished'; }
         if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
       } else if (m.stop_reason === 'max_tokens' || m.stop_reason === 'refusal') {
-        status = 'help'; activity = 'Se ha quedado a medias';
+        status = 'help'; activity = 'Stopped halfway';
       } else {
         // piece of a message in progress (thinking or text)
-        status = 'working'; activity = 'Pensando…';
+        status = 'working'; activity = 'Thinking…';
       }
     } else {
       const c = m.content;
       const text = typeof c === 'string' ? c : lastText(c);
-      if (/\[Request interrupted by user/.test(text)) { status = 'idle'; activity = 'Interrumpido'; }
-      else if (Array.isArray(c) && c.some((x) => x.type === 'tool_result')) { status = 'working'; activity = 'Revisando el resultado'; }
-      else { status = 'working'; activity = 'Leyendo tu mensaje'; }
+      if (/\[Request interrupted by user/.test(text)) { status = 'idle'; activity = 'Interrupted'; }
+      else if (Array.isArray(c) && c.some((x) => x.type === 'tool_result')) { status = 'working'; activity = 'Checking the result'; }
+      else { status = 'working'; activity = 'Reading your message'; }
     }
     break;
   }
@@ -273,8 +273,8 @@ async function scanClaude(now, fileCache) {
       const subLast = Math.max(0, ...subagents.map((x) => x.lastActivity));
       if (subagents.length && rawStatus !== 'help') {
         rawStatus = 'working';
-        if (s.status !== 'working' || /^Pensando/.test(activity)) {
-          activity = subagents.length === 1 ? `Su subagente: ${subagents[0].activity}` : `${subagents.length} subagentes trabajando`;
+        if (s.status !== 'working' || /^Thinking/.test(activity)) {
+          activity = subagents.length === 1 ? `Its subagent: ${subagents[0].activity}` : `${subagents.length} subagents working`;
         }
       }
       sessions.push({
@@ -290,7 +290,7 @@ async function scanClaude(now, fileCache) {
 // ---------- Codex ----------
 
 function codexState(entries) {
-  let status = 'idle', activity = 'Esperando instrucciones', cwd = '', model = '', title = '', pending = false;
+  let status = 'idle', activity = 'Waiting for instructions', cwd = '', model = '', title = '', pending = false;
   for (const e of entries) {
     const p = e.payload || {};
     if (e.type === 'session_meta' && p.cwd) cwd = p.cwd;
@@ -308,34 +308,34 @@ function codexState(entries) {
     if (e.type === 'event_msg') {
       if (t === 'task_complete') {
         const text = p.last_agent_message || '';
-        if (endsAsking(text)) { status = 'help'; activity = 'Te ha hecho una pregunta'; }
-        else { status = 'done'; activity = 'Ha terminado'; }
+        if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; }
+        else { status = 'done'; activity = 'Finished'; }
         if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
         break;
       }
-      if (t === 'turn_aborted') { status = 'idle'; activity = 'Interrumpido'; break; }
-      if (/approval_request/.test(t)) { status = 'help'; activity = 'Necesita tu permiso'; break; }
-      if (t === 'task_started') { status = 'working'; activity = 'Pensando…'; break; }
-      if (t === 'user_message') { status = 'working'; activity = 'Leyendo tu mensaje'; break; }
+      if (t === 'turn_aborted') { status = 'idle'; activity = 'Interrupted'; break; }
+      if (/approval_request/.test(t)) { status = 'help'; activity = 'Needs your permission'; break; }
+      if (t === 'task_started') { status = 'working'; activity = 'Thinking…'; break; }
+      if (t === 'user_message') { status = 'working'; activity = 'Reading your message'; break; }
       continue;
     }
     if (e.type === 'response_item') {
       if (t === 'message' && p.role === 'user') {
         const text = lastText(p.content);
         if (!text.trim() || /^\s*(<(?!send_user_message_question_reply)|# AGENTS\.md)/.test(text)) continue; // system context
-        status = 'working'; activity = /send_user_message_question_reply/.test(text) ? 'Leyendo tu respuesta' : 'Leyendo tu mensaje'; break;
+        status = 'working'; activity = /send_user_message_question_reply/.test(text) ? 'Reading your answer' : 'Reading your message'; break;
       }
       if (t === 'message' && p.role === 'assistant') {
         const text = lastText(p.content).split('\n').find((l) => l.trim()) || '';
-        status = 'working'; activity = text ? clip(text, 60) : 'Pensando…'; break;
+        status = 'working'; activity = text ? clip(text, 60) : 'Thinking…'; break;
       }
       if (t === 'function_call' || t === 'custom_tool_call') {
         const d = describeCodexCall(p.name, p.arguments ?? p.input);
-        if (d === 'Te ha hecho una pregunta') { status = 'help'; activity = d; break; }
+        if (d === 'Asked you a question') { status = 'help'; activity = d; break; }
         status = 'working'; activity = d; pending = true; break;
       }
-      if (t === 'function_call_output' || t === 'custom_tool_call_output') { status = 'working'; activity = 'Revisando el resultado'; break; }
-      if (t === 'reasoning') { status = 'working'; activity = 'Pensando…'; break; }
+      if (t === 'function_call_output' || t === 'custom_tool_call_output') { status = 'working'; activity = 'Checking the result'; break; }
+      if (t === 'reasoning') { status = 'working'; activity = 'Thinking…'; break; }
     }
   }
   return { status, activity, cwd, model, title, pending };
@@ -425,7 +425,7 @@ async function scanCodex(now, fileCache) {
     p.lastActivity = Math.max(p.lastActivity, sub.lastActivity);
     p.pending = true;
     if (p.rawStatus !== 'help') {
-      if (p.rawStatus !== 'working') p.activity = p.subagents.length === 1 ? `Su subagente: ${sub.activity}` : `${p.subagents.length} subagentes trabajando`;
+      if (p.rawStatus !== 'working') p.activity = p.subagents.length === 1 ? `Its subagent: ${sub.activity}` : `${p.subagents.length} subagents working`;
       p.rawStatus = 'working';
     }
   }

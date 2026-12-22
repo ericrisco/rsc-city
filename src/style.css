@@ -43,6 +43,12 @@ body {
 .brand .logo { width: 44px; height: 44px; border-radius: 12px; background: radial-gradient(circle at 30% 30%, #38e1ff, #3b3fd8 70%); color: #fff; display: grid; place-items: center; box-shadow: 0 0 22px rgba(56, 225, 255, .45); }
 .brand p, .projects h2, .tot span, .legend, .panel .path, .afoot { font-family: var(--mono); letter-spacing: .02em; }
 .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+/* language buttons, in the title card */
+.langs { display: flex; gap: 2px; margin-left: 6px; padding: 2px; border-radius: 9px; background: rgba(255, 255, 255, .06); }
+.langs button { border: 0; background: transparent; color: var(--muted); border-radius: 7px; min-width: 32px; padding: 6px 7px; font: 700 12px var(--mono); cursor: pointer; }
+.langs button:hover { color: var(--ink); }
+.langs button.on { background: rgba(56, 225, 255, .16); color: var(--ink); }
+.langs button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .live { width: 8px; height: 8px; border-radius: 50%; background: var(--done); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); animation: live 1.8s infinite; }
 .live.off { background: var(--help); animation: none; }
@@ -571,20 +577,20 @@ body.whipmode .killback button { cursor: pointer !important; }
 .hrealm { position: absolute; top: 22px; right: 250px; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255, 190, 110, .35); background: rgba(40, 22, 10, .6); color: #ffd7a8; font: 700 12px var(--mono); cursor: pointer; pointer-events: auto; backdrop-filter: blur(8px); transition: background .2s, transform .15s; }
 .hrealm:hover { background: rgba(120, 55, 15, .75); transform: translateY(-1px); }
 .hrealm kbd { color: #fff; }
-.hud.paramo .hrealm { border-color: rgba(56, 225, 255, .35); background: rgba(10, 20, 40, .6); color: #bfefff; }
+.hud.wasteland .hrealm { border-color: rgba(56, 225, 255, .35); background: rgba(10, 20, 40, .6); color: #bfefff; }
 .hfade { position: absolute; inset: 0; background: #120a05; opacity: 0; pointer-events: none; transition: opacity .4s ease; }
 .hfade.on { opacity: 1; }
 .hud.gangs .hlife { top: 152px; right: 22px; width: 236px; }
 /* in the Wasteland the city labels are not shown (the texts of the game are) */
-body.paramo .labels > *:not(.hpop) { display: none !important; }
+body.wasteland .labels > *:not(.hpop) { display: none !important; }
 
 /* ---- Wasteland button (world apart) ---- */
-.paramobtn { position: absolute; top: 136px; right: 18px; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; cursor: pointer; color: var(--ink); font: inherit; border-radius: 14px; background: linear-gradient(135deg, rgba(231, 180, 126, .28), rgba(120, 72, 32, .25)), var(--card); border: 1px solid rgba(231, 180, 126, .5); transition: transform .2s, opacity .5s; }
-.paramobtn:hover { transform: translateY(-2px); box-shadow: 0 0 30px -6px rgba(231, 160, 90, .7); }
-.paramobtn span { display: flex; color: #e7b47e; }
-.paramobtn b { font-size: 14px; }
-.paramobtn small { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
-body.inside .paramobtn, body.playing .paramobtn { transform: translateY(-140%); opacity: 0; pointer-events: none; }
+.wastelandbtn { position: absolute; top: 136px; right: 18px; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; cursor: pointer; color: var(--ink); font: inherit; border-radius: 14px; background: linear-gradient(135deg, rgba(231, 180, 126, .28), rgba(120, 72, 32, .25)), var(--card); border: 1px solid rgba(231, 180, 126, .5); transition: transform .2s, opacity .5s; }
+.wastelandbtn:hover { transform: translateY(-2px); box-shadow: 0 0 30px -6px rgba(231, 160, 90, .7); }
+.wastelandbtn span { display: flex; color: #e7b47e; }
+.wastelandbtn b { font-size: 14px; }
+.wastelandbtn small { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+body.inside .wastelandbtn, body.playing .wastelandbtn { transform: translateY(-140%); opacity: 0; pointer-events: none; }
 
 /* inside a company in play mode: no labels from the towers below */
 body.inoffice .labels .btag, body.inoffice .agentname { display: none; }

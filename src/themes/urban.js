@@ -8,6 +8,7 @@ import { makeVehicle } from './urban/vehicles.js';
 import { createFacility } from './urban/facilities.js';
 import { createSky } from './urban/sky.js';
 import { windowRing } from './space.js';
+import { say } from '../i18n.js';
 
 const LOT = 22, ROAD = 6;
 
@@ -79,7 +80,7 @@ function plane() {
 
 export default {
   id: 'urban',
-  name: 'Ciudad',
+  name: say('City'),
   icon: 'city',
   css: 'linear-gradient(180deg, #7dbbe8 0%, #b9dcf3 45%, #e8f3fa 100%)',
   lights: { hemi: [0xe6f3ff, 0x7c8c5a, 1.35], rim: [0xffffff, 0.35], sun: [0xfff1d8, 3.1], exposure: 1.0 },

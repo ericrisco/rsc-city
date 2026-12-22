@@ -28,6 +28,7 @@ import { createWhip } from './whip.js';
 import { createKill } from './kill.js';
 import { createMemPanel } from './mem.js';
 import './style.css';
+import { say } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
@@ -181,7 +182,7 @@ const ui = createUI({
   onSummon: (id) => summon(id, true),
   onSendHome: (id) => sendHome(id),
   onNewAgent: () => { const p = currentProject(); if (p) newAgent(p); },
-  onHide: (id) => { const p = lastState?.projects.find((x) => x.id === id); setProjectHidden(id, true); if (p) ui.toast(`${p.name} fuera de la sede · «Filtrar» para recuperarlo`, 'done'); },
+  onHide: (id) => { const p = lastState?.projects.find((x) => x.id === id); setProjectHidden(id, true); if (p) ui.toast(say('{p} is out of the HQ · “Filter” brings it back', { p: p.name }), 'done'); },
   onStyle: (id) => { fader.classList.add('on'); setTimeout(() => setTheme(id), 380); },
   onPlay: () => togglePlay(),
   themes: THEMES,
@@ -192,17 +193,17 @@ const ui = createUI({
 // ---------- play mode ----------
 let play = null;
 // "Wasteland" button: go straight into the world apart
-const paramoBtn = document.createElement('button');
-paramoBtn.className = 'card paramobtn';
-paramoBtn.title = 'Mundo aparte: desierto, bandas y chatarra (dentro del juego, N va y vuelve)';
-paramoBtn.innerHTML = `<span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20"/><path d="M4 20l4-7 3 4 3-6 6 9"/><circle cx="17" cy="5" r="2"/></svg></span><b>Páramo</b><small>N</small>`;
-paramoBtn.addEventListener('click', () => {
+const wastelandBtn = document.createElement('button');
+wastelandBtn.className = 'card wastelandbtn';
+wastelandBtn.title = say('A world apart: desert, gangs and scrap (in the game, N goes there and back)');
+wastelandBtn.innerHTML = `<span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20"/><path d="M4 20l4-7 3 4 3-6 6 9"/><circle cx="17" cy="5" r="2"/></svg></span><b>${say('Wasteland')}</b><small>N</small>`;
+wastelandBtn.addEventListener('click', () => {
   if (!play || play.active) return;
   closeModal();
   if (openId || underground) { exitZone(); setTimeout(() => play.start({ world: 'wasteland' }), 1200); }
   else play.start({ world: 'wasteland' });
 });
-document.body.appendChild(paramoBtn);
+document.body.appendChild(wastelandBtn);
 
 // "Memory" panel + neighbours selector: changing it rebuilds the city (outside the office and the game)
 let forceRebuild = false;
@@ -215,7 +216,7 @@ createMemPanel({
     if (openId || underground) exitZone();
     forceRebuild = true;
     reconcile({ ...lastState, filterChanged: true }, false);
-    ui.toast('Vecinos cambiados · ciudad rehecha', 'done');
+    ui.toast(say('Neighbours changed · city rebuilt'), 'done');
   },
 });
 
@@ -236,13 +237,13 @@ function applyOverrides(state) {
       ...p,
       agents: p.agents.filter((a) => !deleted.has(a.id)).map((a) => {
         if (tagsNow.has(a.id)) a = { ...a, tag: tagsNow.get(a.id) };
-        if (talking.has(a.id)) return { ...a, status: 'working', activity: 'Hablando contigo', idleMs: 0 };
-        if ((whipped.get(a.id) || 0) > now && a.status !== 'working') return { ...a, status: 'working', activity: 'Se pone las pilas tras el latigazo', idleMs: 0 };
-        if ((summoned.get(a.id) || 0) > now && a.status === 'home') return { ...a, status: 'idle', activity: 'Le has llamado: vuelve a su mesa' };
+        if (talking.has(a.id)) return { ...a, status: 'working', activity: say('Talking to you'), idleMs: 0 };
+        if ((whipped.get(a.id) || 0) > now && a.status !== 'working') return { ...a, status: 'working', activity: say('Back to work after the whip'), idleMs: 0 };
+        if ((summoned.get(a.id) || 0) > now && a.status === 'home') return { ...a, status: 'idle', activity: say('You called it: on its way to its desk') };
         if (sentHome.has(a.id)) {
           // it started working (you wrote to it): it comes back. In the demo they work at random, so there it only comes back if you call it
           if (!DEMO && (a.status === 'working' || a.status === 'help')) { sentHome.delete(a.id); saveSentHome(); return a; }
-          return { ...a, status: 'home', activity: 'En casa: le mandaste tú' };
+          return { ...a, status: 'home', activity: say('At home: you sent it') };
         }
         if (a.status === 'home') return { ...a, status: 'idle' }; // nobody goes home on their own
         return a;
@@ -275,7 +276,7 @@ function openAgent(id) {
     onTag: (aid, anchor, done) => editTag(aid, anchor, done),
     onDeleted: (aid, trash) => {
       deleted.add(aid);
-      ui.toast(`${agentName(aid)} borrado${trash ? ' · está en ~/.rsc-city/papelera' : ''}`, 'done');
+      ui.toast(`${say('{name} deleted', { name: agentName(aid) })}${trash ? ` ${say('· it is in ~/.rsc-city/trash')}` : ''}`, 'done');
       refreshView();
     },
   });
@@ -314,7 +315,7 @@ function editTag(id, anchor, done) {
       refreshView(); done?.(tag);
       if (DEMO) return;
       try { await api('/api/agent/tag', { provider: f.agent.provider, id: f.agent.id, tag }); }
-      catch (err) { ui.toast(`No he podido guardar la etiqueta: ${err.message || err}`, 'help'); tagsNow.set(f.agent.id, old); refreshView(); done?.(old); }
+      catch (err) { ui.toast(say('I could not save the tag: {why}', { why: err.message || err }), 'help'); tagsNow.set(f.agent.id, old); refreshView(); done?.(old); }
     },
   });
 }
@@ -322,11 +323,11 @@ function editTag(id, anchor, done) {
 // ---------- whip mode ----------
 // With the whip (button or L key), a click on an idle agent
 // cracks the whip at it and sends it a real message to go on with its task.
-const whip = createWhip({ scene, camera, onToggle: (on) => { if (on) kill?.setOn(false); ui.toast(on ? 'Modo látigo: haz clic en un agente parado' : 'Látigo guardado', 'done'); } });
+const whip = createWhip({ scene, camera, onToggle: (on) => { if (on) kill?.setOn(false); ui.toast(on ? say('Whip mode: click an idle agent') : say('Whip put away'), 'done'); } });
 // gun mode: a shot at an agent kills it and asks whether we really remove it
-const kill = createKill({ scene, camera, onToggle: (on) => { if (on) whip.setOn(false); ui.toast(on ? 'Modo pistola: haz clic en un agente para eliminarlo' : 'Pistola guardada', on ? 'help' : 'done'); } });
+const kill = createKill({ scene, camera, onToggle: (on) => { if (on) whip.setOn(false); ui.toast(on ? say('Gun mode: click an agent to delete it') : say('Gun put away'), on ? 'help' : 'done'); } });
 let whipShown = false;
-const WHIP_TEXT = () => localStorage.getItem('rsc-whip-text') || 'Continúa con lo que estabas haciendo hasta terminarlo.';
+const WHIP_TEXT = () => localStorage.getItem('rsc-whip-text') || say('Go on with what you were doing until it is finished.');
 function whipAgent(id, { from = null } = {}) {
   const f = findAgent(id);
   const rec = crew.people.get(String(id).split('/')[0]);
@@ -334,25 +335,25 @@ function whipAgent(id, { from = null } = {}) {
   const { agent, project } = f;
   const name = agentName(agent.id);
   if (agent.status === 'working' || talking.has(agent.id)) {
-    whip.lash(rec.person, { from, text: '¡Ya curra!', onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
-    ui.toast(`${name} ya está trabajando: no hace falta`, 'done');
+    whip.lash(rec.person, { from, text: say('Already at it!'), onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
+    ui.toast(say('{name} is already working: no need', { name }), 'done');
     return;
   }
   if (agent.status === 'help') {
-    whip.lash(rec.person, { from, text: '¡Ay!', onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
-    ui.toast(`${name} espera tu respuesta: ábrelo y contéstale`, 'help');
+    whip.lash(rec.person, { from, text: say('Ouch!'), onCrack: () => rec.person.playOnce?.('hit', { upper: true }) });
+    ui.toast(say('{name} is waiting for your answer: open its chat and reply', { name }), 'help');
     return;
   }
   if (agent.status === 'home') return;
   whip.lash(rec.person, {
     from,
-    text: '¡ZAS!',
+    text: say('CRACK!'),
     onCrack: () => {
       rec.person.playOnce?.('hit', { upper: true });
       whipped.set(agent.id, Date.now() + (DEMO ? 25_000 : 45_000));
       refreshView();
-      ui.toast(`${name} vuelve al trabajo`, 'done');
-      if (!DEMO) sendWhip(agent, project).catch((err) => { whipped.delete(agent.id); refreshView(); ui.toast(`No he podido mandarle el mensaje: ${err.message || err}`, 'help'); });
+      ui.toast(say('{name} is back to work', { name }), 'done');
+      if (!DEMO) sendWhip(agent, project).catch((err) => { whipped.delete(agent.id); refreshView(); ui.toast(say('I could not send it the message: {why}', { why: err.message || err }), 'help'); });
     },
   });
 }
@@ -381,15 +382,15 @@ async function killAgent(id) {
 async function confirmDelete(agent) {
   const name = agentName(agent.id);
   const yes = await kill.confirmKill({ name, prompt: agent.prompt || agent.title || '', working: agent.status === 'working' });
-  if (!yes) { ui.toast(`${name} ha resucitado`, 'done'); return false; }
+  if (!yes) { ui.toast(say('{name} is back from the dead', { name }), 'done'); return false; }
   try {
     let trash = null;
     if (!DEMO) trash = (await (await api('/api/agent/delete', { provider: agent.provider || 'claude', id: agent.id })).json()).trash;
     deleted.add(agent.id);
-    ui.toast(`${name} eliminado${trash ? ' · su sesión está en ~/.rsc-city/papelera' : ''}`, 'done');
+    ui.toast(`${say('{name} is gone', { name })}${trash ? ` ${say('· its session is in ~/.rsc-city/trash')}` : ''}`, 'done');
     return true;
   } catch (err) {
-    ui.toast(`No he podido eliminarlo: ${err.message || err}`, 'help');
+    ui.toast(say('I could not delete it: {why}', { why: err.message || err }), 'help');
     return false;
   }
 }
@@ -430,7 +431,7 @@ function sendHome(id) {
   const f = findAgent(id);
   if (!f || !['idle', 'done'].includes(f.agent.status)) return;
   sentHome.add(f.agent.id); saveSentHome();
-  ui.toast(`${agentName(f.agent.id)} se va a casa`, 'done');
+  ui.toast(say('{name} is going home', { name: agentName(f.agent.id) }), 'done');
   refreshView();
 }
 
@@ -439,7 +440,7 @@ function summon(id, andOpen) {
   if (!f) return;
   if (sentHome.delete(f.agent.id)) saveSentHome();
   summoned.set(f.agent.id, Date.now() + 10 * 60_000);
-  ui.toast(`${agentName(f.agent.id)} vuelve a su mesa de ${f.project.name}`, 'done', 'call');
+  ui.toast(say('{name} is going back to its desk in {p}', { name: agentName(f.agent.id), p: f.project.name }), 'done', 'call');
   if (openId !== f.project.id) enterZone(f.project.id);
   refreshView();
   if (andOpen) setTimeout(() => openAgent(f.agent.id), 300);
@@ -577,7 +578,7 @@ function updateTags(projects) {
     const c = { working: 0, help: 0, done: 0, idle: 0 };
     for (const a of p.agents) if (a.status in c) c[a.status]++;
     const chips = ['help', 'working', 'done', 'idle'].filter((s) => c[s]).map((s) => `<span class="chip ${s}">${c[s]}</span>`).join('');
-    const html = `${p.brain ? `<span class="bbrain" title="Tiene cerebro RSC">${ico('brain', { size: 12 })}</span>` : ''}<span class="bname">${escapeHtml(p.name)}</span>${p.loc ? `<span class="bloc">${fmtLoc(p.loc)}</span>` : ''}${chips}`;
+    const html = `${p.brain ? `<span class="bbrain" title="${say('It has an RSC brain')}">${ico('brain', { size: 12 })}</span>` : ''}<span class="bname">${escapeHtml(p.name)}</span>${p.loc ? `<span class="bloc">${fmtLoc(p.loc)}</span>` : ''}${chips}`;
     if (e.html !== html) { e.html = html; e.tag.element.innerHTML = html; }
     e.tag.element.style.setProperty('--c', '#' + new THREE.Color(e.zone.accent).getHexString());
     e.tag.element.classList.toggle('alert', c.help > 0);
@@ -592,7 +593,7 @@ function updateAreaTags(dt) {
   const set = (t, html) => { t.visible = show; if (t.html !== html) { t.html = html; t.element.innerHTML = html; } };
   const n = crew.inCafe();
   set(areaTags.cafe, `${ico('coffee', { size: 13 })}<span class="bname">Café</span>${n ? `<span class="chip idle">${n}</span>` : ''}`);
-  set(areaTags.court, `${ico('ball', { size: 13 })}<span class="bname">Cancha</span><span class="bloc">${escapeHtml(hq.court.text)}</span>`);
+  set(areaTags.court, `${ico('ball', { size: 13 })}<span class="bname">${say('Court')}</span><span class="bloc">${escapeHtml(hq.court.text)}</span>`);
 }
 
 let pendingKey = '', pendingAt = 0;
@@ -622,8 +623,8 @@ function reconcile(state, firstLoad) {
     const was = crew.people.get(a.id)?.agent.status;
     if (firstLoad || !was || was === a.status) continue;
     const who = `${agentName(a.id)}${a.tag ? ` (${a.tag})` : ''} · ${p.name}`;
-    if (a.status === 'help') ui.toast(`${who}: necesita ayuda`, 'help', null, () => openAgent(a.id));
-    else if (a.status === 'done' && was === 'working') ui.toast(`${who}: ha terminado`, 'done', null, () => openAgent(a.id));
+    if (a.status === 'help') ui.toast(say('{who}: needs help', { who }), 'help', null, () => openAgent(a.id));
+    else if (a.status === 'done' && was === 'working') ui.toast(say('{who}: finished', { who }), 'done', null, () => openAgent(a.id));
   }
   // those of a newly arrived project wait until its zone exists
   crew.sync(projects.filter((p) => zones.has(p.id)), { first: firstLoad, frozen: killing });
@@ -764,13 +765,13 @@ function exitBasement(then) {
 
 // made-up graph for demo mode
 function demoBrain(project) {
-  const folders = ['producto', 'decisiones', 'arquitectura', 'clientes', 'investigacion'];
-  const words = ['Pagos', 'Onboarding', 'API', 'Facturas', 'Roadmap', 'Stripe', 'Seguridad', 'Postgres', 'Precios', 'Soporte', 'Métricas', 'Login', 'Emails', 'Deploy', 'Tests'];
+  const folders = ['product', 'decisions', 'architecture', 'customers', 'research'];
+  const words = [say('Payments'), 'Onboarding', 'API', say('Invoices'), 'Roadmap', 'Stripe', say('Security'), 'Postgres', say('Pricing'), say('Support'), say('Metrics'), 'Login', 'Emails', 'Deploy', 'Tests'];
   const r = rng(hash(project.id));
   const notes = Array.from({ length: 160 }, (_, i) => ({
     id: 'n' + i, title: `${words[i % words.length]} ${Math.floor(i / words.length) + 1}`,
     folder: folders[Math.floor(r() * folders.length)], mtime: Date.now() - r() * 20 * 86400000,
-    excerpt: 'Nota de ejemplo del cerebro del proyecto: decisiones, aprendizajes y contexto que los agentes leen antes de trabajar.', degree: 0,
+    excerpt: say("Sample note from the project's brain: decisions, lessons and context the agents read before working."), degree: 0,
   }));
   const links = [];
   for (let i = 1; i < notes.length; i++) {
@@ -1002,7 +1003,7 @@ play = createPlay({
   },
 });
 resize();
-loadPeople().then(connect, (e) => console.error('No se han podido cargar los personajes', e)); // the 3D characters, before anyone else
+loadPeople().then(connect, (e) => console.error('Could not load the characters', e)); // the 3D characters, before anyone else
 frame();
 
 function fmtLoc(n) {

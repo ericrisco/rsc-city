@@ -24,14 +24,14 @@ export function plain(res, code, text) {
 }
 // First step of every request. The page carries the token, so it is not handed to another computer either. true = may go on
 export function admit(req, res) {
-  if (!isLocal(req)) { plain(res, 403, 'Solo desde este ordenador'); return false; }
-  try { decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { plain(res, 400, 'Dirección mal formada'); return false; }
+  if (!isLocal(req)) { plain(res, 403, 'Only from this computer'); return false; }
+  try { decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { plain(res, 400, 'Malformed address'); return false; }
   return true;
 }
 // A failure while serving a request belongs to that request: it never closes the server, which has agents running.
 export function failed(res, err) {
-  console.error('[rsc-city] error en una petición:', err);
-  plain(res, 500, 'Error del servidor');
+  console.error('[rsc-city] error in a request:', err);
+  plain(res, 500, 'Server error');
 }
 
 function json(res, code, data) {
@@ -79,7 +79,7 @@ async function refresh() {
     const data = `data: ${JSON.stringify(last)}\n\n`;
     for (const res of clients) res.write(data);
   } catch (err) {
-    console.error('[rsc-city] error leyendo agentes:', err.message);
+    console.error('[rsc-city] error reading agents:', err.message);
   }
 }
 
@@ -92,7 +92,7 @@ function ensureLoop() {
 // returns true if it handled the request
 export async function handleApi(req, res) {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname.startsWith('/api/') && !isLocal(req)) { json(res, 403, { error: 'Solo desde este ordenador' }); return true; }
+  if (url.pathname.startsWith('/api/') && !isLocal(req)) { json(res, 403, { error: 'Only from this computer' }); return true; }
   if (url.pathname === '/api/state') {
     ensureLoop();
     if (!last) last = withTasks(await collect());
@@ -105,11 +105,11 @@ export async function handleApi(req, res) {
     // only projects the city already knows: never arbitrary paths
     const graph = knownProject(project) ? await brainGraph(project) : null;
     res.writeHead(graph ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(graph || { error: 'Este proyecto no tiene cerebro RSC' }));
+    res.end(JSON.stringify(graph || { error: 'This project has no RSC brain' }));
     return true;
   }
   if (url.pathname.startsWith('/api/') && !['/api/state', '/api/events', '/api/brain'].includes(url.pathname)) {
-    if (!trusted(req)) { json(res, 403, { error: 'Petición no autorizada' }); return true; }
+    if (!trusted(req)) { json(res, 403, { error: 'Request not authorised' }); return true; }
     // memory: what this server takes and what the computer has left ("Memory" panel)
     if (url.pathname === '/api/mem') {
       const os = await import('node:os');
@@ -136,12 +136,12 @@ export async function handleApi(req, res) {
     if (url.pathname === '/api/note') {
       const project = q('project');
       const note = knownProject(project) ? await noteDetail(project, q('id')) : null;
-      json(res, note ? 200 : 404, note || { error: 'Nota no encontrada' });
+      json(res, note ? 200 : 404, note || { error: 'Note not found' });
       return true;
     }
     if (url.pathname === '/api/agent' && !isPost) {
       const found = findAgent(q('provider'), q('id'));
-      if (!found) { json(res, 404, { error: 'Agente no encontrado' }); return true; }
+      if (!found) { json(res, 404, { error: 'Agent not found' }); return true; }
       const { agent, project } = found;
       const [h, caps] = await Promise.all([history(agent.provider, agent.id), capabilities(agent.provider, project.path, agent.id)]);
       json(res, 200, { ...h, ...caps, running: isRunning(agent.id), models: MODELS[agent.provider], modes: MODES[agent.provider], cwd: agent.cwd, project: project.path });
@@ -150,7 +150,7 @@ export async function handleApi(req, res) {
     if (url.pathname === '/api/project/caps' && !isPost) {
       const project = q('project');
       const provider = q('provider') === 'codex' ? 'codex' : 'claude';
-      if (!knownProject(project)) { json(res, 404, { error: 'Proyecto desconocido' }); return true; }
+      if (!knownProject(project)) { json(res, 404, { error: 'Unknown project' }); return true; }
       json(res, 200, { messages: [], meta: {}, ...(await capabilities(provider, project, null)), models: MODELS[provider], modes: MODES[provider], cwd: project, project });
       return true;
     }
@@ -163,7 +163,7 @@ export async function handleApi(req, res) {
         const c = data.cwd ? path.resolve(String(data.cwd)) : '';
         cwd = c && (c === data.project || c.startsWith(data.project + path.sep)) ? c : data.project;
       }
-      if (!cwd || !String(data.text || '').trim()) { json(res, 400, { error: 'Falta el agente o el mensaje' }); return true; }
+      if (!cwd || !String(data.text || '').trim()) { json(res, 400, { error: 'The agent or the message is missing' }); return true; }
       const model = MODELS[provider].some((m) => m.id === data.model) ? data.model : '';
       const mode = MODES[provider].some((m) => m.id === data.mode) ? data.mode : '';
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
@@ -176,14 +176,14 @@ export async function handleApi(req, res) {
     }
     if (url.pathname === '/api/agent/stop' && isPost) { json(res, 200, { ok: stop(data.id) || stop(data.rid ? 'rid:' + data.rid : '') }); return true; }
     if (url.pathname === '/api/agent/tag' && isPost) {
-      if (!findAgent(data.provider, data.id)) { json(res, 404, { error: 'Agente no encontrado' }); return true; }
+      if (!findAgent(data.provider, data.id)) { json(res, 404, { error: 'Agent not found' }); return true; }
       json(res, 200, { ok: true, tag: setTag(data.id, data.tag) });
       refresh();
       return true;
     }
     if (url.pathname === '/api/task' && isPost) {
       const project = data.project;
-      if (!knownProject(project)) { json(res, 404, { error: 'Proyecto desconocido' }); return true; }
+      if (!knownProject(project)) { json(res, 404, { error: 'Unknown project' }); return true; }
       let state;
       try {
         if (data.action === 'add') addTask(project, data);
@@ -193,9 +193,9 @@ export async function handleApi(req, res) {
         else if (data.action === 'start') {
           // the agent, from what the city already knows: it has to belong to this project
           const found = data.agentId ? findAgent(data.provider, data.agentId) : null;
-          if (data.agentId && found?.project.path !== project) throw new Error('Ese agente no es de este proyecto');
+          if (data.agentId && found?.project.path !== project) throw new Error('That agent does not belong to this project');
           state = startTask(project, data.id, { ...data, agent: found?.agent }, pushTasks);
-        } else throw new Error('Acción desconocida');
+        } else throw new Error('Unknown action');
       } catch (e) { json(res, 400, { error: e.message }); return true; }
       json(res, 200, { ok: true, state });
       pushTasks();
@@ -203,7 +203,7 @@ export async function handleApi(req, res) {
     }
     if (url.pathname === '/api/agent/delete' && isPost) {
       const found = findAgent(data.provider, data.id);
-      if (!found) { json(res, 404, { error: 'Agente no encontrado' }); return true; }
+      if (!found) { json(res, 404, { error: 'Agent not found' }); return true; }
       stop(data.id);
       const moved = await remove(data.provider, data.id);
       json(res, 200, { ok: true, trash: moved?.to || null });
@@ -213,12 +213,12 @@ export async function handleApi(req, res) {
     if (url.pathname === '/api/trash') { json(res, 200, hiddenList()); return true; }
     if (url.pathname === '/api/agent/restore' && isPost) { json(res, 200, { ok: !!(await restore(data.id)) }); refresh(); return true; }
     if (url.pathname === '/api/open' && isPost) {
-      if (!knownProject(data.project)) { json(res, 404, { error: 'Proyecto desconocido' }); return true; }
+      if (!knownProject(data.project)) { json(res, 404, { error: 'Unknown project' }); return true; }
       openPath(data.project, ['code', 'terminal'].includes(data.app) ? data.app : 'finder');
       json(res, 200, { ok: true });
       return true;
     }
-    json(res, 404, { error: 'No existe' });
+    json(res, 404, { error: 'Not found' });
     return true;
   }
   if (url.pathname === '/api/events') {

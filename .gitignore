@@ -4,5 +4,5 @@ dist/
 *.log
 node_modules
 .worktrees/
-.test-proyecto-*/
-dist-prueba-*/
+.test-project-*/
+dist-test-*/

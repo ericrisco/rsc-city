@@ -17,27 +17,27 @@ const PORT = Number(argVal('--port', process.env.RSC_CITY_PORT || 4317));
 const HOST = '127.0.0.1'; // no option to change it: whoever reaches the city can give orders to your agents
 
 if (args.includes('--help') || args.includes('-h')) {
-  console.log(`rsc-city — ve a tus agentes de Claude Code y Codex trabajando en una ciudad 3D
+  console.log(`rsc-city — watch your Claude Code and Codex agents at work in a 3D city
 
-Uso: node server/index.mjs [--port 4317] [--no-open]
+Usage: node server/index.mjs [--port 4317] [--no-open]
 
-  --port N     puerto local (por defecto 4317)
-  --no-open    no abrir el navegador
+  --port N     local port (4317 by default)
+  --no-open    do not open the browser
 
-Lee ~/.claude/projects y ~/.codex/sessions. Solo escribe cuando tú lo pides
-(mandar un mensaje a un agente, borrarlo a la papelera ~/.rsc-city/papelera).
-Modo demo sin agentes: abre http://localhost:${PORT}/?demo`);
+Reads ~/.claude/projects and ~/.codex/sessions. It only writes when you ask it to
+(sending a message to an agent, deleting it to the trash in ~/.rsc-city/trash).
+Demo mode without agents: open http://localhost:${PORT}/?demo`);
   process.exit(0);
 }
 
 if (args.some((a) => a === '--host' || a.startsWith('--host='))) {
-  console.error(`[rsc-city] --host ya no existe: la ciudad solo escucha en este ordenador, porque desde ella se dan órdenes a tus agentes.
-Para verla desde otro, abre un túnel SSH desde él: ssh -L ${PORT}:localhost:${PORT} usuario@este-ordenador`);
+  console.error(`[rsc-city] --host no longer exists: the city only listens on this computer, because it can give orders to your agents.
+To see it from another one, open an SSH tunnel from there: ssh -L ${PORT}:localhost:${PORT} user@this-computer`);
   process.exit(1);
 }
 
 if (!fs.existsSync(path.join(DIST, 'index.html'))) {
-  console.error('[rsc-city] Falta dist/. Ejecuta antes: npm run build');
+  console.error('[rsc-city] dist/ is missing. Run this first: npm run build');
   process.exit(1);
 }
 
@@ -50,7 +50,7 @@ async function serve(req, res) {
   if (await handleApi(req, res)) return;
   const url = new URL(req.url, 'http://localhost');
   let file = path.normalize(path.join(DIST, decodeURIComponent(url.pathname)));
-  if (file !== DIST && !file.startsWith(DIST + path.sep)) { plain(res, 403, 'Fuera de la ciudad'); return; }
+  if (file !== DIST && !file.startsWith(DIST + path.sep)) { plain(res, 403, 'Outside the city'); return; }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
   if (file.endsWith('index.html')) {
     res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
@@ -63,7 +63,7 @@ async function serve(req, res) {
 
 server.listen(PORT, HOST, () => {
   const url = `http://localhost:${PORT}`;
-  console.log(`\n  🏙️  RSC City en ${url}\n     (Ctrl+C para cerrar)\n`);
+  console.log(`\n  🏙️  RSC City at ${url}\n     (Ctrl+C to close)\n`);
   if (!args.includes('--no-open')) {
     const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start ""' : 'xdg-open';
     exec(`${cmd} ${url}`);

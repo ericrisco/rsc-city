@@ -12,18 +12,19 @@ import { rng, pick, mat, neon } from './kit.js';
 import { Baker, boxGeo, icoGeo, coneGeo } from './themes/urban/parts.js';
 import { makeVehicle } from './themes/urban/vehicles.js';
 import { pal } from './districts.js';
+import { say } from './i18n.js';
 
 const SCALE = 1.25; // like the pedestrians in play mode
 const Y0 = 0.26;
 const _v = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export const LIFE_LEVELS = { pocos: { k: 0.3, label: 'Pocos' }, medio: { k: 0.6, label: 'Medio' }, muchos: { k: 1, label: 'Muchos' } };
-const LIFE_ALIAS = { low: 'pocos', mid: 'medio', high: 'muchos' };
+export const LIFE_LEVELS = { few: { k: 0.3, label: say('Few') }, medium: { k: 0.6, label: say('Medium') }, many: { k: 1, label: say('Many') } };
+const LIFE_ALIAS = { low: 'few', mid: 'medium', high: 'many', pocos: 'few', medio: 'medium', muchos: 'many' }; // short names, and those of earlier versions
 export function lifeLevel() {
-  let v = new URLSearchParams(location.search).get('life') || localStorage.getItem('rsc-life') || 'medio';
+  let v = new URLSearchParams(location.search).get('life') || localStorage.getItem('rsc-life') || 'medium';
   v = LIFE_ALIAS[v] || v;
-  return LIFE_LEVELS[v] ? v : 'medio';
+  return LIFE_LEVELS[v] ? v : 'medium';
 }
 
 export function createLife(city, ctx, data) {
@@ -39,7 +40,7 @@ export function createLife(city, ctx, data) {
   const all = []; // all the people in the street { person, kind, ... }
 
   function person(seed, extra = {}) {
-    const p = createPerson('vida-' + seed, 'claude', { look: randomLook(seed * 7919 + 13, theme), logo: false, ...extra });
+    const p = createPerson('life-' + seed, 'claude', { look: randomLook(seed * 7919 + 13, theme), logo: false, ...extra });
     p.root.scale.setScalar(SCALE);
     p.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     group.add(p.root);

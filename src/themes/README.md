@@ -1,41 +1,41 @@
-# Estilos de RSC City
+# RSC City styles
 
-Un estilo es un fichero `src/themes/<id>.js` que exporta por defecto un objeto con estas piezas.
-El trazado (rejilla, calles, tráfico, rutas a pie, la sede por dentro) es común: el estilo solo **dibuja**.
-La referencia completa es `space.js` (puerto espacial). Se elige con `?style=<id>`.
+A style is a file `src/themes/<id>.js` whose default export is an object with these parts.
+The layout (grid, streets, traffic, walking routes, the inside of the HQ) is shared: the style only **draws**.
+The full reference is `space.js` (Spaceport). Choose one with `?style=<id>`.
 
-Unidades: 1 = ~1 metro. Solar `LOT = 22`, calle `ROAD = 6`, paso `P = 28`. El suelo de los solares
-está en `y = 0.26` (todo lo que se coloca en un solar parte de ahí). Las personas miden ~1,9 × 1,25.
+Units: 1 = ~1 metre. Lot `LOT = 22`, street `ROAD = 6`, step `P = 28`. The ground of the lots
+is at `y = 0.26` (everything placed on a lot starts from there). People measure ~1.9 × 1.25.
 
-| Clave | Qué es |
+| Key | What it is |
 | --- | --- |
-| `id`, `name`, `icon` | identificador, nombre en español y emoji del selector |
-| `css` | fondo CSS del `body` (el lienzo es transparente: el cielo es esto + `backdrop`) |
-| `lights` | `{ hemi: [cielo, suelo, int], rim: [color, int], sun: [color, int], exposure }` |
-| `bloom` | `[fuerza, radio, umbral]` del UnrealBloomPass (umbral alto = solo brillan los neones) |
-| `fog` | `null` o `[color, cerca, lejos]` |
-| `backdrop()` | opcional: `{ group, update(dt, zoom, halfHeight) }`, va pegado a la cámara (ver `src/space.js`) |
-| `vehicleY`, `hover`, `vehicleSpeed` | altura de los vehículos, si flotan (se mecen/inclinan) y velocidad base |
-| `accents` | colores de acento por proyecto |
-| `ground(ctx)` | la base de la ciudad (isla, plataforma, terreno) y cosas animadas de fondo |
-| `roads(ctx)` | calles y marcas. Calles verticales en `roadX(k)`, k=0..n (ancho ROAD, largo D+ROAD); horizontales en `roadZ(k)`, k=0..m |
-| `lot(ctx, x, z, residential)` | el suelo de un solar centrado en (x, z); `residential` = fila de casas |
-| `lamps(ctx)` | farolas/antorchas en las esquinas; devuelve un array. Salta los cruces que se ha comido el campus: `ctx.skipNode(a, b)` |
-| `house(r)` | casa de un agente: `{ group, winMat }`. Puerta mirando a **+z** a ~3,2 del centro, huella ≤ 6×6. `winMat.emissiveIntensity` se pone a 1.4 cuando hay alguien dentro |
-| `vehicle(r)` | un vehículo (Object3D) que mira a **+z**, ~1,6 × 3,4, origen en el suelo del vehículo |
-| `facility(lot, r, idx, animated)` | lo que ocupa un solar vacío (parque, plaza…); devuelve un Group colocado en (lot.x, 0.26, lot.z) |
-| `boundary(ctx)` | opcional: el borde de la ciudad (malecón, muralla, campo de fuerza, valla). Lo que se pueda chocar va a `ctx.obstacles` (cajas `{minX,maxX,minZ,maxZ,h}` o círculos `{circle,x,z,r}` en coordenadas del mundo). El modo juego pone además paredes invisibles en el borde |
-| `tree(r, scale)` | un árbol |
-| `tower({ shell, W, floors, accent, r, FLOOR_H })` | las plantas de un edificio de los barrios (FLOOR_H = 2,6, base en y = 0.3, puerta en +z). Devuelve `{ facade, lit }` |
-| `glass` | `{ color, opacity, emissive }` de los cristales de la sede |
-| `officeWall(len, { OFFICE_H, WALL_T, accent, facade, glassMat })` | un tramo de la fachada de la sede (alto OFFICE_H = 4,3), centrada en x, grosor WALL_T |
-| `roof(lid, { W, r, accent })` | el tejado de un edificio de los barrios. Debe cubrir W+0,3 |
+| `id`, `name`, `icon` | identifier, name (`say('English name')`, with its Spanish in `src/i18n/es.js`) and icon of the selector (a name from `src/icons.js`) |
+| `css` | CSS background of the `body` (the canvas is transparent: the sky is this + `backdrop`) |
+| `lights` | `{ hemi: [sky, ground, int], rim: [colour, int], sun: [colour, int], exposure }` |
+| `bloom` | `[strength, radius, threshold]` of the UnrealBloomPass (high threshold = only neon glows) |
+| `fog` | `null` or `[colour, near, far]` |
+| `backdrop()` | optional: `{ group, update(dt, zoom, halfHeight) }`, fixed to the camera (see `src/space.js`) |
+| `vehicleY`, `hover`, `vehicleSpeed` | height of the vehicles, whether they float (sway and lean) and base speed |
+| `accents` | accent colours per project |
+| `ground(ctx)` | the base of the city (island, platform, terrain) and moving things in the background |
+| `roads(ctx)` | streets and markings. Vertical streets at `roadX(k)`, k=0..n (width ROAD, length D+ROAD); horizontal ones at `roadZ(k)`, k=0..m |
+| `lot(ctx, x, z, residential)` | the ground of a lot centred at (x, z); `residential` = row of houses |
+| `lamps(ctx)` | street lamps or torches on the corners; returns an array. Skip the crossings the campus has swallowed: `ctx.skipNode(a, b)` |
+| `house(r)` | an agent's house: `{ group, winMat }`. Door facing **+z** at ~3.2 from the centre, footprint ≤ 6×6. `winMat.emissiveIntensity` goes to 1.4 when somebody is in |
+| `vehicle(r)` | a vehicle (Object3D) facing **+z**, ~1.6 × 3.4, origin on the vehicle's ground |
+| `facility(lot, r, idx, animated)` | what fills an empty lot (park, square…); returns a Group placed at (lot.x, 0.26, lot.z) |
+| `boundary(ctx)` | optional: the edge of the city (seafront, wall, force field, fence). Whatever can be bumped into goes to `ctx.obstacles` (boxes `{minX,maxX,minZ,maxZ,h}` or circles `{circle,x,z,r}` in world coordinates). Play mode adds invisible walls on the edge as well |
+| `tree(r, scale)` | a tree |
+| `tower({ shell, W, floors, accent, r, FLOOR_H })` | the floors of a building in the districts (FLOOR_H = 2.6, base at y = 0.3, door at +z). Returns `{ facade, lit }` |
+| `glass` | `{ color, opacity, emissive }` of the HQ windows |
+| `officeWall(len, { OFFICE_H, WALL_T, accent, facade, glassMat })` | a stretch of the HQ facade (height OFFICE_H = 4.3), centred on x, thickness WALL_T |
+| `roof(lid, { W, r, accent })` | the roof of a building in the districts. It has to cover W+0.3 |
 
-`ctx` = `{ group, r, animated, n, m, W, D, sw, sd, margin, lotX, lotZ, roadX, roadZ, LOT, ROAD, P, obstacles, maxFloors, skipNode }`. `n`×`m` es la rejilla entera (el campus de la sede en el centro y anillos de barrios alrededor).
-`animated.push((dt, t) => …)` para lo que se mueve. `r()` es aleatorio con semilla (usa siempre `r`, no `Math.random`).
+`ctx` = `{ group, r, animated, n, m, W, D, sw, sd, margin, lotX, lotZ, roadX, roadZ, LOT, ROAD, P, obstacles, maxFloors, skipNode }`. `n`×`m` is the whole grid (the HQ campus in the middle, rings of districts around it).
+`animated.push((dt, t) => …)` for whatever moves. `r()` is a seeded random (always use `r`, never `Math.random`).
 
-Helpers en `src/kit.js`: `mat`, `box`, `cyl`, `at`, `neon`, `neonBox`, `neonFrame`, `pick`, `rng`, `deckMat`.
-Rendimiento: usa `InstancedMesh` para lo repetido (adoquines, ventanas, baldosas), materiales compartidos (`mat()` ya cachea).
-Nunca robots: las personas son personas.
+Helpers in `src/kit.js`: `mat`, `box`, `cyl`, `at`, `neon`, `neonBox`, `neonFrame`, `pick`, `rng`, `deckMat`.
+Performance: use `InstancedMesh` for repeated things (cobbles, windows, tiles) and shared materials (`mat()` already caches them).
+Never robots: people are people.
 
-Los colores de la sede (suelo, muebles, cancha) de cada estilo están en `src/hq/style.js`.
+The HQ colours of each style (floor, furniture, court) are in `src/hq/style.js`.

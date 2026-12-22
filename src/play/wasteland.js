@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { createWasteland } from '../themes/wasteland/world.js';
 
-export function openParamo({ scene, seed = 1234 }) {
+export function openWasteland({ scene, seed = 1234 }) {
   const wl = createWasteland({ scene, seed });
   const { T, world, hub } = wl;
   // parked cars of the fort: shaped like those of the city traffic (play.js can steal them)

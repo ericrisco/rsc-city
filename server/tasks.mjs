@@ -18,9 +18,9 @@ function find(project, id) { return tasksOf(project).find((t) => t.id === id); }
 
 export function addTask(project, { text, tag }) {
   const t = clean(text, MAX_TEXT);
-  if (!t) throw new Error('Escribe la tarea');
+  if (!t) throw new Error('Write the task');
   const list = (boards()[project] ||= []);
-  if (list.length >= MAX_CARDS) throw new Error('El tablón está lleno: borra alguna tarjeta');
+  if (list.length >= MAX_CARDS) throw new Error('The board is full: delete a card');
   const card = { id: crypto.randomUUID(), text: t, tag: clean(tag, 28), state: 'todo', createdAt: Date.now() };
   list.push(card);
   saveState();
@@ -29,8 +29,8 @@ export function addTask(project, { text, tag }) {
 
 export function editTask(project, id, { text, tag }) {
   const c = find(project, id);
-  if (!c) throw new Error('Esa tarjeta ya no está');
-  if (c.state === 'doing') throw new Error('Ya se la has encargado a un agente: díselo en su chat');
+  if (!c) throw new Error('That card is no longer there');
+  if (c.state === 'doing') throw new Error('You already gave it to an agent: tell it in its chat');
   if (text !== undefined && clean(text, MAX_TEXT)) c.text = clean(text, MAX_TEXT);
   if (tag !== undefined) c.tag = clean(tag, 28);
   saveState();
@@ -39,7 +39,7 @@ export function editTask(project, id, { text, tag }) {
 // by hand it only moves between "to do" and "done": you reach "in progress" by assigning it
 export function moveTask(project, id, state) {
   const c = find(project, id);
-  if (!c || !['todo', 'done'].includes(state)) throw new Error('No se puede mover ahí');
+  if (!c || !['todo', 'done'].includes(state)) throw new Error("It can't go there");
   c.state = state;
   delete c.error; delete c.result; delete c.queuedAt; delete c.held; delete c.model; delete c.mode;
   if (state === 'done') c.doneAt = Date.now(); else { delete c.agentId; delete c.provider; delete c.doneAt; delete c.startedAt; }
@@ -67,15 +67,15 @@ function hold(project, agentId, why) { for (const t of queueOf(project, agentId)
 // If it was already in its queue and the agent is free, this is "Start now": it jumps the queue.
 export function startTask(project, id, { agent, provider, model, mode }, onChange) {
   const c = find(project, id);
-  if (!c) throw new Error('Esa tarjeta ya no está');
-  if (c.state === 'doing') throw new Error('Esa tarjeta ya la tiene un agente');
+  if (!c) throw new Error('That card is no longer there');
+  if (c.state === 'doing') throw new Error('An agent already has that card');
   provider = agent?.provider || (provider === 'codex' ? 'codex' : 'claude');
   model = MODELS[provider].some((m) => m.id === model) ? model : '';
   mode = MODES[provider].some((m) => m.id === mode) ? mode : '';
   delete c.error; delete c.doneAt; delete c.result; delete c.held;
   if (agent) {
     const own = c.state === 'queued' && c.agentId === agent.id;
-    if (own && isBusy(agent)) throw new Error('Está ocupado: empezará en cuanto acabe');
+    if (own && isBusy(agent)) throw new Error("It's busy: it will start as soon as it finishes");
     if (!own && (isBusy(agent) || queueOf(project, agent.id).some((t) => t !== c && !t.held))) {
       Object.assign(c, { state: 'queued', provider, agentId: agent.id, model, mode, queuedAt: Date.now() });
       delete c.startedAt;
@@ -83,7 +83,7 @@ export function startTask(project, id, { agent, provider, model, mode }, onChang
       return 'queued';
     }
     // it stopped halfway through another: that one goes back to "to do", so this one does not mark it as done
-    for (const t of doingOf(project, agent.id)) { t.state = 'todo'; t.error = 'Se quedó a medias'; delete t.agentId; }
+    for (const t of doingOf(project, agent.id)) { t.state = 'todo'; t.error = 'Left halfway'; delete t.agentId; }
   }
   launch(project, c, { agent, provider, model, mode }, onChange);
   onChange();
@@ -103,8 +103,8 @@ function launch(project, c, { agent, provider, model, mode }, onChange) {
     if (ev.type === 'error') error = ev.text;
     // it could not do it: back to "to do" with the reason
     if (ev.type === 'end' && c.state === 'doing' && ev.code !== 0) {
-      c.state = 'todo'; c.error = clean(error || 'Se ha parado antes de acabar', 200);
-      if (c.agentId) hold(project, c.agentId, 'Falló la anterior');
+      c.state = 'todo'; c.error = clean(error || 'It stopped before finishing', 200);
+      if (c.agentId) hold(project, c.agentId, 'The previous one failed');
       delete c.agentId; saveState(); onChange();
     }
   }, () => {});
@@ -127,7 +127,7 @@ export function runQueues(project, agents, onChange) {
     if (!a) {
       if (!goneSince.has(id)) goneSince.set(id, Date.now());
       if (!hidden && Date.now() - goneSince.get(id) < GONE_MS) continue;
-      for (const t of queue) { t.state = 'todo'; t.error = 'Su agente ya no está'; delete t.agentId; delete t.queuedAt; delete t.held; }
+      for (const t of queue) { t.state = 'todo'; t.error = 'Its agent is gone'; delete t.agentId; delete t.queuedAt; delete t.held; }
       goneSince.delete(id); changed = true;
       continue;
     }
@@ -149,13 +149,13 @@ export function settleTasks(project, agents) {
   for (const c of tasksOf(project)) {
     if (c.state !== 'doing' || !c.agentId) {
       // the server restarted before knowing who had it
-      if (c.state === 'doing' && Date.now() - c.startedAt > 120_000) { c.state = 'todo'; c.error = 'No llegó a empezar'; changed = true; }
+      if (c.state === 'doing' && Date.now() - c.startedAt > 120_000) { c.state = 'todo'; c.error = 'It never started'; changed = true; }
       continue;
     }
     if (isRunning(c.agentId)) continue;
     const a = agents.find((x) => x.id === c.agentId);
-    if (!a) { if (Date.now() - c.startedAt > 60_000) { c.state = 'todo'; c.error = 'Su agente ya no está'; delete c.agentId; changed = true; } continue; }
-    if (a.status === 'done' && a.lastActivity >= c.startedAt) { c.state = 'done'; c.doneAt = a.lastActivity; c.result = a.activity.replace(/^Ha terminado:?\s*/, ''); changed = true; for (const t of queueOf(project, a.id)) delete t.held; }
+    if (!a) { if (Date.now() - c.startedAt > 60_000) { c.state = 'todo'; c.error = 'Its agent is gone'; delete c.agentId; changed = true; } continue; }
+    if (a.status === 'done' && a.lastActivity >= c.startedAt) { c.state = 'done'; c.doneAt = a.lastActivity; c.result = a.activity.replace(/^Finished:?\s*/, ''); changed = true; for (const t of queueOf(project, a.id)) delete t.held; }
   }
   if (changed) { prune(project); saveState(); }
   return tasksOf(project);

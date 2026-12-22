@@ -27,7 +27,7 @@ export function icon(name, { size = 16, stroke = 2, cls = '' } = {}) {
   const key = `${name}:${size}:${stroke}:${cls}`;
   if (cache.has(key)) return cache.get(key);
   const node = SET[name];
-  if (!node) throw new Error(`Icono desconocido: ${name}`);
+  if (!node) throw new Error(`Unknown icon: ${name}`);
   const inner = node.map(([tag, a]) => `<${tag} ${attrs(a)}/>`).join('');
   const svg = `<svg class="ico ${cls}" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   cache.set(key, svg);

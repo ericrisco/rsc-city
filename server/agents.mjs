@@ -14,13 +14,13 @@ const CODEX_DIR = process.env.RSC_CITY_CODEX_DIR || path.join(HOME, '.codex', 's
 
 export const MODELS = {
   claude: [
-    { id: '', label: 'El de la sesión' },
+    { id: '', label: 'Session model' },
     { id: 'claude-fable-5-2', label: 'Fable 5.2' },
     { id: 'claude-opus-5-5', label: 'Opus 5.5' },
     { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
     { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
   ],
-  codex: [{ id: '', label: 'El de la sesión' }],
+  codex: [{ id: '', label: 'Session model' }],
 };
 try {
   const cache = JSON.parse(fs.readFileSync(path.join(HOME, '.codex', 'models_cache.json'), 'utf8'));
@@ -31,15 +31,15 @@ try {
 export const MODES = {
   claude: [
     { id: 'auto', label: 'Auto' },
-    { id: 'acceptEdits', label: 'Aceptar ediciones' },
-    { id: 'plan', label: 'Plan (no toca nada)' },
-    { id: 'bypassPermissions', label: 'Bypass (sin preguntar)' },
-    { id: 'dontAsk', label: 'No preguntar (deniega)' },
+    { id: 'acceptEdits', label: 'Accept edits' },
+    { id: 'plan', label: 'Plan (touches nothing)' },
+    { id: 'bypassPermissions', label: 'Bypass (never asks)' },
+    { id: 'dontAsk', label: "Don't ask (denies)" },
   ],
   codex: [
     { id: 'full-auto', label: 'Auto (workspace-write)' },
-    { id: 'read-only', label: 'Solo lectura' },
-    { id: 'bypass', label: 'Bypass (sin sandbox)' },
+    { id: 'read-only', label: 'Read only' },
+    { id: 'bypass', label: 'Bypass (no sandbox)' },
   ],
 };
 
@@ -147,7 +147,7 @@ function skillsIn(dir, source, out, depth = 0) {
     if (fs.existsSync(f)) {
       const fm = frontmatter(f);
       out.push({ name: fm?.name || e.name, description: fm?.description || '', source });
-    } else if (e.name === '.system') skillsIn(path.join(dir, e.name), source + ' · sistema', out, depth + 1);
+    } else if (e.name === '.system') skillsIn(path.join(dir, e.name), source + ' · system', out, depth + 1);
   }
 }
 
@@ -163,8 +163,8 @@ export async function capabilities(provider, cwd, sessionId) {
   const mcps = [];
   const root = cwd || '';
   if (provider === 'claude') {
-    skillsIn(path.join(root, '.claude', 'skills'), 'proyecto', skills);
-    skillsIn(path.join(HOME, '.claude', 'skills'), 'usuario', skills);
+    skillsIn(path.join(root, '.claude', 'skills'), 'project', skills);
+    skillsIn(path.join(HOME, '.claude', 'skills'), 'user', skills);
     try {
       const inst = JSON.parse(fs.readFileSync(path.join(HOME, '.claude', 'plugins', 'installed_plugins.json'), 'utf8'));
       for (const [name, arr] of Object.entries(inst.plugins || {})) {
@@ -174,20 +174,20 @@ export async function capabilities(provider, cwd, sessionId) {
     } catch { /* no plugins */ }
     try {
       const cfg = JSON.parse(fs.readFileSync(path.join(HOME, '.claude.json'), 'utf8'));
-      for (const [n, v] of Object.entries(cfg.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'usuario' });
-      for (const [n, v] of Object.entries(cfg.projects?.[root]?.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'proyecto (local)' });
+      for (const [n, v] of Object.entries(cfg.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'user' });
+      for (const [n, v] of Object.entries(cfg.projects?.[root]?.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'project (local)' });
     } catch { /* no config */ }
     try {
       const pj = JSON.parse(fs.readFileSync(path.join(root, '.mcp.json'), 'utf8'));
-      for (const [n, v] of Object.entries(pj.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'proyecto (.mcp.json)' });
+      for (const [n, v] of Object.entries(pj.mcpServers || {})) mcps.push({ name: n, type: v.type || (v.command ? 'stdio' : 'http'), source: 'project (.mcp.json)' });
     } catch { /* no .mcp.json */ }
   } else {
-    skillsIn(path.join(root, '.agents', 'skills'), 'proyecto', skills);
-    skillsIn(path.join(root, '.codex', 'skills'), 'proyecto', skills);
-    skillsIn(path.join(HOME, '.codex', 'skills'), 'usuario', skills);
-    skillsIn(path.join(HOME, '.agents', 'skills'), 'usuario', skills);
-    for (const n of tomlMcpNames(path.join(HOME, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'usuario' });
-    for (const n of tomlMcpNames(path.join(root, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'proyecto' });
+    skillsIn(path.join(root, '.agents', 'skills'), 'project', skills);
+    skillsIn(path.join(root, '.codex', 'skills'), 'project', skills);
+    skillsIn(path.join(HOME, '.codex', 'skills'), 'user', skills);
+    skillsIn(path.join(HOME, '.agents', 'skills'), 'user', skills);
+    for (const n of tomlMcpNames(path.join(HOME, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'user' });
+    for (const n of tomlMcpNames(path.join(root, '.codex', 'config.toml'))) mcps.push({ name: n, type: 'stdio', source: 'project' });
   }
   // once we have talked to it, we know the real status of each MCP
   const live = sessionId ? sessionInfo(sessionId) : null;
@@ -209,7 +209,7 @@ export function isRunning(id) { return !!id && running.has(id); }
 // if it fails or you stop it, its log stays at "working": this is where we know it ended
 const endedAt = new Map(); // session → when its process closed
 export function markStopped(a) {
-  if (a.status === 'working' && !isRunning(a.id) && a.lastActivity <= endedAt.get(a.id)) { a.status = 'idle'; a.activity = 'Se ha parado'; a.subagents = []; }
+  if (a.status === 'working' && !isRunning(a.id) && a.lastActivity <= endedAt.get(a.id)) { a.status = 'idle'; a.activity = 'Stopped'; a.subagents = []; }
 }
 
 export function stop(id) {
@@ -221,7 +221,7 @@ export function stop(id) {
 }
 
 export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, tag }, write, end) {
-  if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: 'No encuentro la carpeta del agente.' }); return end(); }
+  if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: "I can't find the agent's folder." }); return end(); }
   let cmd, args;
   if (provider === 'claude') {
     cmd = 'claude';
@@ -241,11 +241,11 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
     args.push('-');
   }
   const child = spawn(cmd, args, { cwd, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
-  const key = id || 'nuevo:' + Date.now();
+  const key = id || 'new:' + Date.now();
   running.set(key, child);
   if (rid) running.set('rid:' + rid, child);
   child.on('error', (e) => {
-    write({ type: 'error', text: `No se pudo lanzar ${cmd}: ${e.message}` });
+    write({ type: 'error', text: `Could not start ${cmd}: ${e.message}` });
     if (child.stdout) return; // "close" ends the request
     for (const [k, v] of running) if (v === child) running.delete(k);
     write({ type: 'end', code: 1, sessionId: null });
@@ -277,7 +277,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
           // the tag: the one you gave it when creating it, or the one of the session this one comes from
           const label = tag || (id && id !== newId ? tagOf(id) : '');
           if (newId && label) setTag(newId, label);
-          if (fresh && id && newId !== id) hide(id, { reason: 'contexto limpiado', replacedBy: newId, provider, cwd });
+          if (fresh && id && newId !== id) hide(id, { reason: 'context cleared', replacedBy: newId, provider, cwd });
         }
         write(ev);
       }
@@ -314,7 +314,7 @@ function translate(provider, e) {
     if (e.type === 'thread.started') out.push({ type: 'init', sessionId: e.thread_id });
     else if (e.type === 'item.completed' && it.type === 'agent_message') out.push({ type: 'text', text: it.text });
     else if (e.type === 'item.started' && it.type === 'command_execution') out.push({ type: 'tool', text: 'Terminal: ' + String(it.command).slice(0, 60) });
-    else if (e.type === 'item.completed' && it.type === 'file_change') out.push({ type: 'tool', text: 'Editando código' });
+    else if (e.type === 'item.completed' && it.type === 'file_change') out.push({ type: 'tool', text: 'Editing code' });
     else if (e.type === 'turn.completed') out.push({ type: 'done', ok: true });
     else if (e.type === 'error' || e.type === 'turn.failed') out.push({ type: 'error', text: e.message || e.error?.message || 'Error' });
   }
@@ -332,7 +332,7 @@ export async function remove(provider, id) {
     moved = { from: file, to: dest };
     fileCache.delete(provider + ':' + id);
   }
-  hide(id, { reason: 'borrado', provider, file: moved });
+  hide(id, { reason: 'deleted', provider, file: moved });
   return moved;
 }
 

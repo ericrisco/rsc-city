@@ -1,19 +1,20 @@
 // Sample HQ that changes by itself: for trying it out and for recording.
+import { say } from './i18n.js';
 const PROJECTS = [
-  ['facturalia', 5, 6], ['app-reservas', 4, 4], ['api-pagos', 3, 3], ['web-corporativa', 3, 2],
-  ['dashboard-ventas', 2, 3], ['scraper-precios', 2, 1], ['blog', 1, 1], ['infra-terraform', 1, 2],
+  ['invoicely', 5, 6], ['booking-app', 4, 4], ['payments-api', 3, 3], ['company-web', 3, 2],
+  ['sales-dashboard', 2, 3], ['price-scraper', 2, 1], ['blog', 1, 1], ['infra-terraform', 1, 2],
 ];
 const TASKS = [
-  'Arreglar el login con Google', 'Migrar la base de datos a Postgres', 'Tests del carrito', 'Nueva página de precios',
-  'Refactor del módulo de facturas', 'Subir a producción', 'Endpoint de webhooks', 'Optimizar consultas lentas',
-  'Pantalla de onboarding', 'Exportar a PDF', 'Cache de imágenes', 'Revisar seguridad de la API',
+  say('Fix the Google login'), say('Move the database to Postgres'), say('Cart tests'), say('New pricing page'),
+  say('Refactor the invoices module'), say('Deploy to production'), say('Webhooks endpoint'), say('Speed up slow queries'),
+  say('Onboarding screen'), say('Export to PDF'), say('Image cache'), say('Review the API security'),
 ];
 const ACTS = [
-  'Editando auth.ts', 'Leyendo schema.prisma', 'Ejecutando los tests', 'Buscando «useCart»', 'Escribiendo invoice.service.ts',
-  'Terminal: npm run build', 'Revisando el resultado', 'Pensando…', 'Editando PricingPage.tsx', 'Leyendo docker-compose.yml',
+  'Editing auth.ts', 'Reading schema.prisma', say('Running the tests'), 'Searching for “useCart”', 'Writing invoice.service.ts',
+  'Terminal: npm run build', 'Checking the result', 'Thinking…', 'Editing PricingPage.tsx', 'Reading docker-compose.yml',
 ];
-const TAGS = ['Frontend', 'Backend', 'Tests', 'Diseño', 'Infra', 'Docs', 'Datos', 'Revisión', ''];
-const ASK = ['Te ha hecho una pregunta: ¿borro la tabla antigua?', 'Necesita tu permiso', 'Te ha hecho una pregunta: ¿Stripe o Redsys?'];
+const TAGS = ['Frontend', 'Backend', 'Tests', say('Design'), 'Infra', 'Docs', say('Data'), say('Review'), ''];
+const ASK = [`Asked you a question: ${say('shall I delete the old table?')}`, 'Needs your permission', `Asked you a question: ${say('Stripe or Adyen?')}`];
 
 export function startDemo(onState) {
   let seed = 42;
@@ -21,7 +22,7 @@ export function startDemo(onState) {
   const pick = (a) => a[Math.floor(r() * a.length)];
   const now0 = Date.now();
   const projects = PROJECTS.map(([name, tier, n], pi) => ({
-    id: '/demo/' + name, name, path: '~/proyectos/' + name, tier, sessions: 4 + tier * 7, commits: tier * 12,
+    id: '/demo/' + name, name, path: '~/projects/' + name, tier, sessions: 4 + tier * 7, commits: tier * 12,
     loc: Math.round(800 * Math.pow(4.2, tier)),
     brain: pi < 3 || name === 'blog' ? { notes: 160 } : null,
     lastActivity: now0,
@@ -37,29 +38,29 @@ export function startDemo(onState) {
   // "New agent" in the demo: it comes in through the door and sits down
   addEventListener('rsc-demo-agent', ({ detail: d }) => {
     const p = projects.find((x) => x.id === d.project), now = Date.now();
-    p?.agents.push({ id: d.id, provider: 'claude', title: pick(TASKS), prompt: '', tag: d.tag, branch: 'main', model: '', status: 'working', activity: 'Leyendo tu mensaje', startedAt: now, lastActivity: now, idleMs: 0, subagents: [], nextChange: now + 15000 });
+    p?.agents.push({ id: d.id, provider: 'claude', title: pick(TASKS), prompt: '', tag: d.tag, branch: 'main', model: '', status: 'working', activity: 'Reading your message', startedAt: now, lastActivity: now, idleMs: 0, subagents: [], nextChange: now + 15000 });
     tick();
   });
 
   // the demo's board: the same actions as server/tasks.mjs, but without real agents
   addEventListener('rsc-demo-task', ({ detail: d }) => {
-    const p = projects.find((x) => x.id === d.project), now = Date.now(), t = p.tasks.find((x) => x.id === d.id);
+    const p = projects.find((x) => x.id === d.project), now = Date.now(), task = p.tasks.find((x) => x.id === d.id);
     if (d.action === 'add') p.tasks.push({ id: crypto.randomUUID(), text: d.text, tag: d.tag, state: 'todo', createdAt: now });
-    if (d.action === 'edit') t.text = d.text.trim();
-    if (d.action === 'delete') p.tasks = p.tasks.filter((x) => x !== t);
-    if (d.action === 'move') { delete t.queuedAt; t.state = d.state; t.doneAt = now; if (d.state === 'todo') delete t.agentId; }
+    if (d.action === 'edit') task.text = d.text.trim();
+    if (d.action === 'delete') p.tasks = p.tasks.filter((x) => x !== task);
+    if (d.action === 'move') { delete task.queuedAt; task.state = d.state; task.doneAt = now; if (d.state === 'todo') delete task.agentId; }
     if (d.action === 'start') {
       let a = p.agents.find((x) => x.id === d.agentId);
-      if (a && (a.status === 'working' || a.status === 'help')) { Object.assign(t, { state: 'queued', agentId: a.id, queuedAt: now }); return tick(); }
-      if (!a) p.agents.push(a = { id: crypto.randomUUID(), provider: d.provider, tag: t.tag, prompt: '', branch: 'main', model: '', startedAt: now, subagents: [] });
-      begin(a, t, now);
+      if (a && (a.status === 'working' || a.status === 'help')) { Object.assign(task, { state: 'queued', agentId: a.id, queuedAt: now }); return tick(); }
+      if (!a) p.agents.push(a = { id: crypto.randomUUID(), provider: d.provider, tag: task.tag, prompt: '', branch: 'main', model: '', startedAt: now, subagents: [] });
+      begin(a, task, now);
     }
     tick();
   });
-  function begin(a, t, now) {
-    Object.assign(a, { status: 'working', title: t.text, activity: 'Leyendo tu mensaje', lastActivity: now, idleMs: 0, nextChange: now + 12000 });
-    Object.assign(t, { state: 'doing', agentId: a.id, startedAt: now });
-    delete t.queuedAt;
+  function begin(a, task, now) {
+    Object.assign(a, { status: 'working', title: task.text, activity: 'Reading your message', lastActivity: now, idleMs: 0, nextChange: now + 12000 });
+    Object.assign(task, { state: 'doing', agentId: a.id, startedAt: now });
+    delete task.queuedAt;
   }
 
   function tick() {
@@ -72,7 +73,7 @@ export function startDemo(onState) {
         const roll = r();
         if (a.status === 'home') { if (roll < 0.35) { a.status = 'working'; a.title = pick(TASKS); } continue; }
         if (a.status === 'working') {
-          if (roll < 0.35) { a.status = 'done'; a.activity = 'Ha terminado: ' + a.title; }
+          if (roll < 0.35) { a.status = 'done'; a.activity = 'Finished: ' + a.title; }
           else if (roll < 0.5) { a.status = 'help'; a.activity = pick(ASK); }
           else if (roll < 0.62 && !a.subagents.length) a.subagents = Array.from({ length: 1 + Math.floor(r() * 5) }, () => ({ id: 'sub' + Math.floor(r() * 1e6), activity: pick(ACTS) }));
           else a.subagents = [];
@@ -87,8 +88,8 @@ export function startDemo(onState) {
         a.idleMs = a.status === 'done' ? 0 : now - a.lastActivity;
         if (a.status !== 'working') a.subagents = [];
       }
-      for (const t of p.tasks) if (t.state === 'doing' && p.agents.find((a) => a.id === t.agentId)?.status === 'done') { t.state = 'done'; t.doneAt = now; }
-      for (const t of p.tasks.filter((x) => x.state === 'queued').sort((a, b) => a.queuedAt - b.queuedAt)) { const a = p.agents.find((x) => x.id === t.agentId); if (a?.status === 'done' && now - a.lastActivity > 1500) begin(a, t, now); }
+      for (const task of p.tasks) if (task.state === 'doing' && p.agents.find((a) => a.id === task.agentId)?.status === 'done') { task.state = 'done'; task.doneAt = now; }
+      for (const task of p.tasks.filter((x) => x.state === 'queued').sort((a, b) => a.queuedAt - b.queuedAt)) { const a = p.agents.find((x) => x.id === task.agentId); if (a?.status === 'done' && now - a.lastActivity > 1500) begin(a, task, now); }
     }
     onState({ now, projects: structuredClone(projects) });
   }
