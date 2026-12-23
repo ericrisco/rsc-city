@@ -5,7 +5,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 for (const b of $$('[data-copy]')) {
   const label = b.textContent;
   b.addEventListener('click', async () => {
-    const from = document.getElementById(b.dataset.copy);
+    const id = b.dataset.copy, from = id === 'command' && b.parentElement.querySelector('code') || document.getElementById(id);
     try { await navigator.clipboard.writeText(from.textContent.trim()); b.textContent = b.dataset.done; b.classList.add('did'); }
     catch { getSelection().selectAllChildren(from); from.scrollIntoView({ block: 'center' }); return; } // no permission: at least it is selected
     clearTimeout(b.timer); b.timer = setTimeout(() => { b.textContent = label; b.classList.remove('did'); }, 2600);
@@ -33,23 +33,26 @@ show(0);
 new IntersectionObserver(([e]) => { inView = e.isIntersecting; play(); }).observe(live);
 
 // the tour: the demo of the city itself, loaded only when somebody opens the doors
-const open = $('#open'), full = $('#full'), poster = $('#poster');
+const open = $('#open'), close = $('#close'), full = $('#full'), poster = $('#poster');
 let frame = null;
 open.addEventListener('click', (e) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault();
   frame = document.createElement('iframe');
   frame.title = $('#tour h2').textContent; frame.src = open.href; frame.allow = 'fullscreen';
-  $('#stage').append(frame); open.hidden = true; frame.focus({ preventScroll: true });
+  $('#stage').append(frame); open.hidden = true; close.hidden = false; frame.focus({ preventScroll: true });
   $('#window').scrollIntoView({ block: 'start' });
 });
+close.addEventListener('click', () => { frame.remove(); frame = null; close.hidden = true; open.hidden = false; open.focus({ preventScroll: true }); }); // it draws all the time: this stops it
 $('#switch').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const style = b.dataset.style;
   for (const x of $$('#switch button')) x.setAttribute('aria-pressed', x === b);
   poster.src = poster.src.replace(/tour-\w+/, `tour-${style}`);
   for (const a of [open, full]) a.href = a.href.replace(/style=\w+/, `style=${style}`);
-  if (frame) frame.src = open.href;
+  if (!frame) return;
+  frame.contentWindow.location.replace(open.href); // without a step in the browser history
+  if (e.detail) frame.focus({ preventScroll: true }); // with the mouse, so that G works at once; with the keyboard the focus stays
 });
 
 // the notes point at their part of the panel
@@ -60,10 +63,10 @@ point(notes[3]);
 
 if (!still) {
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } });
-  for (const g of ['.pad .eyebrow', '.pad h2 > span', '.lede', '.prompt', '.next li', '.next .win', '.facts div', '#window', '.panel', '.notes li', '.bento li', 'tbody tr', '.agents .win', 'details', '.final h2 > span', '.cmd', '.star-big']) {
+  for (const g of ['.pad .eyebrow', '.pad h2 > span', '.lede', '.prompt', '.next li', '.next .win', '.facts div', '#window', '.game .win', '.keys li', '.panel', '.notes li', '.bento li', 'tbody tr', '.agents .win', 'details', '.final h2 > span', '.cmd', '.star-big']) {
     $$(g).forEach((el, i) => { el.classList.add('in'); el.style.setProperty('--i', i % 6); el.addEventListener('transitionend', (e) => { if (e.target === el && e.propertyName === 'transform' && el.classList.contains('seen')) el.classList.remove('in', 'seen'); }); io.observe(el); });
   }
-  for (const v of $$('.bento video')) new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }).observe(v);
+  for (const v of $$('.bento video, .game video')) new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }).observe(v);
 }
 
 // behind the page: a city drawn with points. It turns and grows as you go down, and its windows go on and off

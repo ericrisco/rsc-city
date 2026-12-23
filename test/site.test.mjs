@@ -18,6 +18,14 @@ test('the Spanish page has the same pieces as the English one', () => {
   assert.deepEqual(all(es, / id="([^"]+)"/g), all(en, / id="([^"]+)"/g));
 });
 
+test('search engines and screen readers can read both pages', () => {
+  for (const html of [en, es]) {
+    const data = JSON.parse(html.match(/<script type="application\/ld\+json">(.+)<\/script>/)[1]);
+    assert.deepEqual([data['@context'], data['@type'], data.offers['@type'], data.author['@type']], ['https://schema.org', 'SoftwareApplication', 'Offer', 'Person']);
+    assert.match(html, /<a class="btn star"[^>]* aria-label="[^"]+"/); // on a phone it is only an icon
+  }
+});
+
 test('every file and every section the pages name exists', () => {
   for (const [f, html, dir] of [['en', en, 'site/'], ['es', es, 'site/es/']]) {
     const names = all(html, /(?:src|href|poster)="((?!https?:)[^"]+)"/g).filter((n) => !/demo\//.test(n)); // the demo is built when publishing

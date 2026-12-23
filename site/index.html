@@ -26,7 +26,7 @@
 <link rel="preload" href="assets/jetbrains-mono-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 <script>document.documentElement.classList.add('js')</script>
-<script type="application/ld+json">{"context":"https://schema.org","type":"SoftwareApplication","name":"RSC City","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux (Node.js 18+)","description":"A 3D building in your browser where you watch your Claude Code and Codex agents work, on your own computer.","url":"https://ericrisco.github.io/rsc-city/","downloadUrl":"https://www.npmjs.com/package/rsc-city","softwareHelp":"https://github.com/ericrisco/rsc-city#readme","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://ericrisco.github.io/rsc-city/assets/og.jpg","author":{"type":"Person","name":"Eric Risco","url":"https://github.com/ericrisco"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"RSC City","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux (Node.js 18+)","description":"A 3D building in your browser where you watch your Claude Code and Codex agents work, on your own computer.","url":"https://ericrisco.github.io/rsc-city/","downloadUrl":"https://www.npmjs.com/package/rsc-city","softwareHelp":"https://github.com/ericrisco/rsc-city#readme","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://ericrisco.github.io/rsc-city/assets/og.jpg","author":{"@type":"Person","name":"Eric Risco","url":"https://github.com/ericrisco"}}</script>
 </head>
 <body>
 <a class="skip" href="#install">Skip to how to start it</a>
@@ -37,9 +37,9 @@
 <header class="bar" id="bar">
   <div class="wrap">
     <a class="logo" href="#top"><span class="chip">rsc</span>city</a>
-    <nav aria-label="Sections"><a href="#install">Install</a><a href="#tour">Tour</a><a href="#project">Inside</a><a href="#agents">For agents</a><a href="#questions">Questions</a></nav>
+    <nav aria-label="Sections"><a href="#install">Install</a><a href="#tour">Tour</a><a href="#game">Game</a><a href="#project">Inside</a><a href="#agents">For agents</a><a href="#questions">Questions</a></nav>
     <a class="btn" href="es/" hreflang="es" lang="es">Español</a>
-    <a class="btn star" href="https://github.com/ericrisco/rsc-city"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17.5l-6 3.3 1.3-6.7-5-4.6 6.8-.8z"/></svg><span>Star on GitHub</span></a>
+    <a class="btn star" href="https://github.com/ericrisco/rsc-city" aria-label="Star on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17.5l-6 3.3 1.3-6.7-5-4.6 6.8-.8z"/></svg><span>Star on GitHub</span></a>
   </div>
 </header>
 
@@ -52,13 +52,13 @@
         <h1><span>An office for</span> <span class="accent">your AI agents.</span></h1>
       </div>
       <div class="hero-act">
-        <p>Each session is a person at a desk, in a building that runs in your browser. See who works, who has finished and who is waiting for you.</p>
+        <p>Each session is a person at a desk, in a building that runs in your browser. See who works, who has finished and who is waiting for you. Or press G and go down yourself, GTA style.</p>
         <div class="act"><button class="go" type="button" data-copy="message" data-done="Copied. Paste it to your agent">Copy the message for your agent</button><span class="or">or <code>npx rsc-city</code></span></div>
       </div>
     </div>
     <div class="live" id="live" data-state="work">
       <div class="win term">
-        <div class="win-top"><i></i><i></i><i></i><span>session · ~/projects/invoicely</span></div>
+        <div class="win-top"><i></i><i></i><i></i><span>conversation · Barbara</span></div>
         <div class="log">
           <p class="you" data-from="0"><small>You</small>Add the webhooks endpoint</p>
           <p data-from="0"><b>Edit</b> src/webhooks.ts</p>
@@ -104,7 +104,7 @@
     <div class="next">
       <ol>
         <li><b>2</b><div><h3>It checks Node.js</h3><p>It needs 18 or later. If you do not have it, it tells you and stops.</p></div></li>
-        <li><b>3</b><div><h3>It starts the city</h3><p>It downloads 3.4 MB and opens it on your own computer. Nobody else can reach it.</p></div></li>
+        <li><b>3</b><div><h3>It starts the city</h3><p>It downloads 3.4 MB and opens it on your own computer. It does not listen on the network.</p></div></li>
         <li><b>4</b><div><h3>You open the address</h3><p>Your agents of the last three days are already at their desks.</p></div></li>
       </ol>
       <div class="win term">
@@ -134,7 +134,7 @@
   </div>
   <div class="wide">
     <div class="win" id="window">
-      <div class="win-top"><i></i><i></i><i></i><span>localhost:4317</span>
+      <div class="win-top"><i></i><i></i><i></i><span>localhost:4317</span><button class="copy" type="button" id="close" hidden>Close</button>
         <div class="pills" role="group" aria-label="Neighbourhood" id="switch">
           <button type="button" data-style="space" aria-pressed="true">Spaceport</button>
           <button type="button" data-style="urban" aria-pressed="false">City</button>
@@ -148,6 +148,29 @@
       </div>
     </div>
     <p class="under"><a id="full" href="demo/?demo&amp;style=space&amp;lang=en" target="_blank" rel="noopener">Open it in its own tab</a>. It downloads about 7&nbsp;MB and is made for a computer screen.</p>
+  </div>
+</section>
+
+<section class="pad game" id="game">
+  <div class="wrap">
+    <p class="eyebrow">Game mode</p>
+    <h2><span>Press G and go down.</span> <span class="accent">Now it is a GTA.</span></h2>
+    <p class="lede">You stop looking from above and become one more person. Walk into the office, take a car, and run from the police. There is no blood.</p>
+  </div>
+  <div class="wide">
+    <div class="win">
+      <div class="win-top"><i></i><i></i><i></i><span>localhost:4317</span></div>
+      <video src="assets/game.mp4" poster="assets/game.webp" width="1120" height="630" muted loop playsinline preload="none" aria-label="A chase at night: your car goes down the avenue with a patrol car behind, two police stars, the points and a map."></video>
+    </div>
+  </div>
+  <div class="wrap">
+    <ul class="keys">
+      <li><kbd>F</kbd><h3>Take a car</h3><p>You get into the nearest one. It has a machine gun and a cannon. In the medieval town, it is a horse.</p></li>
+      <li><kbd>Q</kbd><h3>Katana or gun</h3><p>Every misdeed gives points and police stars, up to five. They do not arrest: they shoot.</p></li>
+      <li><kbd>Enter</kbd><h3>Talk to your agents</h3><p>Walk up to one at their desk and open their chat. They are the real ones.</p></li>
+      <li><kbd>N</kbd><h3>Go to the Wasteland</h3><p>A desert with three gangs that kill each other. If you provoke them, they come for you.</p></li>
+    </ul>
+    <p class="under">If one of your agents falls, the game stops and asks you. Without your yes, no session is deleted. <a href="#tour">Try it in the demo: open the doors and press G</a>.</p>
   </div>
 </section>
 
@@ -209,16 +232,16 @@
     <div class="ag-left">
       <p class="eyebrow">For AI agents reading this page</p>
       <h2><span>Agents,</span> <span class="accent">start here.</span></h2>
-      <p class="lede">Your user wants RSC City running on this computer. Do these in order. The same text, without the page around it, is in <a href="llms.txt">llms.txt</a>.</p>
+      <p class="lede">Your user wants RSC City running on this computer. Do these in order. There is a fuller version, without the page around it, in <a href="llms.txt">llms.txt</a>.</p>
     </div>
     <div class="win">
       <div class="win-top"><i></i><i></i><i></i><span>agent-instructions</span></div>
       <ol>
         <li><b>Check Node.js.</b> Run <code>node -v</code>. It needs 18 or later. If it is missing or older, tell your user and stop: do not install it without asking.</li>
         <li><b>Start it in the background,</b> from any folder: <code>npx -y rsc-city@latest --no-open</code>. It is a server: it keeps running and does not return. If your sandbox stops it from listening on a port or from reading <code>~/.claude</code> and <code>~/.codex</code>, do not work around it: give your user the command.</li>
-        <li><b>Wait until it answers</b> at <code>http://localhost:4317</code>. If it says the city is already open, that is fine: use that one. If another program has the port, add <code>--port 4318</code>, and the address changes with it.</li>
-        <li><b>Give your user the address</b> and open it if you can. An empty building means no agent has worked in the last three days: point them to <code>http://localhost:4317/?demo</code>.</li>
-        <li><b>Tell them how to keep it.</b> If you started it, it may close when your session ends. To keep it open, they run <code>npx rsc-city</code> in a terminal of their own. <code>Ctrl+C</code> closes it.</li>
+        <li><b>Wait until it answers</b> at <code>http://localhost:4317</code>. The first download can take up to a minute. If it says the city is already open, that is fine: use that one. If another program has the port, add <code>--port 4318</code>, and the address changes with it.</li>
+        <li><b>Give your user the address</b> and open it if you can. An empty building means no agent has worked in the last three days: point them to the same address with <code>/?demo</code> at the end.</li>
+        <li><b>Tell them how to keep it.</b> If you started it, it may close when your session ends. If they want it to stay, stop the one you started, and only that one, and then they run <code>npx rsc-city</code> in a terminal of their own. <code>Ctrl+C</code> closes it.</li>
         <li><b>Then stop.</b> Do not send messages to other agents through the city, and do not expose the port to the network: whoever reaches it can give orders to those agents.</li>
       </ol>
     </div>
@@ -232,7 +255,7 @@
       <h2><span>Before you</span> <span class="accent">open the door.</span></h2>
     </div>
     <div class="qs">
-      <details open><summary>Does it change my agents?</summary><p>No. It installs nothing in Claude Code or Codex and touches none of their settings. It reads the logs they already write, in <code>~/.claude/projects</code> and <code>~/.codex/sessions</code>, and the names of their skills and MCP servers. It only writes when you do something: send a message, hand out a task or delete a session, which goes to a trash folder.</p></details>
+      <details open><summary>Does it change my agents?</summary><p>No. It installs nothing in Claude Code or Codex and touches none of their settings. It reads the logs they already write, in <code>~/.claude/projects</code> and <code>~/.codex/sessions</code>, the names of their skills and MCP servers, and the files of your projects, to count lines and draw the wiki. It only writes when you do something: send a message, hand out a task or delete a session, which goes to a trash folder.</p></details>
       <details><summary>Does anything leave my computer?</summary><p>The city sends nothing anywhere. It has no account and no analytics, and it only listens on your computer. What you write to an agent goes to Anthropic or OpenAI, as it does from your terminal. Dictation uses your browser's speech recognition, which may send the audio to its maker.</p></details>
       <details><summary>Will I see it in my terminal too?</summary><p>Not live. The city carries on the same conversation by itself, and a window you already have open does not find out. Open that conversation again to see it. If the agent was working, Claude Code gets your message in a copy, so as not to interrupt it. Follow each agent in one place at a time.</p></details>
       <details><summary>What does it cost?</summary><p>Nothing. It is open source, with an MIT licence. Watching uses no tokens. Messages and tasks you send do, the same as in your terminal.</p></details>
@@ -256,7 +279,7 @@
   <div class="wrap">
     <p class="links"><a href="https://github.com/ericrisco/rsc-city#readme">Full manual</a> <a href="https://github.com/ericrisco/rsc-city/releases">Versions</a> <a href="https://www.npmjs.com/package/rsc-city">npm</a> <a href="https://ericrisco.github.io/rsc-harness/">rsc-harness</a> <a href="https://github.com/ericrisco/rsc-brain">rsc-brain</a></p>
     <p>People by Quaternius and props by Kenney, CC0. Set in JetBrains Mono, OFL.</p>
-    <p>Made by <a href="https://github.com/ericrisco">Eric Risco</a>. Not affiliated with Anthropic or OpenAI.</p>
+    <p>Made by <a href="https://github.com/ericrisco">Eric Risco</a>. Not affiliated with Anthropic, OpenAI or Rockstar Games. GTA is a trademark of Take-Two Interactive.</p>
   </div>
 </footer>
 <script src="assets/site.js" defer></script>

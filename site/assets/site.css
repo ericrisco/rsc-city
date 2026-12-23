@@ -101,7 +101,7 @@ h3 { font-size: 21px; letter-spacing: -.03em; line-height: 1.25; }
 .scene video { position: absolute; inset: 0; height: 100%; object-fit: cover; object-position: 45% 40%; opacity: 0; transition: opacity .5s; }
 .live[data-state=work] video[data-state=work], .live[data-state=help] video[data-state=help], .live[data-state=done] video[data-state=done] { opacity: 1; }
 .steps { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: oklch(0.13 0.012 260 / .88); }
-html:not(.js) .steps { display: none; }
+html:not(.js) :is(.steps, .pills, [data-copy]) { display: none; }
 .steps button { position: relative; flex: 1; min-height: 44px; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 700 15px var(--mono); letter-spacing: -.02em; cursor: pointer; overflow: hidden; }
 .steps button:hover { color: var(--ink); }
 .steps [aria-pressed=true] { background: var(--bg-3); color: var(--ink); }
@@ -139,10 +139,19 @@ html:not(.js) .steps { display: none; }
 .pills button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: 14px var(--mono); cursor: pointer; transition: color .2s, border-color .2s, background .2s; }
 .pills button:hover { color: var(--ink); border-color: var(--ink); }
 .pills [aria-pressed=true], .pills [aria-pressed=true]:hover { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#close { margin-left: 8px; min-height: 36px; }
 .stage { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; max-height: calc(100svh - 170px); width: 100%; overflow: hidden; background: #02040a; }
 .stage img, .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
 .stage .go { z-index: 1; }
 #window { scroll-margin-top: 6px; }
+
+/* game */
+.game .win video { aspect-ratio: 16 / 9; max-height: calc(100svh - 170px); object-fit: cover; }
+.keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 32px; margin-top: 40px; }
+kbd { display: inline-grid; place-items: center; min-width: 46px; height: 46px; padding: 0 12px; border: 1px solid var(--accent); border-bottom-width: 4px; border-radius: 10px; background: var(--bg); color: var(--accent); font: 700 18px var(--mono); }
+.keys h3 { margin-top: 16px; }
+.keys p { margin-top: 6px; color: var(--muted); }
+.game .under { margin-top: 36px; }
 
 /* project */
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 5vw, 84px); align-items: start; }
@@ -225,6 +234,7 @@ footer .wrap { display: grid; gap: 8px; }
   .live .view { order: -1; }
   .scene { flex: none; aspect-ratio: 4 / 3; }
   .live .log { min-height: 330px; align-content: start; }
+  .keys { grid-template-columns: 1fr 1fr; gap: 28px; }
   .project .panel { width: 100%; max-width: 400px; }
   .ag-left, .fq-left { position: static; }
   .bento li, .bento .w3, .bento .w4 { grid-column: span 3; height: 380px; }
@@ -237,11 +247,12 @@ footer .wrap { display: grid; gap: 8px; }
   .steps { left: 8px; right: 8px; bottom: 8px; } .steps button { font-size: 14px; padding: 0 4px; }
   .prompt { padding: 22px 18px; }
   .facts { grid-template-columns: 1fr 1fr; }
-  .pills { margin: 0; padding: 0 0 12px; width: 100%; } .pills button { flex: 1; min-height: 42px; padding: 0 6px; font-size: 14px; }
+  .pills { margin: 0; padding: 0 0 12px; width: 100%; } .pills { flex-wrap: wrap; } .pills button { flex: 1 1 auto; min-height: 42px; padding: 0 8px; font-size: 14px; }
   #window .win-top { flex-wrap: wrap; } #window .win-top span { line-height: 44px; }
   .stage { aspect-ratio: 4 / 5; }
   .bento li, .bento .w3, .bento .w4 { grid-column: span 6; height: 340px; }
   .notes li { padding-left: 18px; }
+  .keys { grid-template-columns: 1fr; } .keys li { display: grid; grid-template-columns: 98px 1fr; align-items: start; } .keys kbd { grid-row: span 2; justify-self: start; } .keys h3 { margin-top: 0; }
   thead { display: none; } table, tbody, tr, tbody th, tbody td { display: block; }
   tbody tr { margin-bottom: 14px; border-radius: 12px; overflow: hidden; background: var(--bg-2); }
   tbody th, tbody td { padding: 14px 16px; } tbody tr:last-child .us { border-radius: 0; padding-bottom: 14px; }

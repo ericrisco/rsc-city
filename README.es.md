@@ -82,7 +82,7 @@ agentes.
 **Para actualizar:** ciérrala y ejecuta `npx rsc-city@latest`. La versión que tienes abierta sale junto al
 nombre de la ciudad, arriba a la izquierda. Lo que trae cada una está en el [registro de cambios](CHANGELOG.md), en inglés.
 
-> Si la ha arrancado tu agente, puede cerrarse al acabar esa sesión. Para dejarla abierta, arráncala en una terminal tuya.
+> Si la ha arrancado tu agente, puede cerrarse al acabar esa sesión. Para dejarla abierta, pídele que la pare y arráncala en una terminal tuya.
 
 ### Tus primeros cinco minutos
 
