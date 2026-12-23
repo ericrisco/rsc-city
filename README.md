@@ -241,8 +241,8 @@ Want to make one? The contract is in [src/themes/README.md](src/themes/README.md
 
 <table>
 <tr>
-<td width="50%"><img alt="Your character in front of the HQ door, in play mode." src="docs/assets/game-foot.webp" /></td>
-<td width="50%"><img alt="A car with a turret fires its cannon in the city." src="docs/assets/game-car.webp" /></td>
+<td width="50%"><img alt="Your character fires an AK-47 at the police, with four stars." src="docs/assets/game-foot.webp" /></td>
+<td width="50%"><img alt="A stolen patrol goes down the avenue with its lights on." src="docs/assets/game-car.webp" /></td>
 </tr>
 <tr>
 <td width="50%"><img alt="The Wasteland: a scrap fort in the desert at dusk." src="docs/assets/wasteland.webp" /></td>
@@ -252,14 +252,21 @@ Want to make one? The contract is in [src/themes/README.md](src/themes/README.md
 
 Press `G` and you appear at the door. Walk in, go round the zones and, next to an agent, `Enter` opens its chat.
 
-- **Vehicles.** `F` gets you into the nearest one. In the medieval town, onto a horse. They carry a machine gun and a cannon, and
-  shoot where the mouse points.
-- **Points.** Running over a pedestrian gives 100, and more the faster you go. A katana slash, 150. Blowing up a vehicle, 200. A
-  patrol, 400. Chaining within 4 seconds multiplies by up to 8. There is no blood.
-- **Police.** Every misdeed adds stars, up to five. They don't arrest: they shoot to kill. If you fall, you lose 20% of your points.
-  If you shake them off, the stars go down.
+- **Weapons (`1` to `5`).** Fists, katana, pistol, AK-47 and bazooka, all from the first minute. You shoot where the mouse points.
+  Hold the right button to aim over your shoulder. A shot to the head does three times the damage.
+- **Vehicles.** `F` takes any vehicle and leaves its driver on the pavement. In the medieval town, it is a horse. They carry a machine
+  gun and a cannon. The traffic brakes for you, honks, and moves to the kerb when it hears a siren.
+- **Patrols can be stolen.** Also with `F`, with its two officers inside. They are the fastest thing on the street, and `H` turns on
+  the siren. The police do not forget it.
+- **Police.** Every misdeed adds stars, up to five. They don't arrest: they shoot to kill. They surround you, look for a
+  clear shot, and from three stars up they carry rifles. From four, a helicopter comes, except in the medieval town. One rocket
+  brings it down. Get out of their sight and the stars go out one by one.
+- **What you find.** Ammunition, rockets, health and vests on the pavements. They come back after a while. The officers that fall
+  sometimes leave ammunition or a vest.
+- **Points.** Running over a pedestrian gives 100, and more the faster you go. Stealing a patrol, 500. The helicopter, 1,000. Long
+  drifts count too. Chaining within 4 seconds multiplies by up to 8. If you fall, you lose 20%. There is no blood.
 - **The Wasteland (`N`).** A desert apart where three gangs, Rust, Bone and Volt, kill each other. Provoke them and they come for
-  you. There is loot: health, armour and turbo. `N` takes you back to your city.
+  you. There is loot: health, armour, turbo and ammunition. `N` takes you back to your city.
 - **Your character (`C`).** Model, colour of the clothes, glasses and wheeled case.
 
 > **The agents in the street are the real ones.** If one falls, the game stops and asks the same question as the gun. Without your
@@ -291,15 +298,19 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 | `W` `A` `S` `D` or arrows | Walk | Drive |
 | `Shift` | Run | Turbo |
 | `Space` | Jump | Handbrake, to drift |
-| `F` | Get into the nearest one | Get out |
-| `Q` | Katana, gun or nothing | |
-| Click | Slash or shoot | Machine gun (`J` too) |
-| Right click | Drag to turn the camera | Cannon (`K` too) |
-| `E` | Attack | |
+| `F` | Get in, or steal it | Get out |
+| `1` to `5` · `Q` | Choose the weapon · the next one | |
+| `R` | Reload | |
+| Click | Shoot at the pointer, or hit | Machine gun (`J` too) |
+| Right click | Aim over the shoulder. With fists or katana, turn the camera | Cannon (`K` too) |
+| Mouse to the edge | Turn the camera, with a gun in your hands | Look to that side |
+| Wheel | Bring the camera closer or further | The same |
+| `E` | Hit | |
 | `Enter` | Talk to the agent, or open the board | |
 | `L` | Whip | |
-| `H` | | Horn |
+| `H` | | Horn. In a patrol, siren |
 | `C` | Customize | |
+| `Tab` | Show or hide the keys | The same |
 | `N` · `M` · `G` or `Esc` | Wasteland · sound · leave | Wasteland · sound · leave |
 
 ## Settings
@@ -506,7 +517,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `themes/` | The four styles and the Wasteland |
 | `city.js`, `districts.js`, `life.js` | Streets, districts and neighbours |
 | `person.js`, `people/` | Animated people |
-| `play.js`, `play/` | Play mode: weapons, police and gangs |
+| `play.js`, `play/` | Play mode: weapons, driving, police, traffic and gangs |
 | `world.js`, `world/` | Endless terrain. The Wasteland uses it |
 | `whip.js`, `kill.js` | Whip and gun |
 | `gpu.js`, `merge.js`, `mem.js` | Memory and performance |

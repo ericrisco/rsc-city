@@ -928,6 +928,7 @@ function applyWindows() {
 // ---------- loop ----------
 const timer = new THREE.Timer();
 function frame() {
+  requestAnimationFrame(frame); // first of all: if something fails in a frame, the page goes on
   renderer.info.reset();
   timer.update();
   const dt = Math.min(0.05, timer.getDelta());
@@ -957,7 +958,6 @@ function frame() {
   if (whipShow !== whipShown) { whipShown = whipShow; whip.shown(whipShow); kill.shown(whipShow); }
   composer.render();
   labels.render(scene, play?.active ? play.camera : camera);
-  requestAnimationFrame(frame);
 }
 
 // ---------- data ----------

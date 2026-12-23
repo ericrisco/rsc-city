@@ -145,7 +145,7 @@ export function createHub({ seed = 1234, n = 3, m = 3 } = {}) {
       const a = grid.get(i + ',' + j);
       if (a) for (const o of a) if (Math.abs(o.x - x) < radius + o.r && Math.abs(o.z - z) < radius + o.r) _near.push(o);
     }
-    for (const v of parked) if (v.visible && Math.abs(v.position.x - x) < radius + 2 && Math.abs(v.position.z - z) < radius + 2) _near.push({ x: v.position.x, z: v.position.z, r: 1.7 });
+    for (const v of parked) if (v.visible && Math.abs(v.position.x - x) < radius + 2 && Math.abs(v.position.z - z) < radius + 2) _near.push({ x: v.position.x, z: v.position.z, r: 1.7, parked: true });
     return _near.slice();
   }
 

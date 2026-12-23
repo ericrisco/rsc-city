@@ -5,6 +5,34 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.5.0 (2026-12-23)
+
+The street game, made again from the ground up: an AK-47, a bazooka, patrols you can steal and a police that knows what it is doing.
+
+**New**
+
+- **AK-47 and bazooka**, next to the fists, the katana and the pistol. Keys `1` to `5`. With magazines, recoil, reload (`R`), and three
+  times the damage in the head.
+- **Aim over your shoulder** with the right button. The mouse pointer is still where your shots go.
+- **Patrols can be stolen** (`F`), with their officers inside. They are the fastest ones, and `H` turns on the siren.
+- **A helicopter** from four stars up, except in the medieval town. One rocket brings it down.
+- Vests, health, ammunition and rockets on the pavements. Fists and kicks. Points for long drifts.
+- A new screen: weapons, ammunition, life and vest, where the shots come from, and a map that turns with you.
+
+**Fixed**
+
+- The cars of the traffic went through you. Now they brake, honk and go round you, and the ones that hit you hurt.
+- Vehicles did not reach half of their top speed. Now they do, they weigh, they slide and they leave marks.
+- The police saw and shot through walls, and stood one on top of another. Now they need to see you, and they keep their distance.
+- You could get into a burning car. You cannot.
+- After riding a horse you came back smaller.
+- If an explosion catches several of your agents, you are asked about them one by one. It no longer reaches the ones behind a wall.
+- In the question that deletes an agent, `Enter` meant yes even with "No" chosen. Now it presses the button you have chosen.
+
+**If you are updating**
+
+- In the game, `Q` changes to the next weapon and the numbers choose it. `Tab` shows all the keys.
+
 ## v0.4.0 (2026-12-23)
 
 The city tells you when there is a new version, and updates itself with one button.

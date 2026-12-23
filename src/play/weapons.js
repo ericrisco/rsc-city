@@ -15,6 +15,8 @@ const shellGeo = new THREE.SphereGeometry(0.16, 8, 6);
 const fireGeo = new THREE.IcosahedronGeometry(1, 1);
 const smokeGeo = new THREE.IcosahedronGeometry(1, 0);
 const flashGeo = new THREE.ConeGeometry(0.16, 0.6, 6);
+const ringGeo = new THREE.RingGeometry(0.78, 1, 40), burnGeo = new THREE.CircleGeometry(1, 9);
+const burnMat = new THREE.MeshBasicMaterial({ color: 0x0a0908, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
 
 function makeTurret() {
   const t = new THREE.Group(); // turns on Y (aiming)
@@ -71,7 +73,7 @@ function makeTurret() {
   return { t, cannon, mgTips, cTip, cFlash };
 }
 
-export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }) {
+export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast, groundY }) {
   let turret = null, host = null;
   let mgCd = 0, cannonCd = 0, recoil = 0, side = 0;
   const vfx = []; // tracers, shells, fire, smoke
@@ -142,9 +144,9 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     vfx.push({ kind: 'tracer', m: tr, dir: _d.clone(), left: dist, life: 0.4 });
     m.fl.visible = true; m.fl.rotation.z = r() * 6; m.fl.scale.setScalar(0.7 + r() * 0.6);
     vfx.push({ kind: 'flash', m: m.fl, life: 0.04 });
-    if (hit) hit.apply(_d.clone());
+    hit?.apply?.(_d.clone(), 9);
     if (hit || aimed) spark(_o.clone().addScaledVector(_d, dist)); // impact where it ends: something hit or the ground at the pointer
-    sfx.noise(0.06, 0.16, 1500 + r() * 600);
+    sfx.shot('mg');
   }
 
   function fireCannon() {
@@ -161,8 +163,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     vfx.push({ kind: 'flash', m: turret.cFlash, life: 0.08 });
     recoil = 1;
     onShake(0.35);
-    sfx.blip(160, 40, 0.45, 'sawtooth', 0.3);
-    sfx.noise(0.35, 0.5, 300);
+    sfx.launch();
     smoke(_o, 0.5, 3);
   }
 
@@ -175,13 +176,13 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
       vfx.push({ kind: 'bit', m, v: new THREE.Vector3((r() - 0.5) * 8, 2 + r() * 5, (r() - 0.5) * 8), life: 0.25 + r() * 0.2 });
     }
   }
-  function smoke(p, size, n) {
+  function smoke(p, size, n, color = 0x5b5f66, thick = 0.7) {
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(smokeGeo, new THREE.MeshStandardMaterial({ color: 0x5b5f66, transparent: true, opacity: 0.7, roughness: 1, flatShading: true, depthWrite: false }));
+      const m = new THREE.Mesh(smokeGeo, new THREE.MeshStandardMaterial({ color, transparent: true, opacity: thick, roughness: 1, flatShading: true, depthWrite: false }));
       m.position.copy(p).add(new THREE.Vector3((r() - 0.5) * size * 2, r() * size, (r() - 0.5) * size * 2));
       m.scale.setScalar(size * (0.6 + r() * 0.5));
       scene.add(m);
-      vfx.push({ kind: 'smoke', m, v: new THREE.Vector3((r() - 0.5) * 1.2, 1.4 + r() * 1.5, (r() - 0.5) * 1.2), life: 1.6 + r() * 1.2, max: 2.8, grow: size * 1.4 });
+      vfx.push({ kind: 'smoke', m, v: new THREE.Vector3((r() - 0.5) * 1.2, 1.4 + r() * 1.5, (r() - 0.5) * 1.2), life: 1.6 + r() * 1.2, max: 2.8, grow: size * 1.4, thick });
     }
   }
 
@@ -220,9 +221,22 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     }
     smoke(ball.position, R * 0.22, 9);
     onShake(Math.min(1.2, 0.6 * power + 0.3));
-    sfx.blip(110, 28, 0.9, 'sawtooth', 0.35 * power);
-    sfx.noise(1.1, 0.6 * power, 180);
+    sfx.boom(p, Math.min(1.2, power));
+    wave(p, R);
     blast(p, R, power);
+  }
+  // the ring of the shock wave and the burnt circle it leaves on the ground (the oldest one is used again)
+  const burns = Array.from({ length: 10 }, () => { const m = new THREE.Mesh(burnGeo, burnMat); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; });
+  let burnI = 0;
+  function wave(p, R) {
+    const y = groundY(p.x, p.z);
+    if (p.y - y > R * 0.8) return; // it burst in the air
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd9a0).multiplyScalar(1.6), transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(p.x, y + 0.12, p.z);
+    scene.add(m);
+    vfx.push({ kind: 'wave', m, life: 0.4, max: 0.4, size: R * 1.25 });
+    const b = burns[burnI = (burnI + 1) % burns.length];
+    b.position.set(p.x, y + 0.03, p.z); b.rotation.z = r() * 6; b.scale.setScalar(R * (0.42 + r() * 0.12)); b.visible = true;
   }
   const pick2 = (rr) => (rr() < 0.5 ? 0xff8a2a : 0xffd166);
 
@@ -236,9 +250,10 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
       }
       aim(aimYaw, dt);
       if (mg && mgCd <= 0) { mgCd = MG_RATE; fireMG(); }
-      if (cannon && cannonCd <= 0) { cannonCd = CANNON_CD; fireCannon(); }
+      // what you have just shot may have blown up your own vehicle, with the turret on it
+      if (turret && cannon && cannonCd <= 0) { cannonCd = CANNON_CD; fireCannon(); }
       recoil = Math.max(0, recoil - dt * 5);
-      turret.cannon.position.z = 0.95 - recoil * 0.25;
+      if (turret) turret.cannon.position.z = 0.95 - recoil * 0.25;
     }
     for (let i = vfx.length - 1; i >= 0; i--) {
       const f = vfx[i];
@@ -254,7 +269,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
           const step = Math.min(f.left, f.v.length() * dt);
           _d.copy(f.v).normalize();
           const hit = hitRay(f.m.position, _d, step + 0.6);
-          if (hit && hit.dist <= step + 0.6) { f.m.position.addScaledVector(_d, Math.min(step, hit.dist)); f.life = 0; explode(f.m.position.clone()); }
+          if (hit && hit.dist <= step + 0.6) { f.m.position.addScaledVector(_d, Math.max(0, Math.min(step, hit.dist - 0.4))); f.life = 0; explode(f.m.position.clone()); }
           else {
             f.m.position.addScaledVector(_d, step);
             f.left -= step;
@@ -282,12 +297,16 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
         f.v.multiplyScalar(Math.exp(-0.6 * dt));
         const k = 1 - f.life / f.max;
         f.m.scale.setScalar(f.grow * (0.5 + k * 1.4));
-        f.m.material.opacity = 0.7 * Math.min(1, f.life / 0.8);
+        f.m.material.opacity = f.thick * Math.min(1, f.life / 0.8);
       } else if (f.kind === 'fire') {
         const k = 1 - f.life / f.max;
         f.m.scale.setScalar(f.size * (0.3 + Math.sqrt(k) * 1.1));
         f.m.material.opacity = Math.max(0, 1 - k * 1.1);
         f.m.rotation.y += dt * 2;
+      } else if (f.kind === 'wave') {
+        const k = 1 - f.life / f.max;
+        f.m.scale.setScalar(f.size * (0.15 + Math.sqrt(k)));
+        f.m.material.opacity = 0.7 * (1 - k);
       } else if (f.kind === 'light') {
         f.m.intensity = f.base * Math.max(0, f.life / f.max);
       }
@@ -308,6 +327,7 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast }
     for (const f of vfx) { if (f.kind === 'flash') f.m.visible = false; else if (f.kind !== 'light') scene.remove(f.m); }
     vfx.length = 0;
     for (const b of blastLights) scene.remove(b.l);
+    for (const b of burns) scene.remove(b);
   }
 
   return {

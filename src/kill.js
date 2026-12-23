@@ -125,11 +125,13 @@ export function createKill({ scene, camera, onToggle }) {
       };
       const onKey = (e) => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
-        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(true); }
+        // Enter presses the button that has the focus (at first, "No"); held down since before, nothing
+        if (e.key === 'Enter') { e.stopPropagation(); if (e.repeat) e.preventDefault(); }
       };
       addEventListener('keydown', onKey, true);
       back.querySelector('.killno').addEventListener('click', () => done(false));
-      back.querySelector('.killyes').addEventListener('click', () => done(true));
+      const since = performance.now();
+      back.querySelector('.killyes').addEventListener('click', () => { if (performance.now() - since > 400) done(true); }); // not with the second click of a double one
       back.addEventListener('click', (e) => { if (e.target === back) done(false); });
       back.querySelector('.killno').focus();
     });

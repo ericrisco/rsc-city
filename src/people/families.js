@@ -30,8 +30,9 @@ const chains = {
 const ikFeet = [['LowerLeg.L', 'Foot.L'], ['LowerLeg.R', 'Foot.R']];
 const clips = {
   idle: 'Idle', walk: 'Walk', run: 'Run', die: 'Death', hit: 'HitRecieve', attack: 'Sword_Slash',
+  runBack: 'Run_Back', runLeft: 'Run_Left', runRight: 'Run_Right', punch: 'Punch_Right', punch2: 'Punch_Left', kick: 'Kick_Right',
   shoot: 'Idle_Gun_Shoot', dance: 'Wave', wave: 'Wave_Loop', sitBase: 'Idle_Neutral', roll: 'Roll',
-  hold: { sword: 'Idle_Sword', gun: 'Idle_Gun_Pointing' },
+  hold: { sword: 'Idle_Sword', gun: 'Idle_Gun_Pointing', long: 'Idle_Gun_Pointing' },
   fidgets: ['Interact', 'Wave', 'Idle_Neutral'],
 };
 
