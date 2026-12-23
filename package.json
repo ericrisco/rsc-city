@@ -1,19 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café and a basketball court.",
   "news": {
     "en": [
-      "In the street game (G): play basketball against the agents who are resting. Step on the court and press F.",
-      "Sit with them in the café: drink, toast, and they tell you what they are up to.",
-      "Win a match and your next rivals play better.",
-      "If an agent gets work, it leaves the game and runs to its desk."
+      "Notifications like the ones on a Mac: the project, what the agent says and who it is.",
+      "If an agent asks you something, you read the question without opening its chat.",
+      "The ones that need you stay until you see to them."
     ],
     "es": [
-      "En el juego de la calle (G): juega al baloncesto contra los agentes que descansan. Entra en la cancha y pulsa F.",
-      "Siéntate con ellos en el café: bebe, brinda, y te cuentan en qué andan.",
-      "Si ganas un partido, los siguientes rivales juegan mejor.",
-      "Si a un agente le entra trabajo, deja el partido y corre a su mesa."
+      "Notificaciones como las del Mac: el proyecto, lo que dice el agente y quién es.",
+      "Si un agente te pregunta algo, lees la pregunta sin abrir su chat.",
+      "Las que te necesitan se quedan hasta que las atiendes."
     ]
   },
   "type": "module",

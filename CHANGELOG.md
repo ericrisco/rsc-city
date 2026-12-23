@@ -5,6 +5,17 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.7.0 (2026-12-24)
+
+What your agents tell you, as notifications like the ones on a Mac.
+
+**New**
+
+- **Notifications at the top right**, with the project, the message and who says it. Before, a line in the middle only said "finished"
+  or "needs help". Now you read the question, or how the answer begins. A click opens the chat.
+- The ones that need you stay until you see to them. The rest leave by themselves, but not while the page is hidden.
+- They keep clear of the buttons, of the panel of a zone and of the screen of the street game.
+
 ## v0.6.0 (2026-12-23)
 
 You can spend time with your agents: a match on the court, a coffee at their table.

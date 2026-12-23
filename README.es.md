@@ -46,7 +46,7 @@ Y tú no lo sabes, porque estás mirando el tercero.
 
 | Con las terminales | Con RSC City |
 | :--- | :--- |
-| Vas de ventana en ventana para saber quién ha terminado | Lo ves de un vistazo, y salta un aviso |
+| Vas de ventana en ventana para saber quién ha terminado | Te llega una notificación, con lo que dice |
 | Un agente espera tu permiso y nadie se entera | Levanta la mano en rojo |
 | Claude Code por un lado y Codex por otro | Los dos en la misma sede, cada uno con su logo |
 | No recuerdas a qué se dedicaba cada sesión | Cada agente lleva su etiqueta: Frontend, Tests, Pagos… |
@@ -131,6 +131,14 @@ pases, rebotes y marcador. En cuanto escribes a alguien, vuelve corriendo a su m
 - **A casa** lo saca del edificio. Vuelve cuando se pone a trabajar o cuando le llamas.
 - **La etiqueta** dice a qué se dedica (hasta 28 letras). Se pone al crearlo y se cambia con el lápiz. Le sigue aunque limpies
   su contexto.
+
+### Lo que te cuentan
+
+Cuando un agente termina o te necesita, entra una notificación arriba a la derecha, como las del Mac: **el proyecto, el mensaje y quién
+lo dice**. Si pregunta algo, lees la pregunta. Si ha terminado, el principio de su respuesta. Haz clic y se abre su chat.
+
+Las que te necesitan se quedan hasta que las atiendes. Las de «ha terminado» se van a los pocos segundos, pero no mientras la página
+está oculta o tienes el ratón encima.
 
 ### El chat: habla con cualquiera
 
@@ -521,6 +529,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `index.mjs` | Arranca, sirve la página y abre el navegador |
 | `api.mjs` | La API: estado, eventos y acciones con clave |
 | `collect.mjs` | Lee los registros y deduce proyectos, agentes y estados |
+| `gist.mjs` | Resume lo que dice un agente para las notificaciones |
 | `agents.mjs` | Habla con un agente, lo para, lo borra; sus skills y MCPs |
 | `tasks.mjs` | Tablones, encargos y colas |
 | `code.mjs` | Cuenta las líneas de código |

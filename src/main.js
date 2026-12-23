@@ -22,12 +22,13 @@ import { ROAD, P as LOT_STEP } from './city.js';
 import { createUI, agentName } from './ui.js';
 import { startDemo, held as demoHeld } from './demo.js';
 import { createPlay } from './play.js';
-import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen, api } from './modals.js';
+import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen, chatOf, api } from './modals.js';
 import { gatherResources, disposeResources } from './gpu.js';
 import { createWhip } from './whip.js';
 import { createKill } from './kill.js';
 import { createMemPanel } from './mem.js';
 import { createUpdate } from './update.js';
+import { createNotices, noticeOf } from './notices.js';
 import './style.css';
 import { say } from './i18n.js';
 
@@ -191,6 +192,7 @@ const ui = createUI({
   demo: DEMO,
 });
 
+const notices = createNotices({ onOpen: (id) => openAgent(id) });
 const update = createUpdate({ button: ui.version, toast: (t, k) => ui.toast(t, k), demo: DEMO });
 
 // ---------- play mode ----------
@@ -270,6 +272,7 @@ function findAgent(id) {
 function openAgent(id) {
   const f = findAgent(id);
   if (!f) return;
+  notices.clear(f.agent.id);
   openAgentModal(f.agent, f.project, {
     demo: DEMO,
     toast: (t, k) => ui.toast(t, k),
@@ -631,12 +634,12 @@ function reconcile(state, firstLoad) {
   }
   // notices: who has just asked for help or finished
   for (const p of projects) for (const a of p.agents) {
-    const was = crew.people.get(a.id)?.agent.status;
-    if (firstLoad || !was || was === a.status) continue;
-    const who = `${agentName(a.id)}${a.tag ? ` (${a.tag})` : ''} · ${p.name}`;
-    if (a.status === 'help') ui.toast(say('{who}: needs help', { who }), 'help', null, () => openAgent(a.id));
-    else if (a.status === 'done' && was === 'working') ui.toast(say('{who}: finished', { who }), 'done', null, () => openAgent(a.id));
+    const n = !firstLoad && noticeOf(a, crew.people.get(a.id)?.agent.status);
+    if (!n || chatOf() === a.id) continue; // you are already reading it
+    const zone = zones.get(p.id)?.zone;
+    notices.push({ ...n, project: p.name, who: `${agentName(a.id)}${a.tag ? ` (${a.tag})` : ''}`, color: zone ? '#' + new THREE.Color(zone.accent).getHexString() : '' });
   }
+  notices.sync(projects.flatMap((p) => p.agents));
   // those of a newly arrived project wait until its zone exists
   crew.sync(projects.filter((p) => zones.has(p.id)), { first: firstLoad, frozen: killing });
   setUsedTags(projects.flatMap((p) => p.agents.map((a) => a.tag)));

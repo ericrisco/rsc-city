@@ -318,8 +318,6 @@ export default {
     '{name} is going home': '{name} se va a casa',
     '{name} is going back to its desk in {p}': '{name} vuelve a su mesa de {p}',
     'It has an RSC brain': 'Tiene cerebro RSC',
-    '{who}: needs help': '{who}: necesita ayuda',
-    '{who}: finished': '{who}: ha terminado',
     'Payments': 'Pagos',
     'Invoices': 'Facturas',
     'Security': 'Seguridad',
@@ -385,6 +383,18 @@ export default {
     'Loading characters…': 'Cargando personajes…',
     'Nothing in this category.': 'Nada en esta categoría.',
     'Another colour': 'Otro color',
+
+    // notices.js
+    'Messages from your agents': 'Mensajes de tus agentes',
+    'needs you': 'te necesita',
+    'has finished': 'ha terminado',
+    'Show fewer': 'Ver menos',
+    '{n} more': '{n} más',
+    'The new table has all 48,210 rows and the counts match. Shall I delete the old table?': 'La tabla nueva tiene las 48.210 filas y los recuentos coinciden. ¿Borro la tabla vieja?',
+    'Both cover what you need. Stripe is faster to set up; Adyen charges less from your volume on. Stripe or Adyen?': 'Las dos cubren lo que necesitas. Stripe se monta antes; Adyen cobra menos con tu volumen. ¿Stripe o Adyen?',
+    'It is ready and the tests pass. I have left the change in a branch for you to look at.': 'Está listo y las pruebas pasan. He dejado el cambio en una rama para que lo mires.',
+    'Done. It now takes 180 ms instead of 2.4 s, and I added a test so that it does not slow down again.': 'Hecho. Ahora tarda 180 ms en vez de 2,4 s, y he añadido una prueba para que no vuelva a ir lento.',
+    'I found the cause: two requests were writing at the same time. It is fixed, and I tried it with 500 at once.': 'He encontrado la causa: dos peticiones escribían a la vez. Está arreglado, y lo he probado con 500 a la vez.',
 
     // play.js
     'POINTS': 'PUNTOS',
