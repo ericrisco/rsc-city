@@ -95,7 +95,11 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   let fresh = isNew;
   let busy = false;
   let reader = null;
-  let following = false; // follows a request you launched and left when closing the window
+  let sending = false; // a message of yours is on its way
+  let stamp = '', shown = ''; // how far its log had got the last time, and what is on screen
+  const kept = []; // what the log does not say and you have to go on seeing: an error, what the turn cost
+  const keep = (html, cls = '') => { kept.push({ at: Date.now(), html, cls }); bubble('sys', html, cls); };
+  let owed = false; // its window has your message: when it answers, the voice reads it
   let rid = null; // identifies the request in progress, so it can be stopped even without a session yet
   let info = null;
   let tag = agent?.tag || '';
@@ -132,6 +136,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
             <button class="tts ${speak ? 'on' : ''}" title="${say('Read the answers aloud')}">${icon('voice', { size: 14 })} ${say('Voice')}</button>
             <span class="ctx"></span>
           </div>
+          <div class="cwin" hidden></div>
           <div class="cin">
             <textarea rows="2" placeholder="${say('Write to {name}…  (Enter sends · Shift+Enter new line)', { name: esc(name) })}"></textarea>
             <button class="mic" title="${say('Dictate')}">${icon('mic', { size: 17 })}</button>
@@ -182,10 +187,14 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   function renderHistory(list) {
     msgs.innerHTML = '';
     if (!list.length) msgs.innerHTML = `<div class="hint">${isNew ? say('Write the first task. A new session will open in the project folder.') : say('No messages to show.')}</div>`;
+    let k = 0;
+    const upTo = (at) => { while (k < kept.length && kept[k].at < at) { bubble('sys', kept[k].html, kept[k].cls); k++; } };
     for (const x of list) {
+      upTo(Date.parse(x.ts) || 0);
       if (x.role === 'tool') bubble('tool', x.count > 1 ? `${ts(x.text)}  ·  ${x.count} ${say('steps')}` : ts(x.text));
       else bubble(x.role, x.text);
     }
+    upTo(Infinity);
   }
 
   function renderCaps() {
@@ -211,11 +220,23 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     warn();
   }
 
+  // it is halfway through something in a window of its own: working, or waiting for your permission
+  const inTheMiddle = () => !!agent && !fresh && sessionId === agent.id && !info?.running && (info?.status ? info.status === 'working' || !!info.asks : agent.status === 'working');
+
   function warn() {
     const mode = $('.mode').value;
-    const w = [];
+    const w = [], way = fresh || demo ? '' : info?.way;
+    const inWindow = way === 'inbox' || way === 'queue'; // it goes with what that window has chosen
+    $('.model').disabled = $('.mode').disabled = inWindow;
+    $('.cwin').hidden = !inWindow && way !== 'deaf';
+    if (inWindow) $('.cwin').innerHTML = `${icon('ok', { size: 16 })}<span>${say('You have it open in a window: your message goes there, with the model and the mode of that window.')}</span>`;
+    else if (way === 'deaf') {
+      $('.cwin').innerHTML = `${icon('warn', { size: 16 })}<span>${info.inbox ? say('That window was open before you connected them. Type /reload-plugins in it, or close it and open it again.') : say('You have it open in a window, and it will not see what you write here. Connecting them installs a small plugin in your Claude Code.')}</span>${info.inbox ? '' : `<button class="btn connect">${say('Connect my windows')}</button>`}`;
+      $('.connect')?.addEventListener('click', connect);
+    }
+    if (inWindow) { $('.cwarn').innerHTML = ''; $('.ctx').textContent = say('session {id}', { id: sessionId.slice(0, 8) }); return; }
     if (/bypass/i.test(mode)) w.push(say('Bypass: the agent can run and write without asking for permission.'));
-    if (agent?.status === 'working' && !fresh && sessionId === agent.id && !following) w.push(provider === 'claude' ? say('It is working in another terminal: your message goes to a copy of the session (fork) so as not to get in its way.') : say('It is working in another terminal: wait for it to finish or clear the context.'));
+    if (inTheMiddle()) w.push(provider === 'claude' ? say('It is working in another terminal: your message goes to a copy of the session (fork) so as not to get in its way.') : say('It is working in another terminal: wait for it to finish or clear the context.'));
     if (mode === 'plan') w.push(say('Plan mode: it proposes, it touches no files.'));
     $('.cwarn').innerHTML = w.map((x) => `<div>${icon('warn', { size: 13 })}<span>${esc(x)}</span></div>`).join('');
     $('.ctx').textContent = fresh ? say('Clean context · new session') : sessionId ? say('session {id}', { id: sessionId.slice(0, 8) }) : '';
@@ -230,37 +251,63 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       msgs.innerHTML = `<div class="hint err">${say('I could not read the agent: {why}', { why: esc(e.message) })}</div>`;
       return;
     }
-    following = !!info.running;
-    renderHistory(isNew ? [] : info.messages);
+    stamp = info.stamp || '';
+    draw();
+    shown = seen();
     fillSelects();
     renderCaps();
     (tagInput || input).focus();
-    if (following) follow();
+    if (info.running) setBusy(true);
+    if (!demo && !watching) { watching = true; watch(); }
   }
 
-  // You launched it from the city and closed the window: it keeps working.
-  // When you open it again, you see it live until it finishes.
-  async function follow() {
-    setBusy(true);
-    let thinking = thinkingEl();
-    thinking.querySelector('.t').textContent = say('Still working');
-    let seen = info.messages.length;
-    while (following && current?.el?.contains(m)) {
-      await new Promise((r) => setTimeout(r, 2000));
-      let next;
-      try { next = await (await api(`/api/agent?provider=${provider}&id=${encodeURIComponent(agent.id)}`)).json(); } catch { continue; }
-      if (next.messages.length !== seen) {
-        seen = next.messages.length;
-        renderHistory(next.messages);
-        const last = [...next.messages].reverse().find((x) => x.role === 'tool');
-        thinking = thinkingEl();
-        thinking.querySelector('.t').textContent = last ? clipTxt(ts(last.text), 70) : say('Still working');
-      }
-      if (!next.running) following = false;
+  // it installs the plugin with which your Claude Code windows take the messages of the city
+  async function connect(e) {
+    const b = e.currentTarget;
+    b.disabled = true; b.textContent = say('Connecting…');
+    try {
+      await api('/api/inbox/install', {});
+      info.inbox = true;
+      toast?.(say('Connected. The windows you open from now on already are.'), 'done');
+    } catch (err) { toast?.(`${say('Could not connect them:')} ${ts(err.message)}`, 'help'); }
+    warn();
+  }
+
+  // The conversation as it is, whoever moves it: you from here, or you from its window.
+  function draw() {
+    const down = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60 || !shown, was = msgs.scrollTop;
+    renderHistory(isNew && !sessionId ? [] : info.messages || []);
+    if (demo) return;
+    for (const l of info.letters || []) {
+      const b = bubble('user', l.text, l.error ? 'unread err' : 'unread');
+      b.insertAdjacentHTML('beforeend', `<small>${l.error ? `${icon('alert', { size: 13 })} ${esc(ts(l.error))}` : `${icon('spin', { size: 13, cls: 'spin' })} ${say('On its way to the window: it reads it when it is free')}`}</small>`);
     }
-    thinking.remove();
-    following = false;
-    if (current?.el?.contains(m)) { setBusy(false); warn(); }
+    if (info.running || info.status === 'working') thinkingEl().querySelector('.t').textContent = info.status === 'working' ? clipTxt(ts(info.activity), 70) : say('Still working');
+    else if (info.status === 'help' && info.asks) bubble('sys', `<span>${icon('hand', { size: 16 })} ${esc(clipTxt(ts(info.activity), 90))}. ${say('Answer it in its window.')}</span>`, 'asks');
+    msgs.scrollTop = down ? msgs.scrollHeight : was;
+  }
+  const seen = () => JSON.stringify([stamp, info.letters, info.running, info.status, ts(info.activity)]);
+
+  let watching = false;
+  async function watch() {
+    while (current?.el?.contains(m)) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if (sending || fresh || !sessionId || document.hidden) continue;
+      let next;
+      try { next = await (await api(`/api/agent?live=1&provider=${provider}&id=${encodeURIComponent(sessionId)}&stamp=${stamp}`)).json(); } catch { continue; } // the city has not read it yet
+      if (sending || fresh || !current?.el?.contains(m)) continue;
+      if (next.status !== info.status) { const p = m.querySelector('.mname .pill'); if (p && STATUS_LABEL[next.status]) { p.className = `pill ${next.status}`; p.textContent = STATUS_LABEL[next.status]; } }
+      const way = `${info.way}${info.inbox}${info.status}${info.asks}`;
+      Object.assign(info, next);
+      stamp = next.stamp;
+      if (way !== `${info.way}${info.inbox}${info.status}${info.asks}` && !m.querySelector('.connect:disabled')) warn();
+      if (busy !== !!info.running) setBusy(!!info.running);
+      if (seen() === shown) continue;
+      shown = seen();
+      draw();
+      const last = info.messages?.at(-1);
+      if (owed && !info.letters?.length && info.status !== 'working' && last?.role === 'assistant') { owed = false; read(last.text); }
+    }
   }
 
   // ----- send -----
@@ -274,28 +321,31 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     const prefs = { model: $('.model').value, mode: $('.mode').value };
     localStorage.setItem('rsc-prefs-' + provider, JSON.stringify(prefs));
     setBusy(true);
+    sending = true;
+    let inWindow = false, failed = false; // it went to a window of yours
     const thinking = thinkingEl();
     let lastText = '';
     const onEvent = (ev) => {
-      if (ev.type === 'init') {
+      if (ev.type === 'window') { inWindow = true; thinking.querySelector('.t').textContent = say('On its way to the window: it reads it when it is free'); }
+      else if (ev.type === 'init') {
         if (ev.sessionId && ev.sessionId !== sessionId) {
           sessionId = ev.sessionId;
           if (isNew && m.querySelector('.newtag')) { tag = tagInput.value.trim(); onCreated?.(sessionId, tag); m.querySelector('.newtag').remove(); m.querySelector('.mname > b').innerHTML = `${esc(agentName(sessionId))} ${tagChip(tag)}`; }
-          if (fresh) bubble('sys', `<span>${say('New session')} <code>${esc(ev.sessionId.slice(0, 8))}</code>${ev.model ? ` · ${esc(ev.model)}` : ''}</span>`, 'divider');
+          if (fresh) keep(`<span>${say('New session')} <code>${esc(ev.sessionId.slice(0, 8))}</code>${ev.model ? ` · ${esc(ev.model)}` : ''}</span>`, 'divider');
         }
         fresh = false;
         if (ev.mcps?.length && info) { info.live = ev; for (const x of info.mcps) { const s = ev.mcps.find((y) => y.name === x.name); if (s) x.status = s.status; } renderCaps(); }
         warn();
       } else if (ev.type === 'tool') { bubble('tool', ts(ev.text)); thinking.querySelector('.t').textContent = clipTxt(ts(ev.text), 70); msgs.appendChild(thinking); msgs.scrollTop = msgs.scrollHeight; }
       else if (ev.type === 'text') { lastText = ev.text; msgs.insertBefore(bubbleEl('assistant', ev.text), thinking); msgs.scrollTop = msgs.scrollHeight; }
-      else if (ev.type === 'error') bubble('sys', `<span class="err">${icon('alert', { size: 13 })} ${esc(ts(ev.text))}</span>`);
-      else if (ev.type === 'done') { if (ev.cost != null) bubble('sys', `<span>${icon('ok', { size: 12 })} ${tn(ev.turns || 1, '{n} turn', '{n} turns')} · $${ev.cost.toFixed(3)}</span>`, 'divider'); }
+      else if (ev.type === 'error') { failed = true; (inWindow ? (h) => bubble('sys', h) : keep)(`<span class="err">${icon('alert', { size: 13 })} ${esc(ts(ev.text))}</span>`); } // from a window, the message itself carries it
+      else if (ev.type === 'done') { if (ev.cost != null) keep(`<span>${icon('ok', { size: 12 })} ${tn(ev.turns || 1, '{n} turn', '{n} turns')} · $${ev.cost.toFixed(3)}</span>`, 'divider'); }
     };
     try {
       if (demo) await demoStream(text, onEvent);
       else {
         rid = Math.random().toString(36).slice(2) + Date.now().toString(36);
-        const res = await api('/api/agent/send', { rid, provider, id: fresh ? (agent?.id || null) : sessionId, project: project.path, cwd: agent?.cwd, text, tag: isNew ? tag || tagInput.value.trim() : '', ...prefs, fresh, fork: agent?.status === 'working' && sessionId === agent.id });
+        const res = await api('/api/agent/send', { rid, provider, id: fresh ? (agent?.id || null) : sessionId, project: project.path, cwd: agent?.cwd, text, tag: isNew ? tag || tagInput.value.trim() : '', ...prefs, fresh, fork: inTheMiddle() });
         reader = res.body.getReader();
         const dec = new TextDecoder();
         let buf = '';
@@ -315,9 +365,28 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     }
     thinking.remove();
     reader = null;
+    sending = false;
     setBusy(false);
-    if (speak && lastText && 'speechSynthesis' in window) {
-      const u = new SpeechSynthesisUtterance(lastText.replace(/[#*`_>|[\]()]/g, '').slice(0, 1200));
+    if (inWindow && failed && !input.value) input.value = text; // so you do not write it again
+    if (inWindow && !failed) { shown = ''; owed = true; } // the next look draws what its window says
+    else if (!demo && !inWindow && sessionId) settle(failed && text);
+    read(lastText);
+  }
+
+  // what you have just seen arrive is already on screen: it is not drawn again
+  async function settle(unsent) {
+    try {
+      const next = await (await api(`/api/agent?live=1&provider=${provider}&id=${encodeURIComponent(sessionId)}&stamp=${stamp}`)).json();
+      if (sending) return;
+      Object.assign(info, next); stamp = next.stamp; shown = seen();
+      if (unsent && !input.value && !info.messages?.some((x) => x.role === 'user' && x.text.trim() === unsent)) input.value = unsent; // it did not get to the agent
+      warn();
+    } catch { /* the next look will do it */ }
+  }
+
+  function read(text) {
+    if (speak && text && 'speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(text.replace(/[#*`_>|[\]()]/g, '').slice(0, 1200));
       u.lang = locale;
       speechSynthesis.speak(u);
     }
@@ -376,7 +445,6 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   });
   $('.send').addEventListener('click', () => {
     if (!busy) return sendMsg();
-    following = false;
     reader?.cancel();
     if (!demo && (sessionId || rid)) api('/api/agent/stop', { id: sessionId, rid }).catch(() => {});
   });

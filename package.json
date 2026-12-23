@@ -1,17 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café and a basketball court.",
   "news": {
     "en": [
-      "Notifications like the ones on a Mac: the project, what the agent says and who it is.",
-      "If an agent asks you something, you read the question without opening its chat.",
-      "The ones that need you stay until you see to them."
+      "What you write to an agent reaches the window you have open, in a terminal or in VS Code.",
+      "The chat shows live what the agent does in its window.",
+      "If an agent waits for your permission, it raises its hand and tells you what it wants to do."
     ],
     "es": [
-      "Notificaciones como las del Mac: el proyecto, lo que dice el agente y quién es.",
-      "Si un agente te pregunta algo, lees la pregunta sin abrir su chat.",
-      "Las que te necesitan se quedan hasta que las atiendes."
+      "Lo que escribes a un agente llega a la ventana que tienes abierta, en la terminal o en VS Code.",
+      "El chat enseña en directo lo que hace el agente en su ventana.",
+      "Si un agente espera tu permiso, levanta la mano y te dice qué quiere hacer."
     ]
   },
   "type": "module",

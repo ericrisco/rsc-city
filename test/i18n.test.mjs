@@ -178,12 +178,12 @@ test('every text of the server is in the catalog, and none is left over', () => 
     if (n?.type === 'CallExpression' && n.callee.name === 'clean') text(n.arguments[0]);
   };
   const FIELDS = ['activity', 'error', 'label', 'source', 'held'];
-  for (const f of ['agents', 'api', 'brain', 'collect', 'tasks', 'update']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
+  for (const f of ['agents', 'api', 'brain', 'collect', 'live', 'tasks', 'update', 'windows']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
     if (n.type === 'Property' && FIELDS.includes(n.key.name)) text(n.value);
     if (n.type === 'AssignmentExpression' && FIELDS.includes(n.left.property?.name || n.left.name)) text(n.right);
     if (n.type === 'VariableDeclarator' && FIELDS.includes(n.id.name)) text(n.init);
     if (n.type === 'NewExpression' && n.callee.name === 'Error') text(n.arguments[0]);
-    if (n.type === 'CallExpression' && n.callee.name === 'hold') text(n.arguments[2]);
+    if (n.type === 'CallExpression' && ['hold', 'settle'].includes(n.callee.name)) text(n.arguments[2]);
     if (n.type === 'CallExpression' && n.callee.name === 'skillsIn') text(n.arguments[1]);
     if (n.type === 'CallExpression' && n.callee.name === 'plain') text(n.arguments[2]);
     if (n.type === 'ObjectExpression' && n.properties.some((p) => p.key?.name === 'type' && ['error', 'tool'].includes(p.value.value))) text(n.properties.find((p) => p.key?.name === 'text')?.value);

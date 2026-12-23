@@ -119,7 +119,7 @@ Each session is a person, with a made-up name that never changes and the Claude 
 | Colour | Status | What it does in the HQ | When |
 | :--- | :--- | :--- | :--- |
 | Blue | **Working** | Types at its desk | It is running, or one of its subagents is, or a long command |
-| Red | **Needs help** | Raises its hand and stays put | It asked you something, wants you to approve its plan or stopped halfway |
+| Red | **Needs help** | Raises its hand and stays put | It asked you something, wants your permission or your yes to its plan, or stopped halfway |
 | Green | **Finished** | Raises its hand and, after 3 minutes, takes a break | Its turn is over |
 | Grey | **Free** | Off to the café or the court | It has nothing running, or you interrupted it |
 | Dark grey | **At home** | Leaves the building and walks home | Only if you send it |
@@ -165,8 +165,17 @@ Click the name, the person or "Talk". Your message carries on the same conversat
 | Read only | Codex | Writes nothing | `-s read-only` |
 | **Bypass** | Codex | **Everything, with no sandbox** | `--dangerously-bypass-approvals-and-sandbox` |
 
-> **If that agent is working in a terminal**, Claude Code gets your message in a copy of the session, so as not to get in its way.
-> Codex has no such option: wait for it to finish or clear the context.
+**If you have that agent open in a window,** in a terminal or in VS Code, your message goes to that window and it is that window that
+moves. If it is busy, it reads it when it finishes. It goes with the model and the mode the window has. The chat of the city shows the
+same conversation live, whether you write here or there.
+
+- **Codex** needs nothing. It takes up to about 10 seconds.
+- **Claude Code** needs a small plugin of the city. The chat offers it with a button, **Connect my windows**, and it goes into your
+  Claude Code for all your projects. The windows you open afterwards already have it. In those that were open, type `/reload-plugins`.
+  It needs Claude Code 2.1.287 or later. To remove it: `claude plugin uninstall city-inbox@rsc-city`.
+
+> Without the plugin, the city launches another Claude Code on the same session, as it always has: your open window does not find out.
+> If the agent is working at that moment, your message goes to a copy of the session.
 
 ### Team and board: hand out the work
 
@@ -399,7 +408,8 @@ weigh the most.
                               └──── your message or task ◀────┘
                                           │
                                           ▼
-                         claude -p --resume … / codex exec resume …
+         the window you have it open in, or
+         claude -p --resume … / codex exec resume …
 ```
 
 **Reading.** The server looks at the end of each log and works out the status from the last thing that happened:
@@ -407,9 +417,12 @@ weigh the most.
 - If the last thing is a tool still running, it is working. The text overhead says which: "Editing auth.ts", "Terminal: npm test".
 - If its last message ends in a question, or it asks you to approve a plan, it needs help.
 - If it closed its turn, it has finished.
+- If it has gone quiet halfway, the city asks `claude agents --json` whether it is waiting for your permission. Codex has nothing like
+  that: when it wants to run something outside its sandbox, the city checks whether the command is already running.
 - If it writes nothing for 20 minutes, it is taken as stopped. With a command or a subagent pending, it holds for 3 hours.
 
-**Writing.** When you send a message, it launches the `claude` or `codex` you have installed, in the agent's folder and with your
+**Writing.** If the agent is open in a window of yours, your message goes there: with `codex queue`, or through a file that the plugin
+of Claude Code reads. If it is not, the city launches the `claude` or `codex` you have installed, in the agent's folder and with your
 login. **It spends your plan or your balance, same as in the terminal.** Claude Code says what the turn cost when it ends, and you
 see it in the chat.
 
@@ -428,6 +441,8 @@ see it in the chat.
 | :--- | :--- |
 | `~/.rsc-city/state.json` | Tags, boards, hidden agents and data from the last 300 sessions you talked to from the city |
 | `~/.rsc-city/trash/` | The sessions of deleted agents. Those deleted with an earlier version are still in `~/.rsc-city/papelera/` |
+| `~/.rsc-city/windows/` | The last message for each Claude Code window, and what became of it. What nobody has touched for 3 days is deleted |
+| `~/.rsc-city/claude-plugin/` | The plugin for Claude Code, if you connected your windows |
 | `~/.rsc-city/no-updates` | Only if you turned off the notice of new versions |
 | Your browser | Your preferences |
 
@@ -462,6 +477,9 @@ From the city you give orders to agents that can touch your code. That is why it
   It runs `npx` for you, so npm sees the same as when you type it: your address, your versions of npm, Node and system, and your npm
   account if you are logged in.
 
+- **The plugin uses no network.** It reads only the messages for its own window, and hands them over as if you had sent them from there. A file
+  mentioned with `@` goes as plain text. It only installs when you press the button.
+
 Worth knowing:
 
 - **It does not protect you from another program on your computer.** Anything running there can ask for the page, take the key and
@@ -488,8 +506,8 @@ Then open http://localhost:4317 there.
 | The HQ is empty | Nobody has worked for 3 days, or your projects are hidden. Press `P` and "All" |
 | An agent is missing | See whether it works in your home folder or in `/tmp`: those do not count |
 | "Could not start claude" or "codex" | It is not in the `PATH` of the terminal you started from. Try `claude --version` right there |
-| An agent waits for your permission and shows as working | Sometimes the log does not say so. Look at its terminal |
-| What it does from the city does not show in its terminal or editor | A window that is already open never finds out. Open that conversation again to see it, and follow it in one place only |
+| An agent waits for your permission and shows as working | It takes a few seconds to notice. Claude Code has to know `claude agents --json`. Codex only tells when it asks to leave its sandbox, and not on Windows |
+| What you write from the city does not show in its window | In Claude Code, press **Connect my windows** in its chat and type `/reload-plugins` in that window. If you stopped it there with `Esc`, write something in it first |
 | The card gives you a command instead of the button | You did not start this copy with `npx`: it may be a clone with changes of yours, so the city does not touch it |
 | You updated and nothing changed | Close the old one, start it with `npx rsc-city@latest` and reload the page |
 | It is slow or takes a lot of memory | Neighbours: Few, and hide projects |
@@ -532,7 +550,10 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `api.mjs` | The API: state, events and actions that need the key |
 | `collect.mjs` | Reads the logs and works out projects, agents and statuses |
 | `gist.mjs` | Shortens what an agent says for the notifications |
-| `agents.mjs` | Talks to an agent, stops it, deletes it; its skills and MCPs |
+| `agents.mjs` | Launches an agent, stops it, deletes it; its conversation, skills and MCPs |
+| `windows.mjs`, `inbox/` | Takes your message to the window you have open, and the plugin for Claude Code |
+| `live.mjs` | Which sessions are open and which ones wait for your permission |
+| `env.mjs` | A clean environment for what it launches |
 | `tasks.mjs` | Boards, assignments and queues |
 | `code.mjs` | Counts the lines of code |
 | `brain.mjs` | Reads the wiki and builds the graph |
@@ -577,6 +598,7 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 | `GET /api/agent?provider=&id=` | Yes | Conversation, skills and MCPs |
 | `GET /api/project/caps?project=&provider=` | Yes | Skills and MCPs for a new agent |
 | `POST /api/agent/send` | Yes | Sends a message; answers in JSON lines |
+| `POST /api/inbox/install` | Yes | Installs the plugin in Claude Code |
 | `POST /api/agent/stop` | Yes | Stops an agent launched from the city |
 | `POST /api/agent/tag` | Yes | Sets its tag |
 | `POST /api/agent/delete` | Yes | Moves it to the trash |

@@ -10,6 +10,7 @@ import { execFile } from 'node:child_process';
 import { isHidden, tagOf } from './state.mjs';
 import { linesOfCode } from './code.mjs';
 import { brainSummary } from './brain.mjs';
+import { asksOutside, markWaiting } from './live.mjs';
 
 const HOME = os.homedir();
 const CLAUDE_DIR = process.env.RSC_CITY_CLAUDE_DIR || path.join(HOME, '.claude', 'projects');
@@ -292,9 +293,10 @@ async function scanClaude(now, fileCache) {
 // ---------- Codex ----------
 
 function codexState(entries) {
-  let status = 'idle', activity = 'Waiting for instructions', cwd = '', model = '', title = '', pending = false, said = '';
+  let status = 'idle', activity = 'Waiting for instructions', cwd = '', model = '', title = '', pending = false, said = '', asks = null, policy = '';
   for (const e of entries) {
     const p = e.payload || {};
+    if (e.type === 'turn_context') policy = p.approval_policy === 'never' || (p.approvals_reviewer && p.approvals_reviewer !== 'user') ? 'alone' : '';
     if (e.type === 'session_meta' && p.cwd) cwd = p.cwd;
     if (e.type === 'turn_context') { if (p.cwd) cwd = p.cwd; if (p.model) model = p.model; }
     if (e.type === 'event_msg' && p.type === 'user_message' && p.message) title = clip(p.message, 80);
@@ -335,13 +337,13 @@ function codexState(entries) {
       if (t === 'function_call' || t === 'custom_tool_call') {
         const d = describeCodexCall(p.name, p.arguments ?? p.input);
         if (d === 'Asked you a question') { status = 'help'; activity = d; break; }
-        status = 'working'; activity = d; pending = true; break;
+        status = 'working'; activity = d; pending = true; { const cmd = policy ? '' : asksOutside(p.arguments ?? p.input); if (cmd) asks = { cmd, at: Date.parse(e.timestamp) || 0 }; } break;
       }
       if (t === 'function_call_output' || t === 'custom_tool_call_output') { status = 'working'; activity = 'Checking the result'; break; }
       if (t === 'reasoning') { status = 'working'; activity = 'Thinking…'; break; }
     }
   }
-  return { status, activity, cwd, model, title, pending, said };
+  return { status, activity, cwd, model, title, pending, said, asks }; // asks: the order it wants to run outside its sandbox
 }
 
 async function listCodexFiles(now) {
@@ -416,7 +418,7 @@ async function scanCodex(now, fileCache) {
     const title = s.title || cached.title;
     sessions.push({
       id, provider: 'codex', cwd: s.cwd || cached.cwd,
-      title, prompt: title, branch: '', model: s.model, rawStatus: s.status, pending: s.pending,
+      title, prompt: title, branch: '', model: s.model, rawStatus: s.status, pending: s.pending, asks: s.asks, file,
       activity: s.activity, said: s.said, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
     });
   }
@@ -481,7 +483,9 @@ export async function collect() {
     if (!p) continue;
     p.bytes += a.bytes; p.sessions += 1; p.lastActivity = Math.max(p.lastActivity, a.lastTs);
   }
-  for (const s of [...c.sessions, ...x.sessions]) {
+  const sessions = [...c.sessions, ...x.sessions];
+  markWaiting(sessions, now, (s) => finalStatus(s.rawStatus, now - s.lastActivity, s.pending) === 'working');
+  for (const { file, asks, ...s } of sessions) {
     if (isHidden(s.id)) continue; // deleted, or replaced when the context was cleared
     const p = touch(s.cwd);
     if (!p) continue;

@@ -5,7 +5,25 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
-## v0.7.0 (2026-12-24)
+## v0.8.0 (2026-12-23)
+
+What you write in the city reaches the window you have open.
+
+**New**
+
+- **Your message goes to its window.** If you have that agent open in a terminal or in VS Code, that window takes the message and
+  answers there. Before, the city launched another one and yours did not move. Codex needs nothing. For Claude Code, press
+  **Connect my windows** in the chat: it installs a small plugin.
+- **The chat is live.** It shows what the agent does in its window, whoever moves it.
+- **You see who waits for your permission.** The agent raises its hand and sends you a notification with what it wants to do. Before, it
+  looked as if it were still working.
+
+**Better**
+
+- Long conversations open faster: only the end of the log is read.
+- On a computer that is very busy, the city no longer reads the logs again before finishing the previous read.
+
+## v0.7.0 (2026-12-23)
 
 What your agents tell you, as notifications like the ones on a Mac.
 

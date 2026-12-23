@@ -1,0 +1,8 @@
+{
+  "name": "rsc-city",
+  "description": "The plugin RSC City uses to write to the Claude Code windows you have open",
+  "owner": { "name": "Eric Risco" },
+  "plugins": [
+    { "name": "city-inbox", "source": "./city-inbox", "description": "What you write to an agent in RSC City comes into the Claude Code window you have open" }
+  ]
+}
