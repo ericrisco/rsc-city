@@ -250,9 +250,10 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast, 
       }
       aim(aimYaw, dt);
       if (mg && mgCd <= 0) { mgCd = MG_RATE; fireMG(); }
-      if (cannon && cannonCd <= 0) { cannonCd = CANNON_CD; fireCannon(); }
+      // what you have just shot may have blown up your own vehicle, with the turret on it
+      if (turret && cannon && cannonCd <= 0) { cannonCd = CANNON_CD; fireCannon(); }
       recoil = Math.max(0, recoil - dt * 5);
-      turret.cannon.position.z = 0.95 - recoil * 0.25;
+      if (turret) turret.cannon.position.z = 0.95 - recoil * 0.25;
     }
     for (let i = vfx.length - 1; i >= 0; i--) {
       const f = vfx[i];

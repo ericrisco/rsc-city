@@ -127,12 +127,11 @@ export function createArsenal({ scene, r, sound, hitRay, explode, smoke, impact,
   function reload() { if (ammo.reload()) { sound.reload(ammo.now.reload); return true; } return false; }
   function select(id) { if (!ammo.select(id)) return false; sound.draw(); hold(owner); return true; }
   function next(d) { ammo.next(d); sound.draw(); hold(owner); }
+  function clear() { for (const k of rockets) scene.remove(k.m); rockets.length = 0; for (const x of [...tracers, ...shells]) x.m.visible = false; }
   function dispose() {
-    drop();
+    drop(); clear();
     for (const t of tracers) scene.remove(t.m);
     for (const s of shells) scene.remove(s.m);
-    for (const k of rockets) scene.remove(k.m);
-    rockets.length = 0;
   }
-  return { ammo, models, hold, drop, update, reload, select, next, tracer, dispose, get rockets() { return rockets; }, refill() { ammo.refill(); models.bazooka.userData.head.visible = true; } };
+  return { ammo, models, hold, drop, update, reload, select, next, tracer, clear, dispose, get rockets() { return rockets; }, refill() { ammo.refill(); models.bazooka.userData.head.visible = true; } };
 }

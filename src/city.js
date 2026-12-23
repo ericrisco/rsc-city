@@ -161,6 +161,11 @@ export function createCity(n, m) {
         want = Math.min(want, free * 1.5);
         car.waiting = want < 0.5 ? (car.waiting || 0) + dt : 0;
         if (car.honked > 0) car.honked -= dt;
+        // a siren: to the kerb, and there it waits
+        if (who === 'siren' && !car.round) {
+          const m = car.mesh, d = car.dir;
+          if ((car.aside || 0) < 1 && d && Math.sin(m.rotation.y) * d.x + Math.cos(m.rotation.y) * d.z > 0.97) { const s = Math.min(1 - (car.aside || 0), dt * 1.6); car.aside = (car.aside || 0) + s; m.position.x -= d.z * s; m.position.z += d.x * s; want = 2.4; }
+        } else if (car.aside) car.aside = 0; // it comes back to its lane by itself
         if (car.waiting > 3.2 && who !== 'siren' && who !== 'someone' && !car.round) { car.round = goRound(car) ? 3 : 0; car.waiting = 0; }
         if (car.round > 0) { car.round -= dt; want = Math.max(want, 3.5); if (car.round <= 0) car.round = 0; }
       }

@@ -27,6 +27,7 @@ The street game, made again from the ground up: an AK-47, a bazooka, patrols you
 - You could get into a burning car. You cannot.
 - After riding a horse you came back smaller.
 - If an explosion catches several of your agents, you are asked about them one by one. It no longer reaches the ones behind a wall.
+- In the question that deletes an agent, `Enter` meant yes even with "No" chosen. Now it presses the button you have chosen.
 
 **If you are updating**
 

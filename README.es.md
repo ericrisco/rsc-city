@@ -254,13 +254,14 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 - **Armas (`1` a `5`).** Puños, katana, pistola, AK-47 y bazooka, todas desde el primer minuto. Disparas a donde apunta el ratón. Con
   el botón derecho pulsado apuntas por encima del hombro. Un tiro en la cabeza hace el triple de daño.
 - **Vehículos.** `F` coge cualquier vehículo y deja a su conductor en la acera. En la villa medieval, es un caballo. Llevan
-  ametralladora y cañón. El tráfico frena al verte, pita y se aparta si oye una sirena.
+  ametralladora y cañón. El tráfico frena al verte, pita y se arrima a la acera si oye una sirena.
 - **Las patrullas se roban.** También con `F`, con sus dos agentes dentro. Son lo más rápido de la calle, y `H` enciende la sirena. La
   policía no lo olvida.
 - **Policía.** Cada fechoría suma estrellas, hasta cinco. No detiene: dispara a matar. Te rodean, buscan un tiro limpio y desde tres
   estrellas llevan fusil. Desde cuatro viene un helicóptero, menos en la villa medieval. Un cohete lo derriba. Sal de su vista y las
   estrellas se apagan una a una.
-- **Lo que encuentras.** Munición, cohetes, vida y chalecos, en las aceras y en los agentes que caen. Al rato vuelven a salir.
+- **Lo que encuentras.** Munición, cohetes, vida y chalecos en las aceras. Al rato vuelven a salir. Los agentes que caen a veces dejan
+  munición o un chaleco.
 - **Puntos.** Atropellar a un peatón da 100 y más cuanto más rápido vas. Robar una patrulla, 500. El helicóptero, 1.000. Los derrapes
   largos también cuentan. Encadenar en menos de 4 segundos multiplica hasta por 8. Si caes, pierdes el 20 %. No hay sangre.
 - **El Páramo (`N`).** Un desierto aparte donde tres bandas, Óxido, Hueso y Voltio, se matan entre ellas. Si las provocas, van a

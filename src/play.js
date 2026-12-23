@@ -123,6 +123,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     renderPass.camera = cam;
     if (backdrop) cam.add(backdrop.group);
     score = 0; combo = 1; comboT = 0; nitro = 1; time = 0; armour = 0;
+    // what was noted with the clock of the last game
+    safeT = 0; shotAt = -10; bannerUntil = 0; hintUntil = 0; view.touched = -10;
+    for (const c of city.cars) c.hitAt = null;
     effects = createEffects({ scene, r });
     katana = makeKatana();
     arsenal = createArsenal({
@@ -205,6 +208,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     pickups?.dispose(); pickups = null;
     people?.dispose(); people = null;
     skids?.dispose(); skids = null;
+    arsenal?.clear(); // rockets in the air do not travel with you
     weapons?.dispose(); weapons = null; // tracers, smoke and explosion lights
     agents.clear(); effects?.clear();
     world = null;
@@ -248,7 +252,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     letGo();
     try {
       await fadeTo(true);
-      if (!active) return;
+      if (!active || dead) return; // you left, or they killed you meanwhile
       // when coming back from the Wasteland: note down everything there is now (its world, gangs, cars…) to release it later
       const leaving = realm ? gatherResources(scene) : null;
       teardownSession();
@@ -466,7 +470,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     char(c.mesh, false);
     c.wrecked = false; c.stunned = 0; c.hp = null; c.mine = false;
     c.mesh.rotation.set(0, c.mesh.rotation.y, 0);
-    if (c.police && police) { city.removeCar(c); police.store(c.mesh); } else if (city.placeCar) city.placeCar(c, player ? me() : null, 60); else city.releaseCar(c);
+    if (c.police && police) { city.removeCar(c); police.store(c.mesh); } else if (city.placeCar) city.placeCar(c, player ? me() : null, 60); else { c.mesh.position.y = carY(c.mesh.position.x, c.mesh.position.z); city.releaseCar(c); }
   }
 
   // ---------- rays: what is under the crosshair and what a bullet finds ----------
@@ -777,6 +781,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     runOver(m, d, speed);
     if (police) { const v = police.runOver(m, d.vel, speed); if (v) crash(v, p); if (!car) return; }
     raiders?.runOver(p, d.vel, speed);
+    if (!car) return; // the blast of theirs took yours with it
     // against other vehicles: both get their share
     for (const c of city.cars) {
       if (c === car) continue;
@@ -1008,6 +1013,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     else if (ranged()) held.fire = true;
     else { attack(); drag = [e.clientX, e.clientY]; } // with your hands or the katana, dragging also turns the camera
   });
+  // the lock takes a moment: if you had already let go of the button, the pointer comes back at once
+  document.addEventListener('pointerlockchange', () => { if (!aimHeld) unlock(); });
   function setMouse(e) { mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mouseIn = true; }
   document.addEventListener('mouseleave', () => { mouseIn = false; });
   labels.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });

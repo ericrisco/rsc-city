@@ -159,6 +159,7 @@ test('several agents down at once: they are asked about one by one, and none twi
   run(2, () => q.update(DT));
   assert.deepEqual(asked, ['a']);
   open[0](); await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(asked, ['a', 'b']);
+  run(0.3, () => q.update(DT)); assert.deepEqual(asked, ['a'], 'not at once: the same key press must not answer two');
+  run(0.4, () => q.update(DT)); assert.deepEqual(asked, ['a', 'b']);
   const c = agent('c'); q.kill(c); q.clear(); assert.equal(c.person.dead, false, 'leaving the game brings them back');
 });

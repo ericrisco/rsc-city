@@ -255,13 +255,14 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 - **Weapons (`1` to `5`).** Fists, katana, pistol, AK-47 and bazooka, all from the first minute. You shoot where the mouse points.
   Hold the right button to aim over your shoulder. A shot to the head does three times the damage.
 - **Vehicles.** `F` takes any vehicle and leaves its driver on the pavement. In the medieval town, it is a horse. They carry a machine
-  gun and a cannon. The traffic brakes for you, honks and gets out of the way of a siren.
+  gun and a cannon. The traffic brakes for you, honks, and moves to the kerb when it hears a siren.
 - **Patrols can be stolen.** Also with `F`, with its two officers inside. They are the fastest thing on the street, and `H` turns on
   the siren. The police do not forget it.
 - **Police.** Every misdeed adds stars, up to five. They don't arrest: they shoot to kill. They surround you, look for a
   clear shot, and from three stars up they carry rifles. From four, a helicopter comes, except in the medieval town. One rocket
   brings it down. Get out of their sight and the stars go out one by one.
-- **What you find.** Ammunition, rockets, health and vests, on the pavements and on the officers that fall. They come back after a while.
+- **What you find.** Ammunition, rockets, health and vests on the pavements. They come back after a while. The officers that fall
+  sometimes leave ammunition or a vest.
 - **Points.** Running over a pedestrian gives 100, and more the faster you go. Stealing a patrol, 500. The helicopter, 1,000. Long
   drifts count too. Chaining within 4 seconds multiplies by up to 8. If you fall, you lose 20%. There is no blood.
 - **The Wasteland (`N`).** A desert apart where three gangs, Rust, Bone and Volt, kill each other. Provoke them and they come for

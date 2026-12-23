@@ -291,6 +291,8 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, rayClea
       if (c.timer > 7 || d > 45) return true;
     }
     if (d > 85 || (c.far > 14 && d > 40)) return true;
+    // there is no patrol to go back to: it left without him, or it is burning
+    if (c.mode === 'back' && (!c.unit || c.unit.mode === 'wreck' || !units.includes(c.unit))) { c.unit = null; c.mode = 'hunt'; }
     let gx = 0, gz = 0, run = true, face = null;
     if (c.stagger > 0) run = false;
     else if (c.mode === 'back' && c.unit) {
