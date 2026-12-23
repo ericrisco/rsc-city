@@ -14,12 +14,15 @@ If your user asked you to install, start or open RSC City, do this in order:
    It is a server: it keeps running and does not return. The first time it downloads 3.4 MB.
    If your sandbox stops it from listening on a port or from reading `~/.claude` and `~/.codex`, do
    not work around it: give your user the command `npx rsc-city` to run in their own terminal.
-3. Wait until http://localhost:4317 answers. If the command says the city is already open, that is
-   fine: use that one. If it says the port is taken by another program, add `--port 4318`.
+3. Wait until http://localhost:4317 answers. The first time, give the download up to a minute. If the command
+   says the city is already open, that is fine: use that one. If it says the port is taken by another program,
+   add `--port 4318`: the address you wait for and give your user then ends in 4318.
 4. Give your user the address, and open it if you can. An empty building means no agent has worked
-   in the last three days: point them to http://localhost:4317/?demo, a made-up one.
-5. Tell them how to keep it. If you started it, it may close when your session ends. To keep it open
-   they run `npx rsc-city` in a terminal of their own. `Ctrl+C` closes it.
+   in the last three days: point them to the same address with `/?demo` at the end, a made-up one.
+5. Tell them how to keep it. If you started it, it may close when your session ends. If they want it to
+   stay, first stop the one you started, because it has the port, and then they run `npx rsc-city` in a
+   terminal of their own. `Ctrl+C` closes it. If your user asks
+   you to close the one you started, stop that background command, and only that one.
 6. Then stop. Do not send messages to other agents through the city, and do not expose the port to
    the network: whoever reaches it can give orders to those agents.
 
@@ -44,6 +47,7 @@ so ask first. Nothing is installed globally.
 - `--port N`: another port, 4317 by default
 - `--no-open`: do not open the browser
 - `--version`, `--help`
+- `G` in the page: go down to the street as a person and play, GTA style
 - `?lang=es` in the address: Spanish. `?demo`: a made-up building, with no real agents
 
 It is developed on macOS and its server tests also pass on Linux. Nobody has tried it on Windows.

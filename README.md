@@ -82,7 +82,7 @@ your agents.
 **To update:** close it and run `npx rsc-city@latest`. The version you have open is next to the name of the
 city, at the top left. What each one brings is in the [changelog](CHANGELOG.md).
 
-> If your agent started it, it may close when that session ends. To keep it open, run it in a terminal of your own.
+> If your agent started it, it may close when that session ends. To keep it open, ask your agent to stop it and run it in a terminal of your own.
 
 ### Your first five minutes
 
