@@ -18,6 +18,7 @@
 </p>
 
 <p>
+<a href="https://ericrisco.github.io/rsc-city/"><strong>Website</strong></a> &bull;
 <a href="#get-started"><strong>Get started</strong></a> &bull;
 <a href="#the-tour"><strong>The tour</strong></a> &bull;
 <a href="#keys"><strong>Keys</strong></a> &bull;
@@ -56,15 +57,19 @@ It installs nothing in your agents and changes none of their settings. It reads 
 
 ## Get started
 
-You need [Node.js](https://nodejs.org) 20.19 or later (on the 22 line, 22.12 or later), git and a browser with WebGL. For
-somebody to be in the HQ, you have to have used Claude Code or Codex in the last three days.
+You need [Node.js](https://nodejs.org) 18 or later and a browser with WebGL. For somebody to be in the HQ, you have to have used
+Claude Code or Codex in the last three days.
+
+**Paste this to your agent:**
+
+```text
+Read https://ericrisco.github.io/rsc-city/llms.txt and start RSC City on my computer. When it is running, give me the address.
+```
+
+**Or run it yourself,** in any folder:
 
 ```bash
-git clone https://github.com/ericrisco/rsc-city.git
-cd rsc-city
-npm install
-npm run build
-npm start
+npx rsc-city
 ```
 
 It opens by itself at **http://localhost:4317**. To close it, press `Ctrl+C` in the terminal.
@@ -74,10 +79,10 @@ your agents.
 
 **In Spanish?** Press **ES** at the top left. It remembers your choice.
 
-**To update:** `git pull`, `npm install`, `npm run build`, and start it again. The version you have open is next to the name of the
+**To update:** close it and run `npx rsc-city@latest`. The version you have open is next to the name of the
 city, at the top left. What each one brings is in the [changelog](CHANGELOG.md).
 
-> It is not on npm yet, so `npx rsc-city` does not work. You have to clone the repo.
+> If your agent started it, it may close when that session ends. To keep it open, run it in a terminal of your own.
 
 ### Your first five minutes
 
@@ -297,7 +302,7 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 
 ## Settings
 
-**When starting.** Options go after `--`: `npm start -- --port 5000 --no-open`.
+**When starting.** For example, `npx rsc-city --port 5000 --no-open`.
 
 | Option | What it does |
 | :--- | :--- |
@@ -423,14 +428,15 @@ Then open http://localhost:4317 there.
 
 | What happens | What to do |
 | :--- | :--- |
-| `dist/ is missing. Run this first: npm run build` | It has not been built: `npm run build` |
-| The terminal says `EADDRINUSE` | The port is taken, maybe by another city. Close it or use `npm start -- --port 5000` |
+| `dist/ is missing. Run this first: npm run build` | You cloned the repo and it has not been built: `npm run build` |
+| "RSC City is already open" | It is, and that one is shown. To start another version, close it first |
+| "Port 4317 is taken by another program" | Choose another one: `npx rsc-city --port 5000` |
 | The HQ is empty | Nobody has worked for 3 days, or your projects are hidden. Press `P` and "All" |
 | An agent is missing | See whether it works in your home folder or in `/tmp`: those do not count |
 | "Could not start claude" or "codex" | It is not in the `PATH` of the terminal you started from. Try `claude --version` right there |
 | An agent waits for your permission and shows as working | Sometimes the log does not say so. Look at its terminal |
-| What it does from the city does not show in its terminal | The open terminal never finds out. Follow it in one place only |
-| You updated and nothing changed | Run `npm run build` again, restart and reload the page |
+| What it does from the city does not show in its terminal or editor | A window that is already open never finds out. Open that conversation again to see it, and follow it in one place only |
+| You updated and nothing changed | Close the old one, start it with `npx rsc-city@latest` and reload the page |
 | It is slow or takes a lot of memory | Neighbours: Few, and hide projects |
 | Dictation does not work | Use Chrome or Edge and allow the microphone |
 
@@ -441,10 +447,17 @@ Windows.
 
 ## Development
 
+To work on it you need Node.js 20.19 or later (on the 22 line, 22.12 or later).
+
 ```bash
+git clone https://github.com/ericrisco/rsc-city.git
+cd rsc-city
+npm install
 npm run dev     # http://localhost:4318, reloads when you save
 npm test        # builds, then runs the tests
 npm run build   # leaves the final version in dist/
+npm start       # serves that version
+npm run site    # puts the demo in site/demo, for the website in site/
 ```
 
 The tests start the real server with temporary folders and a fake `claude`. They don't touch your agents. They run by themselves
@@ -528,8 +541,8 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 - The queue's 8-second pause and its stop after a failure stay: they keep one error from spending through the rest.
 
 **To release a version:** in the pull request, `npm version X.Y.Z --no-git-tag-version` and its section in
-[CHANGELOG.md](CHANGELOG.md); the tests check that they match. Once merged, a `vX.Y.Z` tag on `main` and a GitHub release with that
-section.
+[CHANGELOG.md](CHANGELOG.md); the tests check that they match. With the checks green, `npm publish` from the branch; then merge, and a `vX.Y.Z` tag on `main` with a
+GitHub release and that section. The release publishes the [website](https://ericrisco.github.io/rsc-city/) with its demo.
 
 ## The rsc family
 

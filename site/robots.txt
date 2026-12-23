@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ericrisco.github.io/rsc-city/sitemap.xml

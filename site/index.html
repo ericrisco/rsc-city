@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSC City: a 3D office for your Claude Code and Codex agents</title>
+<meta name="description" content="Watch your Claude Code and Codex agents work in a 3D building in your browser. Free, on your own computer, one command: npx rsc-city.">
+<link rel="canonical" href="https://ericrisco.github.io/rsc-city/">
+<link rel="alternate" hreflang="en" href="https://ericrisco.github.io/rsc-city/">
+<link rel="alternate" hreflang="es" href="https://ericrisco.github.io/rsc-city/es/">
+<link rel="alternate" hreflang="x-default" href="https://ericrisco.github.io/rsc-city/">
+<link rel="alternate" type="text/plain" title="llms.txt" href="https://ericrisco.github.io/rsc-city/llms.txt">
+<meta name="theme-color" content="#ffa12b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RSC City">
+<meta property="og:title" content="An office for your AI agents">
+<meta property="og:description" content="Watch your Claude Code and Codex agents work in a 3D building in your browser. Free, on your own computer, one command.">
+<meta property="og:url" content="https://ericrisco.github.io/rsc-city/">
+<meta property="og:image" content="https://ericrisco.github.io/rsc-city/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>document.documentElement.classList.add('js')</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"RSC City","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux (Node.js 18+)","description":"A 3D building in your browser where you watch your Claude Code and Codex agents work, on your own computer.","url":"https://ericrisco.github.io/rsc-city/","downloadUrl":"https://www.npmjs.com/package/rsc-city","softwareHelp":"https://github.com/ericrisco/rsc-city#readme","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://ericrisco.github.io/rsc-city/assets/og.jpg","author":{"@type":"Person","name":"Eric Risco","url":"https://github.com/ericrisco"}}</script>
+</head>
+<body>
+<a class="skip" href="#move-in">Skip to how to start it</a>
+
+<section class="hero" id="top">
+  <header class="bar">
+    <a class="mark" href="#top">RSC City</a>
+    <nav aria-label="Sections"><a href="#tour">Tour</a><a href="#move-in">Install</a><a href="#rooms">Rooms</a><a href="#questions">Questions</a></nav>
+    <div class="right"><a href="es/" hreflang="es" lang="es">Español</a><a href="https://github.com/ericrisco/rsc-city">GitHub</a></div>
+  </header>
+  <h1>An office for<br> your AI agents</h1>
+  <img class="flyer" src="assets/hero.webp" width="1080" height="1442" alt="Inside the building, five agents at their desks with their names overhead. Barbara, in red, raises her hand: she needs help. Frances has finished.">
+  <div class="kerb">
+    <p>RSC City is a 3D building in your browser where you watch your Claude Code and Codex agents work. It is free and runs on your computer.</p>
+    <div class="act">
+      <button class="btn" type="button" data-copy="message" data-done="Copied. Paste it to your agent">Copy the message for your agent</button>
+      <span>or run <code>npx rsc-city</code> yourself</span>
+    </div>
+  </div>
+</section>
+
+<main>
+<section class="tour" id="tour" data-style="urban">
+  <div class="tour-top">
+    <h2>Take the tour</h2>
+    <p>This is the real thing, with made-up agents. Walk in, click a name, or change the neighbourhood.</p>
+  </div>
+  <div class="stage" id="stage">
+    <img id="poster" src="assets/tour-urban.webp" width="1608" height="905" loading="lazy" alt="The headquarters seen from above, in the middle of a city: a zone per project with its name and its agents, a café and a basketball court.">
+    <a class="btn open" id="open" href="demo/?demo&amp;style=urban&amp;lang=en">Open the doors</a>
+  </div>
+  <div class="switch" role="group" aria-label="Neighbourhood" id="switch">
+    <button type="button" data-style="urban" aria-pressed="true">City</button>
+    <button type="button" data-style="medieval" aria-pressed="false">Medieval</button>
+    <button type="button" data-style="mars" aria-pressed="false">Mars</button>
+    <button type="button" data-style="space" aria-pressed="false">Spaceport</button>
+  </div>
+  <p class="tour-note"><a id="full" href="demo/?demo&amp;style=urban&amp;lang=en" target="_blank" rel="noopener">Open it in its own tab</a>. It downloads about 7&nbsp;MB and is made for a computer screen.</p>
+</section>
+
+<section class="movein" id="move-in">
+  <div class="mi-left">
+    <h2>Move in today</h2>
+    <p class="lead">Paste this to the agent you already use. It starts the city and tells you where to look.</p>
+    <blockquote id="message">Read https://ericrisco.github.io/rsc-city/llms.txt and start RSC City on my computer. When it is running, give me the address.</blockquote>
+    <div class="act">
+      <button class="btn" type="button" data-copy="message" data-done="Copied. Paste it to your agent">Copy the message</button>
+    </div>
+    <h3>Or run it yourself</h3>
+    <p class="hint">It stays open until you close it. If your agent starts it, it may close when that session ends.</p>
+    <div class="cmd"><code id="command">npx rsc-city</code><button class="btn small" type="button" data-copy="command" data-done="Copied">Copy</button></div>
+    <p class="hint">In any folder. The browser opens on its own.</p>
+  </div>
+  <div class="slip">
+    <h3>You</h3>
+    <dl><div><dt>Paste one message</dt><dd>once</dd></div></dl>
+    <h3>Your agent</h3>
+    <dl>
+      <div><dt>Checks Node.js</dt><dd>18 or later</dd></div>
+      <div><dt>Downloads the city</dt><dd>3.4 MB</dd></div>
+      <div><dt>Starts it on your computer</dt><dd>port 4317</dd></div>
+    </dl>
+    <h3>The lease</h3>
+    <dl>
+      <div><dt>Rent</dt><dd>$0, MIT</dd></div>
+      <div><dt>Account or API key</dt><dd>none</dd></div>
+      <div><dt>Changes to your agents</dt><dd>none</dd></div>
+    </dl>
+    <p class="total"><span>Your HQ is open</span><span>localhost:4317</span></p>
+  </div>
+</section>
+
+<section class="agents" id="agents">
+  <div class="ag-left">
+    <h2>Agents, start here</h2>
+    <p>If you are the agent, your user wants RSC City running on this computer. Do these in order. The same text, without the page around it, is in <a href="llms.txt">llms.txt</a>.</p>
+  </div>
+  <ol>
+    <li><b>Check Node.js.</b> Run <code>node -v</code>. It needs 18 or later. If it is missing or older, tell your user and stop: do not install it without asking.</li>
+    <li><b>Start it in the background,</b> from any folder: <code>npx -y rsc-city@latest --no-open</code>. It is a server: it keeps running and does not return. If your sandbox stops it from listening on a port or from reading <code>~/.claude</code> and <code>~/.codex</code>, do not work around it: give your user the command.</li>
+    <li><b>Wait until it answers</b> at <code>http://localhost:4317</code>. If it says the city is already open, that is fine: use that one. If another program has the port, add <code>--port 4318</code>.</li>
+    <li><b>Give your user the address</b> and open it if you can. An empty building means no agent has worked in the last three days: point them to <code>http://localhost:4317/?demo</code>.</li>
+    <li><b>Tell them how to keep it.</b> If you started it, it may close when your session ends. To keep it open, they run <code>npx rsc-city</code> in a terminal of their own. <code>Ctrl+C</code> closes it.</li>
+    <li><b>Then stop.</b> Do not send messages to other agents through the city, and do not expose the port to the network: whoever reaches it can give orders to those agents.</li>
+  </ol>
+</section>
+
+<section class="desk" id="included">
+  <h2>What each project gets</h2>
+  <div class="plate">
+    <img src="assets/panel.webp" width="720" height="1928" loading="lazy" alt="The panel of a project in RSC City: buttons for the board and the brain, and the list of agents. Barbara needs help; Guido, Ken and Radia are working.">
+    <span class="mark-box" id="markbox" aria-hidden="true"></span>
+  </div>
+  <ul class="notes l">
+    <li tabindex="0" style="--y:14.7;--h:6.9"><b>A board that hands out work</b>Drag a task onto somebody and they start. If they are busy, it waits in their queue.</li>
+    <li tabindex="0" style="--y:33.2;--h:15.6"><b>A raised hand, in red</b>Barbara asked a question and is waiting. You see it from across the building.</li>
+    <li tabindex="0" style="--y:65.6;--h:15.6"><b>What each one is doing</b>Which task, which file or command, and since when.</li>
+  </ul>
+  <ul class="notes r">
+    <li tabindex="0" style="--y:22.2;--h:6"><b>A brain in the basement</b>Projects that use rsc-harness can walk through their wiki as a graph.</li>
+    <li tabindex="0" style="--y:29.4;--h:3.2"><b>New hires in one click</b>Opens a Claude Code or Codex session from scratch, in that project.</li>
+    <li tabindex="0" style="--y:49.3;--h:15.6"><b>A chat with anybody</b>Your message carries on the same conversation, in the same folder.</li>
+  </ul>
+</section>
+
+<section class="rooms" id="rooms">
+  <h2>See the rooms</h2>
+  <ul>
+    <li class="wide"><video src="assets/court.mp4" poster="assets/court.webp" width="1200" height="750" muted loop playsinline preload="none" aria-label="Six agents playing a game on the basketball court."></video><div><b>The court</b><span>One alone shoots hoops. From two up there is a game, with a scoreboard.</span></div></li>
+    <li><img src="assets/zone.webp" width="900" height="1202" loading="lazy" alt="A project zone: an agent types at its desk, and behind it Frances and Barbara raise their hands."><div><b>The zones</b><span>One per project. More code, more room.</span></div></li>
+    <li><img src="assets/cafe.webp" width="900" height="1125" loading="lazy" alt="Four agents having coffee around a table."><div><b>The café</b><span>Where they go when they have nothing to do.</span></div></li>
+    <li><img src="assets/brain.webp" width="880" height="1100" loading="lazy" alt="The brain room: a graph of linked notes floating in purple light."><div><b>The basement</b><span>The project wiki, as a graph you can open.</span></div></li>
+    <li><img src="assets/night.webp" width="900" height="1125" loading="lazy" alt="The same zone at night, with the windows of the city lit behind the glass."><div><b>The night shift</b><span>It gets dark outside when it does where you are.</span></div></li>
+    <li><img src="assets/wasteland.webp" width="544" height="680" loading="lazy" alt="The Wasteland: a desert with gangs, scrap and an armed car."><div><b>Out of town</b><span>Press G and then N, and you are in the Wasteland.</span></div></li>
+    <li class="wide"><img src="assets/front.webp" width="1200" height="750" loading="lazy" alt="Someone walks up to the glass door of the building, under a sign that says RSC HQ."><div><b>The front door</b><span>Press G and walk in yourself.</span></div></li>
+  </ul>
+</section>
+
+<section class="faq" id="questions">
+  <h2>Before you sign</h2>
+  <div class="q"><h3>Does it change my agents?</h3><p>No. It installs nothing in Claude Code or Codex and touches none of their settings. It reads the logs they already write, in <code>~/.claude/projects</code> and <code>~/.codex/sessions</code>, and the names of their skills and MCP servers. It only writes when you do something: send a message, hand out a task or delete a session, which goes to a trash folder.</p></div>
+  <div class="q"><h3>Does anything leave my computer?</h3><p>The city sends nothing anywhere. It has no account and no analytics, and it only listens on your computer. What you write to an agent goes to Anthropic or OpenAI, as it does from your terminal. Dictation uses your browser's speech recognition, which may send the audio to its maker.</p></div>
+  <div class="q"><h3>Will I see it in my terminal too?</h3><p>Not live. The city carries on the same conversation by itself, and a window you already have open does not find out. Open that conversation again to see it. If the agent was working, Claude Code gets your message in a copy, so as not to interrupt it. Follow each agent in one place at a time.</p></div>
+  <div class="q"><h3>What does it cost?</h3><p>Nothing. It is open source, with an MIT licence. Watching uses no tokens. Messages and tasks you send do, the same as in your terminal.</p></div>
+  <div class="q"><h3>What do I need?</h3><p>Node.js 18 or later, a browser with WebGL, and Claude Code or Codex used in the last three days. It is developed on macOS and its server tests also pass on Linux. Nobody has tried it on Windows yet.</p></div>
+  <div class="q"><h3>How do I close it, or update it?</h3><p><code>Ctrl+C</code> in its terminal, or ask the agent that started it. That also stops the agents you launched from the city. The ones in your own terminals carry on. To update, close it and run <code>npx rsc-city@latest</code>.</p></div>
+</section>
+</main>
+
+<footer>
+  <div class="ft-top"><p>Open every day, on your own computer.</p><p>Free and open source. A star helps the next person find it: <a href="https://github.com/ericrisco/rsc-city">star it on GitHub</a>.</p><a href="#top">Back to the door</a></div>
+  <div><p class="big">npx rsc-city</p><button class="btn" type="button" data-copy="command" data-done="Copied">Copy the command</button></div>
+  <div class="ft-end">
+    <p><a href="https://github.com/ericrisco/rsc-city#readme">Full manual</a> <a href="https://github.com/ericrisco/rsc-city/releases">Versions</a> <a href="https://www.npmjs.com/package/rsc-city">npm</a> <a href="https://ericrisco.github.io/rsc-harness/">rsc-harness</a></p>
+    <p>People by Quaternius and props by Kenney, CC0. Set in Archivo, OFL.</p>
+    <p>Made by <a href="https://github.com/ericrisco">Eric Risco</a>. Not affiliated with Anthropic or OpenAI.</p>
+  </div>
+</footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>

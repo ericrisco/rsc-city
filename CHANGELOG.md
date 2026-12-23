@@ -5,6 +5,27 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.3.0 (2026-12-23)
+
+It starts with one command, and an agent can start it for you.
+
+**If you are updating**
+
+- You no longer need the repo: close the city and run `npx rsc-city`. Your tags, boards and preferences are where they were.
+
+**New**
+
+- On npm: `npx rsc-city`, in any folder, with nothing else to install. Node.js 18 or later is enough.
+- A [website](https://ericrisco.github.io/rsc-city/) with the demo inside, in English and Spanish, and
+  [instructions for agents](https://ericrisco.github.io/rsc-city/llms.txt).
+
+**Fixed**
+
+- Starting it twice showed an error. Now it says the city is already open and shows it. If another program has the port, it says so.
+- When an agent or npx started the city, the agents launched from it inherited the internals of that session. Now they get
+  your own settings, not those.
+- Closing the city stops the agents launched from it also when another program closes it, not only with `Ctrl+C`.
+
 ## v0.2.0 (2026-12-23)
 
 The first numbered release. It speaks English, it does not fall over, and nobody outside your computer gets in.

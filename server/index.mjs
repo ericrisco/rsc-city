@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
 import { handleApi, injectToken, admit, plain, failed } from './api.mjs';
+import { stopAll } from './agents.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(here, '..', 'dist');
@@ -20,7 +21,7 @@ const HOST = '127.0.0.1'; // no option to change it: whoever reaches the city ca
 if (args.includes('--help') || args.includes('-h')) {
   console.log(`rsc-city — watch your Claude Code and Codex agents at work in a 3D city
 
-Usage: node server/index.mjs [--port 4317] [--no-open]
+Usage: npx rsc-city [--port 4317] [--no-open]
 
   --port N     local port (4317 by default)
   --no-open    do not open the browser
@@ -68,11 +69,29 @@ async function serve(req, res) {
   pipeline(fs.createReadStream(file), res, () => {}); // closes the file even if the download is cut
 }
 
-server.listen(PORT, HOST, () => {
-  const url = `http://localhost:${PORT}`;
-  console.log(`\n  🏙️  RSC City ${version} at ${url}\n     (Ctrl+C to close)\n`);
-  if (!args.includes('--no-open')) {
-    const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start ""' : 'xdg-open';
-    exec(`${cmd} ${url}`);
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { stopAll(); process.exit(0); });
+
+const url = `http://localhost:${PORT}`;
+function openBrowser() {
+  if (args.includes('--no-open')) return;
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start ""' : 'xdg-open';
+  exec(`${cmd} ${url}`);
+}
+
+// Starting it twice is normal with npx: if what holds the port is a city, that one is shown.
+server.on('error', async (err) => {
+  if (err.code !== 'EADDRINUSE') { console.error(`[rsc-city] cannot listen on port ${PORT}: ${err.message}`); process.exit(1); }
+  const page = await fetch(`http://${HOST}:${PORT}`, { signal: AbortSignal.timeout(3000) }).then((r) => r.text()).catch(() => '');
+  if (page.includes('window.RSC_TOKEN=')) {
+    console.log(`\n  RSC City is already open at ${url}\n     (to start this version, ${version}, close that one first)\n`);
+    openBrowser();
+    return;
   }
+  console.error(`[rsc-city] Port ${PORT} is taken by another program. Choose another one: --port ${PORT + 1}`);
+  process.exitCode = 1;
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`\n  🏙️  RSC City ${version} at ${url}\n     (Ctrl+C to close)\n`);
+  openBrowser();
 });

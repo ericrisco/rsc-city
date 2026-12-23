@@ -9,7 +9,7 @@ import { say, tn, ts, num, locale } from './i18n.js';
 const clipTxt = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = num;
-const logo = (p) => `/logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
+const logo = (p) => `logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
 
 // ---------- calls to the server (with the token the server puts in the page) ----------
 // The token changes every time the server starts: if the page is older, it asks for it again and retries.

@@ -223,7 +223,7 @@ export function logoTexture(provider) {
     }
     tex.needsUpdate = true;
   };
-  img.src = provider === 'codex' ? '/logos/openai.svg' : '/logos/claude.png';
+  img.src = provider === 'codex' ? 'logos/openai.svg' : 'logos/claude.png';
   texCache.set(provider, tex);
   return tex;
 }
