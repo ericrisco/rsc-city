@@ -119,7 +119,7 @@ Cada sesión es una persona, con un nombre inventado que siempre es el mismo y e
 | Color | Estado | Qué hace en la sede | Cuándo |
 | :--- | :--- | :--- | :--- |
 | Azul | **Trabajando** | Teclea en su mesa | Está en marcha él, un subagente suyo o un comando largo |
-| Rojo | **Necesita ayuda** | Levanta la mano y no se mueve | Te ha hecho una pregunta, espera que apruebes su plan o se quedó a medias |
+| Rojo | **Necesita ayuda** | Levanta la mano y no se mueve | Te ha hecho una pregunta, espera tu permiso o que apruebes su plan, o se quedó a medias |
 | Verde | **Ha terminado** | Levanta la mano y, a los 3 minutos, se va a descansar | Acabó su turno |
 | Gris | **Libre** | Al café o a la cancha | No tiene nada en marcha, o lo has interrumpido |
 | Gris oscuro | **En casa** | Sale del edificio y camina hasta su casa | Solo si lo mandas tú |
@@ -164,8 +164,17 @@ Haz clic en su nombre, en la persona o en «Hablar». Escribes y el mensaje sigu
 | Solo lectura | Codex | No escribe | `-s read-only` |
 | **Bypass** | Codex | **Todo, sin aislamiento** | `--dangerously-bypass-approvals-and-sandbox` |
 
-> **Si ese agente está trabajando en una terminal**, Claude Code recibe tu mensaje en una copia de la sesión, para no pisarle.
-> Codex no tiene esa opción: espera a que termine o limpia el contexto.
+**Si tienes ese agente abierto en una ventana,** en una terminal o en VS Code, tu mensaje va a esa ventana y es ella la que se mueve.
+Si está ocupada, lo lee cuando acaba. Va con el modelo y el modo que tenga la ventana. El chat de la ciudad enseña la misma conversación
+en directo, escribas aquí o allí.
+
+- **Codex** no necesita nada. Tarda como mucho unos 10 segundos.
+- **Claude Code** necesita un complemento pequeño de la ciudad. El chat te lo ofrece con un botón, **Conectar mis ventanas**, y se pone
+  en tu Claude Code para todos tus proyectos. Las ventanas que abras después ya lo llevan. En las que estaban abiertas, escribe
+  `/reload-plugins`. Hace falta Claude Code 2.1.287 o posterior. Para quitarlo: `claude plugin uninstall city-inbox@rsc-city`.
+
+> Sin el complemento, la ciudad lanza otro Claude Code sobre la misma sesión, como siempre: tu ventana abierta no se entera. Si el agente
+> está trabajando en ese momento, tu mensaje va a una copia de la sesión.
 
 ### Equipo y tablón: reparte el trabajo
 
@@ -398,7 +407,8 @@ que más pesa.
                               └──── tu mensaje o encargo ◀────┘
                                           │
                                           ▼
-                         claude -p --resume … / codex exec resume …
+         la ventana donde lo tienes abierto, o
+         claude -p --resume … / codex exec resume …
 ```
 
 **Leer.** El servidor mira el final de cada registro y deduce el estado por lo último que pasó:
@@ -406,9 +416,12 @@ que más pesa.
 - Si lo último es una herramienta en marcha, trabaja. El texto de encima dice cuál: «Editando auth.ts», «Terminal: npm test». El servidor habla inglés y la página lo traduce.
 - Si su último mensaje acaba en pregunta, o pide aprobar un plan, necesita ayuda.
 - Si cerró su turno, ha terminado.
+- Si se ha quedado callado a medias, la ciudad pregunta con `claude agents --json` si espera tu permiso. Codex no tiene nada parecido:
+  cuando quiere ejecutar algo fuera de su zona segura, la ciudad mira si esa orden ya está en marcha.
 - Si no escribe nada en 20 minutos, se da por parado. Con un comando o un subagente pendiente, aguanta 3 horas.
 
-**Escribir.** Al mandar un mensaje, lanza el `claude` o el `codex` que tienes instalado, en la carpeta del agente y con tu sesión.
+**Escribir.** Si el agente está abierto en una ventana tuya, el mensaje va allí: con `codex queue`, o por un fichero que lee el complemento
+de Claude Code. Si no, la ciudad lanza el `claude` o el `codex` que tienes instalado, en la carpeta del agente y con tu sesión.
 **Gasta de tu plan o de tu saldo, igual que en la terminal.** Claude Code dice al acabar cuánto ha costado el turno, y lo ves en
 el chat.
 
@@ -427,6 +440,8 @@ el chat.
 | :--- | :--- |
 | `~/.rsc-city/state.json` | Etiquetas, tablones, agentes escondidos y datos de las últimas 300 sesiones con las que hablaste desde la ciudad |
 | `~/.rsc-city/trash/` | Las sesiones de los agentes borrados. Las que borraste con una versión anterior siguen en `~/.rsc-city/papelera/` |
+| `~/.rsc-city/windows/` | El último mensaje para cada ventana de Claude Code y qué fue de él. Lo que nadie toca en 3 días se borra |
+| `~/.rsc-city/claude-plugin/` | El complemento de Claude Code, si conectaste tus ventanas |
 | `~/.rsc-city/no-updates` | Solo si apagaste el aviso de versiones nuevas |
 | Tu navegador | Tus preferencias |
 
@@ -460,6 +475,9 @@ Desde la ciudad se dan órdenes a agentes que pueden tocar tu código. Por eso n
   Ejecuta `npx` por ti, así que npm ve lo mismo que cuando lo escribes tú: tu dirección, tus versiones de npm, Node y sistema, y tu
   cuenta de npm si has iniciado sesión.
 
+- **El complemento no usa la red.** Lee solo los mensajes de su propia ventana, y se los da como si los hubieras mandado desde ella. Un fichero
+  mencionado con `@` va como texto normal. Solo se instala cuando pulsas el botón.
+
 Lo que conviene saber:
 
 - **No protege de otro programa de tu ordenador.** Cualquiera que corra en él puede pedir la página, sacar la clave y dar órdenes a tus
@@ -486,8 +504,8 @@ Y abre http://localhost:4317 allí.
 | La sede está vacía | Nadie ha trabajado en 3 días, o tienes los proyectos ocultos. Pulsa `P` y «Todos» |
 | No sale un agente | Mira si trabaja en tu carpeta personal o en `/tmp`: esas no cuentan |
 | «No se pudo lanzar claude» o «codex» | No está en el `PATH` de la terminal desde la que arrancaste. Prueba `claude --version` ahí mismo |
-| Un agente espera tu permiso y sale trabajando | A veces el registro no lo dice. Míralo en su terminal |
-| Lo que hace desde la ciudad no sale en su terminal o editor | La ventana que ya está abierta no se entera. Vuelve a abrir esa conversación para verlo, y síguelo en un solo sitio |
+| Un agente espera tu permiso y sale trabajando | Tarda unos segundos en notarlo. Claude Code tiene que conocer `claude agents --json`. De Codex solo se sabe cuando pide salir de su zona segura, y no en Windows |
+| Lo que escribes desde la ciudad no sale en su ventana | En Claude Code, pulsa **Conectar mis ventanas** en su chat y escribe `/reload-plugins` en esa ventana. Si lo paraste allí con `Esc`, escribe algo en ella primero |
 | La tarjeta te da un comando en vez del botón | Esta copia no la arrancaste con `npx`: puede ser un clon con cambios tuyos, así que la ciudad no la toca |
 | Has actualizado y sigue igual | Cierra la antigua, arráncala con `npx rsc-city@latest` y recarga la página |
 | Va lento o gasta mucha memoria | Vecinos: Pocos, y oculta proyectos |
@@ -530,7 +548,10 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `api.mjs` | La API: estado, eventos y acciones con clave |
 | `collect.mjs` | Lee los registros y deduce proyectos, agentes y estados |
 | `gist.mjs` | Resume lo que dice un agente para las notificaciones |
-| `agents.mjs` | Habla con un agente, lo para, lo borra; sus skills y MCPs |
+| `agents.mjs` | Lanza un agente, lo para, lo borra; su conversación, skills y MCPs |
+| `windows.mjs`, `inbox/` | Lleva tu mensaje a la ventana que tienes abierta, y el complemento de Claude Code |
+| `live.mjs` | Qué sesiones están abiertas y cuáles esperan tu permiso |
+| `env.mjs` | Un entorno limpio para lo que lanza |
 | `tasks.mjs` | Tablones, encargos y colas |
 | `code.mjs` | Cuenta las líneas de código |
 | `brain.mjs` | Lee la wiki y monta el grafo |
@@ -575,6 +596,7 @@ Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
 | `GET /api/agent?provider=&id=` | Sí | Conversación, skills y MCPs |
 | `GET /api/project/caps?project=&provider=` | Sí | Skills y MCPs para un agente nuevo |
 | `POST /api/agent/send` | Sí | Manda un mensaje; responde por líneas JSON |
+| `POST /api/inbox/install` | Sí | Instala el complemento en Claude Code |
 | `POST /api/agent/stop` | Sí | Para a un agente lanzado desde la ciudad |
 | `POST /api/agent/tag` | Sí | Pone su etiqueta |
 | `POST /api/agent/delete` | Sí | Lo mueve a la papelera |

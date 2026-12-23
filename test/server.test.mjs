@@ -327,7 +327,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 test('the package carries the server and the built page, and installs nothing else', () => {
   const r = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: root, encoding: 'utf8', env: { ...env, PATH: realPath }, shell: process.platform === 'win32' });
   const files = JSON.parse(r.stdout)[0].files.map((f) => f.path);
-  const needed = [...fs.readdirSync(`${root}/server`).map((f) => `server/${f}`), 'dist/index.html', 'dist/licenses.md', 'LICENSE', pkg.bin['rsc-city']];
+  const needed = [...fs.readdirSync(`${root}/server`, { recursive: true }).filter((f) => fs.statSync(`${root}/server/${f}`).isFile()).map((f) => `server/${f.replaceAll('\\', '/')}`), 'dist/index.html', 'dist/licenses.md', 'LICENSE', pkg.bin['rsc-city']];
   assert.deepEqual(needed.filter((f) => !files.includes(f)), []);
   assert.ok(files.some((f) => /^dist\/models\/humans\/.+\.glb$/.test(f)));
   assert.deepEqual(files.filter((f) => /^(site|test|src|docs|\.)/.test(f)), [], 'nothing more');

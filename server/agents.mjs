@@ -5,6 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn, execFile } from 'node:child_process';
+import { cleanEnv, LAUNCHED } from './env.mjs';
 import { describeTool, describeCodexCall } from './collect.mjs';
 import { hide, unhide, TRASH_DIR, rememberSession, sessionInfo, tagOf, setTag } from './state.mjs';
 
@@ -78,11 +79,34 @@ function textOf(content) {
   return content.filter((c) => ['text', 'input_text', 'output_text'].includes(c.type)).map((c) => c.text).join('\n');
 }
 
+// has anything been written since the last time?
+export async function stampOf(provider, id) {
+  const file = await sessionFile(provider, id), st = file && await fsp.stat(file).catch(() => null);
+  return st ? `${st.size}-${Math.round(st.mtimeMs)}` : '';
+}
+
+// a log can weigh hundreds of MB, and the chat reads it every time it moves: the end is enough, unless it says very little
+const END = 4 * 1024 * 1024;
 export async function history(provider, id, limit = 40) {
   const file = await sessionFile(provider, id);
   if (!file) return { messages: [], meta: {} };
-  const raw = await fsp.readFile(file, 'utf8');
-  const lines = raw.split('\n');
+  const { size } = await fsp.stat(file);
+  if (size > END) {
+    const r = parseHistory(provider, (await readEnd(file, size)).split('\n').slice(1), limit);
+    if (r.messages.length >= 10) return r;
+  }
+  return parseHistory(provider, (await fsp.readFile(file, 'utf8')).split('\n'), limit);
+}
+async function readEnd(file, size) {
+  const fh = await fsp.open(file, 'r');
+  try {
+    const buf = Buffer.alloc(END);
+    const { bytesRead } = await fh.read(buf, 0, END, size - END);
+    return buf.toString('utf8', 0, bytesRead);
+  } finally { await fh.close(); }
+}
+
+function parseHistory(provider, lines, limit) {
   const messages = [];
   const meta = {};
   for (const line of lines) {
@@ -223,24 +247,6 @@ export function stop(id) {
   return true;
 }
 
-// The city may have been started by an agent, or by npx: what those left in the environment is about them, and the agents
-// launched from here would believe they are inside that session. Only what is known to be theirs is taken out, by name:
-// anything else may be a setting or a protection of yours.
-const OF_THE_SESSION = /^(CLAUDECODE|CLAUDE_(PID|EFFORT|JOB_DIR|AGENT_SDK_VERSION)|CLAUDE_CODE_(ENTRYPOINT|BRIDGE_SESSION_ID|EXECPATH|SSE_PORT|EMIT_STARTUP_TIMING|STARTUP_FAILURE_RESULTS|(SESSION|CHILD|MESSAGING|HOST|STARTER)_.*)|AI_AGENT|CODEX_(SANDBOX.*|THREAD_ID|INTERNAL_.*|MANAGED_.*))$/;
-const OF_NPM = /^(npm_(lifecycle|package)_.*|npm_(command|execpath|node_execpath)|npm_config_(prefix|local_prefix|global_prefix|globalconfig|yes|init_module|node_gyp|noproxy|npm_version|user_agent)|INIT_CWD)$/;
-const NPM_BIN = /(node_modules[\\/]\.bin|node-gyp-bin)[\\/]?$/; // folders it puts at the front of the PATH
-export function cleanEnv(env = process.env) {
-  const byNpm = 'npm_command' in env || 'npm_lifecycle_event' in env;
-  const out = Object.fromEntries(Object.entries(env).filter(([k]) => !OF_THE_SESSION.test(k) && !(byNpm && OF_NPM.test(k))));
-  const key = Object.keys(out).find((k) => k.toUpperCase() === 'PATH');
-  if (byNpm && key) {
-    const dirs = out[key].split(path.delimiter);
-    while (dirs.length > 1 && NPM_BIN.test(dirs[0])) dirs.shift();
-    out[key] = dirs.join(path.delimiter);
-  }
-  return out;
-}
-
 // the city is closing: the agents launched from it stop too
 export function stopAll() { for (const child of new Set(running.values())) child.kill('SIGINT'); running.clear(); }
 
@@ -264,7 +270,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
     if (!fresh && id) args.push('resume', id);
     args.push('-');
   }
-  const child = spawn(cmd, args, { cwd, env: cleanEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(cmd, args, { cwd, env: { ...cleanEnv(), [LAUNCHED]: '1' }, stdio: ['pipe', 'pipe', 'pipe'] });
   const key = id || 'new:' + Date.now();
   running.set(key, child);
   if (rid) running.set('rid:' + rid, child);

@@ -1,0 +1,4 @@
+{
+  "description": "Takes the messages RSC City leaves for this session",
+  "modules": ["./register.js"]
+}

@@ -5,7 +5,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { HOME_DIR, asksForUpdates, askForUpdates } from './state.mjs';
-import { cleanEnv, workingNow } from './agents.mjs';
+import { workingNow } from './agents.mjs';
+import { cleanEnv } from './env.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));

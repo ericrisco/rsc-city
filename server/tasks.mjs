@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { boards, saveState, hiddenInfo } from './state.mjs';
-import { send, isRunning, MODELS, MODES } from './agents.mjs';
+import { isRunning, MODELS, MODES } from './agents.mjs';
+import { post, onItsWay } from './windows.mjs';
 
 const MAX_TEXT = 2000, MAX_CARDS = 200, KEEP_DONE = 40;
 const QUEUE_PAUSE_MS = 8000; // between an agent finishing and taking the next one: in case you answer it
@@ -95,18 +96,21 @@ function launch(project, c, { agent, provider, model, mode }, onChange) {
   delete c.queuedAt; delete c.held; delete c.model; delete c.mode;
   saveState();
   let error = '';
-  send({ provider, id: agent?.id, cwd: agent?.cwd || project, text: c.text, model, mode, fresh: !agent, tag: agent ? '' : c.tag }, (ev) => {
+  // it could not do it: back to "to do" with the reason
+  const { startedAt } = c;
+  const failed = (why) => {
+    if (c.state !== 'doing' || c.startedAt !== startedAt) return;
+    c.state = 'todo'; c.error = clean(why || 'It stopped before finishing', 200);
+    if (c.agentId) hold(project, c.agentId, 'The previous one failed');
+    delete c.agentId; saveState(); onChange();
+  };
+  post({ lost: failed, provider, id: agent?.id, cwd: agent?.cwd || project, text: c.text, model, mode, fresh: !agent, tag: agent ? '' : c.tag }, (ev) => {
     if (ev.type === 'init' && ev.sessionId) {
       if (agent && ev.sessionId !== agent.id) for (const t of queueOf(project, agent.id)) t.agentId = ev.sessionId; // it goes on in another session: the queue goes with it
       c.agentId = ev.sessionId; saveState(); onChange();
     }
     if (ev.type === 'error') error = ev.text;
-    // it could not do it: back to "to do" with the reason
-    if (ev.type === 'end' && c.state === 'doing' && ev.code !== 0) {
-      c.state = 'todo'; c.error = clean(error || 'It stopped before finishing', 200);
-      if (c.agentId) hold(project, c.agentId, 'The previous one failed');
-      delete c.agentId; saveState(); onChange();
-    }
+    if (ev.type === 'end' && ev.code !== 0) failed(error);
   }, () => {});
 }
 
@@ -133,7 +137,7 @@ export function runQueues(project, agents, onChange) {
     }
     goneSince.delete(id);
     // only if it has really finished: not asking, not interrupted, not halfway through another card
-    if (a.status !== 'done' || isRunning(id) || queue[0].held || doingOf(project, id).length || Date.now() - a.lastActivity < QUEUE_PAUSE_MS) continue;
+    if (a.status !== 'done' || isRunning(id) || onItsWay(id) || queue[0].held || doingOf(project, id).length || Date.now() - a.lastActivity < QUEUE_PAUSE_MS) continue;
     const c = queue[0], { provider, model, mode } = c;
     const other = launchedElsewhere(c);
     if (!other) launch(project, c, { agent: a, provider, model, mode }, onChange);
@@ -152,7 +156,7 @@ export function settleTasks(project, agents) {
       if (c.state === 'doing' && Date.now() - c.startedAt > 120_000) { c.state = 'todo'; c.error = 'It never started'; changed = true; }
       continue;
     }
-    if (isRunning(c.agentId)) continue;
+    if (isRunning(c.agentId) || onItsWay(c.agentId)) continue;
     const a = agents.find((x) => x.id === c.agentId);
     if (!a) { if (Date.now() - c.startedAt > 60_000) { c.state = 'todo'; c.error = 'Its agent is gone'; delete c.agentId; changed = true; } continue; }
     if (a.status === 'done' && a.lastActivity >= c.startedAt) { c.state = 'done'; c.doneAt = a.lastActivity; c.result = a.activity.replace(/^Finished(: |$)/, ''); changed = true; for (const t of queueOf(project, a.id)) delete t.held; }

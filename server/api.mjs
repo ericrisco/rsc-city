@@ -3,9 +3,11 @@ import path from 'node:path';
 import { collect, knownProject } from './collect.mjs';
 import { brainGraph, noteDetail } from './brain.mjs';
 import { TOKEN, hiddenList, setTag } from './state.mjs';
-import { history, capabilities, send, stop, isRunning, markStopped, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
+import { history, stampOf, capabilities, stop, isRunning, markStopped, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
 
 import { version, updateInfo, updateAction } from './update.mjs';
+import { isWaiting } from './live.mjs';
+import { post, wayTo, lettersOf, hasInbox, installInbox, sweep } from './windows.mjs';
 import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTasks, runQueues } from './tasks.mjs';
 
 export { TOKEN };
@@ -77,14 +79,16 @@ function pushTasks() {
   for (const res of clients) res.write(data);
 }
 
+let reading = 0;
 async function refresh() {
+  reading++;
   try {
     last = withTasks(await collect());
     const data = `data: ${JSON.stringify(last)}\n\n`;
     for (const res of clients) res.write(data);
   } catch (err) {
     console.error('[rsc-city] error reading agents:', err.message);
-  }
+  } finally { reading--; }
 }
 
 // before handing over to a new version: nothing is left reading, and the pages reconnect to the other one
@@ -97,8 +101,10 @@ export function hangUp() {
 
 function ensureLoop() {
   if (timer) return;
+  sweep();
   refresh();
-  timer = setInterval(refresh, Number(process.env.RSC_CITY_INTERVAL_MS || 2000));
+  // on a slow computer, a read can take longer than the wait: the next one does not start on top of it
+  timer = setInterval(() => { if (!reading) refresh(); }, Number(process.env.RSC_CITY_INTERVAL_MS || 2000));
 }
 
 // returns true if it handled the request
@@ -160,8 +166,14 @@ export async function handleApi(req, res) {
       const found = findAgent(q('provider'), q('id'));
       if (!found) { json(res, 404, { error: 'Agent not found' }); return true; }
       const { agent, project } = found;
-      const [h, caps] = await Promise.all([history(agent.provider, agent.id), capabilities(agent.provider, project.path, agent.id)]);
-      json(res, 200, { ...h, ...caps, running: isRunning(agent.id), models: MODELS[agent.provider], modes: MODES[agent.provider], cwd: agent.cwd, project: project.path });
+      // how it is now, whoever is moving it: you from here, or you from its window
+      const stamp = await stampOf(agent.provider, agent.id);
+      const letters = lettersOf(agent.id), same = !!q('live') && q('stamp') === stamp, h = same ? {} : await history(agent.provider, agent.id);
+      const way = await wayTo(agent.provider, agent.id, 10_000);
+      const now = { stamp, running: isRunning(agent.id), way, inbox: way === 'deaf' && hasInbox(), letters: same ? letters : lettersOf(agent.id, h.messages), status: agent.status, activity: agent.activity, asks: isWaiting(agent.id) };
+      if (q('live')) { json(res, 200, { ...now, ...(same ? {} : h) }); return true; }
+      const caps = await capabilities(agent.provider, project.path, agent.id);
+      json(res, 200, { ...h, ...caps, ...now, models: MODELS[agent.provider], modes: MODES[agent.provider], cwd: agent.cwd, project: project.path });
       return true;
     }
     if (url.pathname === '/api/project/caps' && !isPost) {
@@ -186,9 +198,13 @@ export async function handleApi(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
       // If you close the window the agent keeps working: only the stop button stops it.
       const rid = typeof data.rid === 'string' ? data.rid.slice(0, 64) : '';
-      send({ provider, id: data.id, cwd, text: String(data.text), model, mode, fresh: !!data.fresh || !data.id, fork: !!data.fork, rid, tag: typeof data.tag === 'string' ? data.tag : '' },
+      post({ provider, id: data.id, cwd, text: String(data.text), model, mode, fresh: !!data.fresh || !data.id, fork: !!data.fork, rid, tag: typeof data.tag === 'string' ? data.tag : '' },
         (ev) => { if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify(ev) + '\n'); },
         () => { if (!res.writableEnded) res.end(); });
+      return true;
+    }
+    if (url.pathname === '/api/inbox/install' && isPost) {
+      try { await installInbox(); json(res, 200, { ok: true }); } catch (e) { json(res, 409, { error: e.message }); }
       return true;
     }
     if (url.pathname === '/api/agent/stop' && isPost) { json(res, 200, { ok: stop(data.id) || stop(data.rid ? 'rid:' + data.rid : '') }); return true; }

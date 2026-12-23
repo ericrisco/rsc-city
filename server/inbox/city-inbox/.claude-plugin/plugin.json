@@ -1,0 +1,8 @@
+{
+  "name": "city-inbox",
+  "version": "1.0.0",
+  "description": "What you write to an agent in RSC City comes into the Claude Code window you have open",
+  "author": { "name": "Eric Risco" },
+  "homepage": "https://github.com/ericrisco/rsc-city",
+  "license": "MIT"
+}
