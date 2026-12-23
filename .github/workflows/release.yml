@@ -1,0 +1,58 @@
+name: release
+# A GitHub release publishes that version on npm and then the website with its demo.
+# The website alone, by hand: gh workflow run release
+#
+# npm trusts this file, from the `npm` environment (v* tags only), through OIDC: there is no token
+# to store or renew. Set up once with
+#   npm trust github rsc-city --file release.yml --repo ericrisco/rsc-city --env npm --allow-publish
+# Renaming this file or that environment breaks publishing until npm is told.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: release, cancel-in-progress: false }
+jobs:
+  build: # runs the code of the dependencies, so it cannot publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: "22" }
+      - name: the tag is the version
+        if: github.event_name == 'release'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm test
+      - run: npm run site
+      - run: npm pack # builds the city and packs it: npm publishes this same file
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: package, path: "*.tgz", if-no-files-found: error }
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with: { path: site }
+  npm:
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { id-token: write }
+    environment: npm
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: "22", registry-url: "https://registry.npmjs.org" }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: package }
+      # trusted publishing needs npm 11.5.1 or later; Node 22 carries npm 10. Provenance is automatic
+      - run: npx -y npm@11.21.3 publish ./*.tgz --access public
+  site: # the github-pages environment has to allow the v* tags
+    needs: [build, npm]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.npm.result == 'success' || needs.npm.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
