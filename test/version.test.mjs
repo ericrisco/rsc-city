@@ -13,6 +13,7 @@ test('the newest section of the changelog is this version, and says something', 
   const [, first, text] = read('CHANGELOG.md').match(/^## v(\S+)[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m) || [];
   assert.equal(first, version);
   assert.match(text, /^- /m);
+  assert.doesNotMatch(text, /\]\((?!https:)/, 'whole addresses: the same text goes in the GitHub release');
 });
 
 test('the lock file has the same version', () => {
