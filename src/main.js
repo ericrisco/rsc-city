@@ -27,6 +27,7 @@ import { gatherResources, disposeResources } from './gpu.js';
 import { createWhip } from './whip.js';
 import { createKill } from './kill.js';
 import { createMemPanel } from './mem.js';
+import { createUpdate } from './update.js';
 import './style.css';
 import { say } from './i18n.js';
 
@@ -189,6 +190,8 @@ const ui = createUI({
   style: T.id,
   demo: DEMO,
 });
+
+const update = createUpdate({ button: ui.version, toast: (t, k) => ui.toast(t, k), demo: DEMO });
 
 // ---------- play mode ----------
 let play = null;
@@ -960,6 +963,7 @@ function frame() {
 // ---------- data ----------
 let first = true;
 function onState(state) {
+  update.seen(state.version);
   lastRaw = state;
   for (const [id, until] of summoned) if (until < Date.now()) summoned.delete(id);
   state = applyOverrides(state);

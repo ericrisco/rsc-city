@@ -26,8 +26,9 @@ If your user asked you to install, start or open RSC City, do this in order:
 6. Then stop. Do not send messages to other agents through the city, and do not expose the port to
    the network: whoever reaches it can give orders to those agents.
 
-To update: close it and run `npx rsc-city@latest`. Closing it also stops the agents that were launched from the city,
-so ask first. Nothing is installed globally.
+To update: the page tells the person when there is a new version, and they press a button; leave that choice to them. By hand: close it
+and run `npx rsc-city@latest`. Closing it also stops the agents that were launched from the city, so ask first. Nothing is
+installed globally.
 
 ## What it touches
 
@@ -38,7 +39,8 @@ so ask first. Nothing is installed globally.
 - Writes: `~/.rsc-city` (tags, boards, trash). Deleting a session moves its file there. It changes nothing in the
   settings of Claude Code or Codex.
 - Listens: only on 127.0.0.1. There is no option to open it to the network.
-- Sends: nothing. Messages the person writes to an agent go through their own `claude` or `codex`.
+- Sends: nothing about the person, the projects or the agents. While the page is open it asks the npm registry, at most once a day,
+  which version of `rsc-city` is the latest; `--no-updates` or a checkbox in the page turns that off. Messages the person writes to an agent go through their own `claude` or `codex`.
 - Messages sent from the city do not show live in a terminal or editor window that is already open on
   that session. They show when the session is opened again.
 
@@ -46,6 +48,7 @@ so ask first. Nothing is installed globally.
 
 - `--port N`: another port, 4317 by default
 - `--no-open`: do not open the browser
+- `--no-updates`: never ask npm whether there is a new version
 - `--version`, `--help`
 - `G` in the page: go down to the street as a person and play, GTA style
 - `?lang=es` in the address: Spanish. `?demo`: a made-up building, with no real agents

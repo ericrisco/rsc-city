@@ -5,6 +5,28 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.4.0 (2026-12-23)
+
+The city tells you when there is a new version, and updates itself with one button.
+
+**If you are updating**
+
+- This time by hand: close the city and run `npx rsc-city@latest`. From this version on, the button does it.
+
+**New**
+
+- When there is a new version, a card in the corner says what it brings. **Update** downloads it, waits for the agents you launched
+  from the city to finish and opens it at the same address. If it does not start, the version you had comes back.
+- The version number, next to the name of the city, opens that card: which version you have, whether it is the latest, and the
+  checkbox that turns the notice off.
+- `--no-updates` starts the city without that question.
+- A copy you cloned is not touched: the card gives you the command.
+
+**Good to know**
+
+- To know it, the city now asks npm which version is the latest, when you open the page and at most once a day. It sends nothing about you,
+  your projects or your agents. Until now it connected to nothing.
+
 ## v0.3.1 (2026-12-23)
 
 **Fixed**

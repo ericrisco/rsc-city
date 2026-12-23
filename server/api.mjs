@@ -5,6 +5,7 @@ import { brainGraph, noteDetail } from './brain.mjs';
 import { TOKEN, hiddenList, setTag } from './state.mjs';
 import { history, capabilities, send, stop, isRunning, markStopped, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
 
+import { version, updateInfo, updateAction } from './update.mjs';
 import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTasks, runQueues } from './tasks.mjs';
 
 export { TOKEN };
@@ -63,6 +64,7 @@ let timer = null;
 
 function withTasks(state) {
   for (const p of state.projects) { p.agents.forEach(markStopped); settleTasks(p.path, p.agents); runQueues(p.path, p.agents, pushTasks); p.tasks = tasksOf(p.path); }
+  state.version = version; // the page reloads if it belongs to another one
   return state;
 }
 // after touching the board: it shows at once, without waiting for the next read
@@ -81,6 +83,13 @@ async function refresh() {
   } catch (err) {
     console.error('[rsc-city] error reading agents:', err.message);
   }
+}
+
+// before handing over to a new version: nothing is left reading, and the pages reconnect to the other one
+export function hangUp() {
+  clearInterval(timer);
+  for (const res of clients) res.end();
+  clients.clear();
 }
 
 function ensureLoop() {
@@ -126,6 +135,11 @@ export async function handleApi(req, res) {
         } catch { /* we keep freemem */ }
       }
       json(res, 200, { server: process.memoryUsage().rss, free, total: os.totalmem() });
+      return true;
+    }
+    if (url.pathname === '/api/update') {
+      if (req.method !== 'POST') { json(res, 200, await updateInfo()); return true; }
+      try { json(res, 200, await updateAction((await body(req)).action)); } catch (e) { json(res, 409, { error: e.message }); }
       return true;
     }
     if (!last) last = withTasks(await collect());

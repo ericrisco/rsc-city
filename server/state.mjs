@@ -25,6 +25,10 @@ function save() {
 }
 
 export const saveState = save;
+// does the city ask npm whether there is a new version? Yes, until you turn it off
+export const asksForUpdates = () => state.updates !== false;
+export function askForUpdates(yes) { state.updates = yes; save(); }
+
 // boards: project folder → cards (tasks.mjs manages them)
 export const boards = () => state.boards;
 
