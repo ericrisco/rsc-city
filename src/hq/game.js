@@ -116,7 +116,7 @@ export function createGame({ W, L, r = Math.random, on = () => {} }) {
     p.charge = null; p.windup = 0;
     ball.x = p.x; ball.z = p.z; ball.y = 2.6 + p.jump;
     const good = r() < odds, off = good ? 0 : 0.34 + r() * 0.12, a = r() * 6.28;
-    fly(h.x + Math.cos(a) * off, RIM_Y + 0.12, h.z + Math.sin(a) * off, 0.55 + d * 0.055, { h: 1.4 + d * 0.16, kind: 'shot', good, by: p, pts: d > THREE_AT ? 3 : 2, hoop: hoops.indexOf(h) });
+    fly(h.x + Math.cos(a) * off, RIM_Y + 0.12, h.z + Math.sin(a) * off, 0.55 + d * 0.055, { h: 1.4 + d * 0.16, kind: 'shot', good, by: p, team: p.team, pts: d > THREE_AT ? 3 : 2, hoop: hoops.indexOf(h) });
     on('shot', { by: p, d });
   }
   function dunk(p) {
@@ -134,12 +134,12 @@ export function createGame({ W, L, r = Math.random, on = () => {} }) {
     to ||= list[Math.floor(r() * list.length)];
     p.charge = null; p.windup = 0;
     ball.y = 1.5;
-    fly(to.x, 1.4, to.z, 0.22 + dist(p, to) * 0.05, { h: 0.45, kind: 'pass', to, by: p });
+    fly(to.x, 1.4, to.z, 0.22 + dist(p, to) * 0.05, { h: 0.45, kind: 'pass', to, by: p, team: p.team });
     on('pass', { by: p, to });
     return true;
   }
   function basket(a) {
-    const real = players.includes(a.by), team = real ? a.by.team : 0;
+    const real = players.includes(a.by), team = a.team; // the one of the shot: whoever shot may have left, or changed side, meanwhile
     const pts = alone() ? 1 : a.pts;
     score[team] += pts;
     ball.x = hoops[a.hoop].x; ball.z = hoops[a.hoop].z; ball.y = RIM_Y - 0.2;
@@ -201,7 +201,7 @@ export function createGame({ W, L, r = Math.random, on = () => {} }) {
   function swipe(p, q, odds) {
     if (q.dunk) return false;
     if (time - q.gotAt < 0.7 || r() >= odds) { p.stun = 0.5; return false; } // just caught it: it still has it in both hands
-    give(p); q.stun = 0.5;
+    give(p); q.stun = 0.5; q.windup = 0;
     on('steal', { by: p, from: q });
     return true;
   }
@@ -281,7 +281,7 @@ export function createGame({ W, L, r = Math.random, on = () => {} }) {
       }
       if (state !== 'loose') chaser = null;
     }
-    const attack = holder ? holder.team : air?.by?.team ?? -1;
+    const attack = holder ? holder.team : air?.team ?? -1;
     for (const p of players) {
       p.stun = Math.max(0, p.stun - dt); p.stealCd = Math.max(0, p.stealCd - dt); p.swipe = Math.max(0, (p.swipe || 0) - dt);
       if (p.dunk) flyDunk(p, dt); else if (p.input) mine(p, dt); else theirs(p, dt, chaser, attack);
@@ -322,7 +322,7 @@ export function createGame({ W, L, r = Math.random, on = () => {} }) {
     if (was / d.dur < 0.72 && e >= 0.72 && !d.done) {
       d.done = true;
       const wall = holder === p && foes(p).find((q) => q.jump > 0.4 && dist(q, p) < (q.input ? 1.9 : 1.5));
-      if (wall && r() < 0.6) { drop(p, 1.6); ball.y = RIM_Y; on('block', { by: wall, on: p }); } else if (holder === p && r() < d.c * 0.5) { drop(p, 1.8); ball.y = RIM_Y; ball.vy = 4; on('miss', { by: p, hoop: d.hoop }); } else if (holder === p) basket({ by: p, pts: 2, dunk: true, hoop: d.hoop });
+      if (wall && r() < 0.6) { drop(p, 1.6); ball.y = RIM_Y; on('block', { by: wall, on: p }); } else if (holder === p && r() < d.c * 0.5) { drop(p, 1.8); ball.y = RIM_Y; ball.vy = 4; on('miss', { by: p, hoop: d.hoop }); } else if (holder === p) basket({ by: p, team: p.team, pts: 2, dunk: true, hoop: d.hoop });
     }
     if (e >= 1) { p.dunk = null; p.jv = -0.01; }
   }
@@ -335,7 +335,7 @@ export function createGame({ W, L, r = Math.random, on = () => {} }) {
     ball.y = a.y0 + (a.y1 - a.y0) * e + Math.sin(e * Math.PI) * a.h;
     // hands in the way: a block if it was going to the rim and they are in the air, a cut if it was a pass
     if (you()) for (const q of players) {
-      if (q.team === a.by?.team || a.tried.has(q) || dist(q, ball) > (a.kind === 'shot' ? 1.05 : 0.6) || ball.y > REACH + q.jump) continue;
+      if (q === a.by || q.team === a.team || a.tried.has(q) || dist(q, ball) > (a.kind === 'shot' ? 1.05 : 0.6) || ball.y > REACH + q.jump) continue;
       if (a.kind === 'shot' && (q.jump < 0.3 || e > 0.45)) continue;
       a.tried.add(q);
       if (r() > (a.kind === 'shot' ? (q.input ? 0.85 : 0.35) : 0.3)) continue;

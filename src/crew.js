@@ -64,6 +64,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
     const s = rec.spot;
     if (s) { if (s.cup) table.end(s); s.takenBy = null; if (s.cup) s.cup.visible = false; if (s.setStatus) { s.setStatus('idle'); s.setSubs([]); } }
     rec.spot = null;
+    speak(rec.id, ''); // what it was saying stays at the table
     getHQ().court.leave(rec.id);
   }
   function freeDesk(rec) {
@@ -276,8 +277,8 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
   function callPlayers({ even = true } = {}) {
     const on = [...people.values()].filter((p) => p.goal === 'court' && !p.person.dead);
     const rest = [...people.values()].filter((p) => p.goal === 'cafe' && free(p));
+    for (const p of on.sort((a, b) => b.moving - a.moving).splice(0, Math.max(0, on.length - 5))) go(p, 'cafe'); // six and you do not fit: first the ones still on their way
     let n = on.length;
-    if (n > 5) { go(on.sort((a, b) => b.moving - a.moving)[0], 'cafe'); n--; } // six and you do not fit
     while ((n < 3 || (even && n < 5 && n % 2 === 0)) && rest.length) { go(rest.shift(), 'court', { hurry: true }); n++; }
     return n;
   }
@@ -300,7 +301,8 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
       return rec ? rec.id : null;
     },
     gesture: (kind, person, seat) => table.start(kind, person, seat),
-    toCourt(ids) { for (const id of ids) { const rec = people.get(id); if (rec && free(rec) && rec.goal !== 'court') go(rec, 'court', { hurry: true }); } },
+    // whoever is free goes to the court; returns how many
+    toCourt(ids) { const list = ids.map((id) => people.get(id)).filter((rec) => rec && free(rec) && rec.goal !== 'court'); for (const rec of list) go(rec, 'court', { hurry: true }); return list.length; },
   };
   // what somebody says, over their head
   function speak(id, text) {

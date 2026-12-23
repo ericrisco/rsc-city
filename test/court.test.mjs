@@ -96,6 +96,18 @@ test('holding and letting go shoots: three from far, two from near', () => {
   }
 });
 
+test('a basket counts for the team that shot, also if whoever shot has left meanwhile', () => {
+  const { g, me, seen } = court(3, { you: true, r: () => 0.45 }), mate = g.players.find((p) => p !== me && p.team === YOU);
+  for (const p of g.players) if (p !== mate) { p.x = 6; p.z = 11; }
+  Object.assign(mate, { x: 0, z: g.hoops[0].z + 4 }); Object.assign(g.ball, { x: 0, z: mate.z, y: 0.3, vx: 0, vy: 0, vz: 0 });
+  g.step(DT); assert.equal(g.holder, mate);
+  run(g, 20, () => g.air?.kind !== 'shot');
+  assert.equal(g.air.by, mate);
+  const was = [...g.score]; g.leave(mate.id);
+  run(g, 3, () => !seen.some(([w]) => w === 'basket'));
+  assert.equal(g.score[THEM], was[THEM]); assert.ok(g.score[YOU] > was[YOU]);
+});
+
 test('running to the rim it is a dunk', () => {
   const { g, me, seen } = withBall(6, 0);
   Object.assign(me.input, { z: -1, sprint: true });
@@ -111,7 +123,7 @@ test('stealing needs to be near, and does not work on a ball just caught', () =>
   me.input.steal = true; g.step(DT); assert.equal(g.holder, q, 'from the other side of the court, no');
   me.stealCd = 0; me.stun = 0; me.x = q.x + 1; me.z = q.z; me.input.steal = true; g.step(DT); assert.equal(g.holder, q, 'it just caught it');
   run(g, 0.8, () => { me.x = q.x + 1; me.z = q.z; });
-  if (g.holder === q) { me.stealCd = 0; me.stun = 0; me.input.steal = true; g.step(DT); assert.equal(g.holder, me); }
+  if (g.holder === q) { me.stealCd = 0; me.stun = 0; q.windup = 0.3; me.input.steal = true; g.step(DT); assert.equal(g.holder, me); assert.equal(q.windup, 0); assert.notEqual(q.arms, 'shoot'); }
 });
 
 test('the first one to get there wins, and then another match starts', () => {
@@ -153,8 +165,8 @@ test('at the table: the cup goes up and comes back to its place, also if you get
 });
 
 test('what they tell you is in their session: no project, no title and no tasks, then nothing about them', () => {
-  const bare = smallTalk({});
-  assert.equal(bare.length, 2);
+  assert.equal(smallTalk({ status: 'idle' }).length, 2);
+  for (const status of ['working', 'help']) assert.deepEqual(smallTalk({ status }), [], 'whoever is busy does not say it has nothing to do');
   assert.ok(smallTalk({ title: 'Fix the login', status: 'done' })[0].includes('Fix the login'));
   assert.ok(!smallTalk({ title: 'Fix the login', status: 'working' }).some((l) => l.includes('Fix the login')), 'it does not say it finished what it did not');
   assert.ok(smallTalk({ title: 'x'.repeat(300), status: 'idle' })[0].length < 120);

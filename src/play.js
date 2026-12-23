@@ -368,7 +368,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     letGo(); player.vel.set(0, 0, 0); player.onGround = true;
     player.person.moveYaw = null; player.person.aiming = false; player.person.setAir?.(false);
     grab(false);
-    if (p.court ? hoops.enter(p.court) : cafe.sit(p.seat)) { hint(''); talkTo = boardBy = null; } else grab();
+    if (p.court ? hoops.enter(p.court) : cafe.sit(p.seat)) { hint(''); talkTo = boardBy = null; } else { grab(); hint(p.court ? say('The court is full: try again in a moment') : say('Somebody has just sat there'), 3, true); }
   }
   // you leave the court or stand up; the rest goes on without you
   function getUp() {
@@ -395,7 +395,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (hoops.on) { hoops.key(e.code); return; }
     if (e.code === 'KeyE') cafe.drink();
     if (e.code === 'KeyR') cafe.toast();
-    if (e.code === 'KeyB' && cafe.mates.length) { const n = cafe.challenge(); getUp(); hint(n > 1 ? say('{n} of them are on their way to the court. Go there and press <kbd>F</kbd>', { n }) : say('It is on its way to the court. Go there and press <kbd>F</kbd>'), 6, true); }
+    if (e.code === 'KeyB' && cafe.mates.length) { const n = cafe.challenge(); if (!n) { hint(say('Nobody at the table can play now: they have work'), 4); return; } getUp(); hint(n > 1 ? say('{n} of them are on their way to the court. Go there and press <kbd>F</kbd>', { n }) : say('It is on its way to the court. Go there and press <kbd>F</kbd>'), 6, true); }
     if (e.code === 'Enter') { const m = cafe.partner(); if (m) { e.preventDefault(); letGo(); onTalk?.(m.id); } }
   }
 

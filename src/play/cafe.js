@@ -14,7 +14,7 @@ export function smallTalk(a) {
   if (a.project && a.team === 1) out.push(say('In {p} I am on my own.', { p: a.project }));
   if (a.todo === 1) out.push(say('There is one task waiting on the board of {p}.', { p: a.project }));
   if (a.todo > 1) out.push(say('There are {n} tasks waiting on the board of {p}.', { n: a.todo, p: a.project }));
-  out.push(say('I have nothing on. Do you have something for me?'), say('Shall we go to the court?'));
+  if (a.status === 'done' || a.status === 'idle') out.push(say('I have nothing on. Do you have something for me?'), say('Shall we go to the court?'));
   return out;
 }
 
@@ -86,8 +86,7 @@ export function createCafe({ hud, sound, view, getPerson, getCrew, about, onDrin
   function challenge() {
     const crew = getCrew(), ids = mates().map((m) => m.id);
     for (const id of ids) crew.speak(id, '');
-    crew.you.toCourt(ids);
-    return ids.length;
+    return crew.you.toCourt(ids);
   }
 
   function update(dt, t, nameOf) {
@@ -104,8 +103,8 @@ export function createCafe({ hud, sound, view, getPerson, getCrew, about, onDrin
       if (m) {
         const lines = smallTalk(about(m.id) || {}), n = said_.get(m.id) || 0;
         said_.set(m.id, n + 1);
-        crew.speak(m.id, lines[n % lines.length]);
-        said = [m.id]; last = m.id;
+        last = m.id;
+        if (lines.length) { crew.speak(m.id, lines[n % lines.length]); said = [m.id]; }
       }
     }
     const who = list.find((m) => m.id === said?.[0]) || list[0];
