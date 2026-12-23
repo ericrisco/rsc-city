@@ -5,19 +5,22 @@ import { say, ts } from './i18n.js';
 import { timeAgo } from './kit.js';
 import './notices.css';
 
-export const shown = () => (innerHeight < 800 ? 2 : 3); // how many at once; the rest wait behind a button
+// how many at once, so that they press nothing below them; the rest wait behind a button
+export const shown = (playing, height) => 3 - (playing ? 1 : 0) - (height < 800 ? 1 : 0);
+const words = (agent) => agent.said || ts(agent.activity || '');
 const LIFE = 9000; // how long "finished" stays
 
 // what there is to tell when an agent goes from one state to another; null if nothing
 export function noticeOf(agent, was) {
   if (!was || was === agent.status) return null;
   if (agent.status !== 'help' && !(agent.status === 'done' && was === 'working')) return null;
-  return { id: agent.id, kind: agent.status, text: agent.said || ts(agent.activity || '') };
+  return { id: agent.id, kind: agent.status, text: words(agent) };
 }
 // which ones are seen: the ones that need you go first, and then the newest
 export function order(list) { return [...list].sort((a, b) => (b.kind === 'help') - (a.kind === 'help') || b.at - a.at); }
 
-export function createNotices({ onOpen, now = () => Date.now() }) {
+// covered(): a window is open over them, so you are not seeing them
+export function createNotices({ onOpen, covered = () => false, now = () => Date.now() }) {
   const box = document.createElement('section');
   box.className = 'notices';
   box.setAttribute('aria-label', say('Messages from your agents'));
@@ -47,8 +50,8 @@ export function createNotices({ onOpen, now = () => Date.now() }) {
     return el;
   }
   function draw() {
-    const sorted = order(all.values()), SHOWN = shown();
-    if (sorted.length <= SHOWN) open = false;
+    const playing = document.body.classList.contains('playing'), sorted = order(all.values()), SHOWN = shown(playing, innerHeight);
+    if (sorted.length <= SHOWN || playing) open = false;
     const were = new Map(sorted.filter((n) => n.el.offsetParent).map((n) => [n, n.el.offsetTop]));
     // only the ones that change place are touched: putting one back in the page would make it come in again
     const next = (el) => { while (el?.classList.contains('out')) el = el.nextElementSibling; return el || null; };
@@ -69,7 +72,7 @@ export function createNotices({ onOpen, now = () => Date.now() }) {
   }
   addEventListener('resize', draw);
   function tick() {
-    if (document.hidden) return; // you have not seen them yet
+    if (document.hidden || covered()) return; // you have not seen them yet
     let gone = false;
     for (const n of [...all.values()]) if (n.kind === 'done' && !over && !n.el.hidden && (n.left -= 500) <= 0) { drop(n); gone = true; }
     if (gone) draw(); else for (const n of all.values()) { const t = timeAgo(now() - n.at), e = n.el.querySelector('time'); if (e.textContent !== t) e.textContent = t; }
@@ -92,12 +95,16 @@ export function createNotices({ onOpen, now = () => Date.now() }) {
     draw();
   }
   return {
-    push, clear,
-    // what no longer needs you goes: you answered it, it went back to work or it is no longer in the HQ
+    push, clear, draw,
+    // what no longer needs you goes: you answered it, it went back to work or it is no longer in the HQ. And what stays
+    // says the latest: between two reads it may have got your answer and asked something else
     sync(agents) {
-      const by = new Map(agents.map((a) => [a.id, a.status]));
+      const by = new Map(agents.map((a) => [a.id, a]));
       let gone = false;
-      for (const n of [...all.values()]) { const s = by.get(n.id); if (s === undefined || s === 'working' || (n.kind === 'help' && s !== 'help')) { drop(n); gone = true; } }
+      for (const n of [...all.values()]) {
+        const a = by.get(n.id);
+        if (!a || a.status === 'working' || (n.kind === 'help' && a.status !== 'help')) { drop(n); gone = true; } else if (a.status === n.kind && words(a) !== n.text) { n.text = words(a); n.at = now(); n.left = LIFE; n.el.querySelector('.ntext').textContent = n.text; gone = true; }
+      }
       if (gone) draw();
     },
     get size() { return all.size; },

@@ -192,7 +192,7 @@ const ui = createUI({
   demo: DEMO,
 });
 
-const notices = createNotices({ onOpen: (id) => openAgent(id) });
+const notices = createNotices({ onOpen: (id) => openAgent(id), covered: () => modalOpen() || !!document.querySelector('.killback, .cz-back') });
 const update = createUpdate({ button: ui.version, toast: (t, k) => ui.toast(t, k), demo: DEMO });
 
 // ---------- play mode ----------
@@ -633,12 +633,6 @@ function reconcile(state, firstLoad) {
     if (openId) enterZone(openId);
   }
   // notices: who has just asked for help or finished
-  for (const p of projects) for (const a of p.agents) {
-    const n = !firstLoad && noticeOf(a, crew.people.get(a.id)?.agent.status);
-    if (!n || chatOf() === a.id) continue; // you are already reading it
-    const zone = zones.get(p.id)?.zone;
-    notices.push({ ...n, project: p.name, who: `${agentName(a.id)}${a.tag ? ` (${a.tag})` : ''}`, color: zone ? '#' + new THREE.Color(zone.accent).getHexString() : '' });
-  }
   notices.sync(projects.flatMap((p) => p.agents));
   // those of a newly arrived project wait until its zone exists
   crew.sync(projects.filter((p) => zones.has(p.id)), { first: firstLoad, frozen: killing });
@@ -973,12 +967,25 @@ function frame() {
 
 // ---------- data ----------
 let first = true;
+// who has just asked for help or finished. It compares what the server says with what it said before, and not with what is
+// seen in the HQ: that also carries what you have just done, and an old message would look new
+const lastStatus = new Map();
+function tell(state) {
+  for (const p of state.projects) for (const a of p.agents) {
+    const n = noticeOf(a, lastStatus.get(a.id));
+    lastStatus.set(a.id, a.status);
+    if (!n || chatOf() === a.id || hiddenProjects.has(p.id) || deleted.has(a.id)) continue; // with its chat open, you are already reading it
+    const zone = zones.get(p.id)?.zone;
+    notices.push({ ...n, project: p.name, who: `${agentName(a.id)}${a.tag ? ` (${a.tag})` : ''}`, color: zone ? '#' + new THREE.Color(zone.accent).getHexString() : '' });
+  }
+}
 function onState(state) {
   update.seen(state.version);
   lastRaw = state;
   for (const [id, until] of summoned) if (until < Date.now()) summoned.delete(id);
   state = applyOverrides(state);
   lastState = state;
+  tell(lastRaw);
   reconcile(state, first);
   if (first) {
     setInterval(applyDaylight, 60_000);
@@ -1000,8 +1007,8 @@ play = createPlay({
   scene, renderPass, labels: labels.domElement, backdrop, orthoCamera: camera, T,
   renderer, bloom, hemi, rim, sun, // the Wasteland changes exposure, bloom and lights (and gives them back on return)
   getCity: () => city, getHQ: () => hq, isBlocked: () => modalOpen() || !!document.querySelector('.tagpop'),
-  onStart: () => { controls.enabled = false; city?.life?.setPlay(true); hq?.setCut(null); hq?.setRoof(false); if (lastState) updateTags(lastState.projects); },
-  onStop: () => { controls.enabled = true; city?.life?.setPlay(false); hq?.setCut(azIndex); hq?.setRoof(true); placeCamera(); if (lastState) updateTags(lastState.projects); },
+  onStart: () => { controls.enabled = false; queueMicrotask(() => notices.draw()); city?.life?.setPlay(true); hq?.setCut(null); hq?.setRoof(false); if (lastState) updateTags(lastState.projects); },
+  onStop: () => { controls.enabled = true; notices.draw(); city?.life?.setPlay(false); hq?.setCut(azIndex); hq?.setRoof(true); placeCamera(); if (lastState) updateTags(lastState.projects); },
   getAgents: playAgents, getCrew: () => crew, aboutAgent,
   onTalk: (id) => openAgent(id),
   onBoard: (id) => openBoard(id),

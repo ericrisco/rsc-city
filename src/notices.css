@@ -1,5 +1,6 @@
-/* what your agents tell you: at the top right, under the buttons of that corner, which stay within reach */
-.notices { position: fixed; top: 246px; right: 18px; z-index: 30; width: 380px; max-width: calc(100vw - 36px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; font-family: 'Inter', system-ui, sans-serif; transition: right .45s cubic-bezier(.2, .8, .2, 1), top .45s cubic-bezier(.2, .8, .2, 1); }
+/* what your agents tell you: at the top right, under the buttons of that corner, which stay within reach.
+   Windows and the card of a new version go over them */
+.notices { position: fixed; top: 246px; right: 18px; z-index: 5; width: 380px; max-width: calc(100vw - 36px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; font-family: 'Inter', system-ui, sans-serif; transition: right .45s cubic-bezier(.2, .8, .2, 1), top .45s cubic-bezier(.2, .8, .2, 1); }
 .nlist { position: relative; display: flex; flex-direction: column; gap: 10px; }
 .notices.open .nlist { max-height: calc(100vh - 430px); min-height: 280px; overflow: auto; pointer-events: auto; border-radius: 18px; }
 .notice { position: relative; flex: none; pointer-events: auto; border-radius: 18px; color: #f3f6ff; background: rgba(36, 42, 60, .84); backdrop-filter: blur(26px) saturate(1.5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .13), 0 14px 38px -10px rgba(0, 0, 0, .6); animation: nin .42s cubic-bezier(.2, .9, .25, 1); }
@@ -32,7 +33,7 @@ body:has(.mempanel.open):not(.inside, .playing) .notices { right: 250px; }
 /* in the game, under your life; the pointer that aims does not press them */
 body.playing .notices { top: 176px; width: 340px; right: 18px; }
 body.playing.wasteland .notices { top: 312px; }
-body.playing .notice:nth-child(n + 3), body.playing .nmore { display: none; }
-body:is(.aiming, .balling) .notices, body:is(.aiming, .balling) .notice { pointer-events: none; }
+body.playing .nmore { display: none; }
+body:is(.aiming, .balling) .notices :is(.nlist, .notice) { pointer-events: none; }
 @media (max-width: 900px) { body.inside .notices { right: 18px; } }
 @media (prefers-reduced-motion: reduce) { .notice { animation: none; } .notice.out { transform: none; } .notices { transition: none; } }
