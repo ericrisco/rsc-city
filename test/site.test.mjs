@@ -87,6 +87,7 @@ test('a release publishes the version and then the site; by hand, only the site'
   const jobs = Object.fromEntries(y.slice(y.indexOf('\njobs:')).split(/\n(?= {2}[\w-]+:)/).slice(1).map((j) => [j.match(/^ {2}([\w-]+):/)[1], j]));
   assert.match(y, /\non:\n {2}release:\n {4}types: \[published\]\n {2}workflow_dispatch:\npermissions: \{ contents: read \}\n/);
   assert.deepEqual(Object.keys(jobs), ['build', 'npm', 'site']);
+  assert.deepEqual(all(y, /\bconcurrency: (.+)/g), ['{ group: release, cancel-in-progress: false, queue: max }'], 'in order, and a version that waits is never cancelled');
   // whatever runs next to id-token can publish: the dependencies and the tests run without it
   assert.deepEqual(Object.keys(jobs).filter((j) => /permissions:/.test(jobs[j])), ['npm', 'site']);
   assert.deepEqual(all(jobs.npm + '\n' + jobs.site, /\brun: (.+)/g), ['npx -y npm@11.21.3 publish ./package/*.tgz --access public']);
@@ -95,7 +96,7 @@ test('a release publishes the version and then the site; by hand, only the site'
   assert.match(jobs.npm, /\n {4}if: github\.event_name == 'release'\n/);
   assert.match(jobs.npm, /\n {4}environment: npm\n/);
   for (const c of ['npm ci', 'npm test', 'npm run site', `test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"`]) assert.ok(jobs.build.includes(`run: ${c}\n`), c);
-  assert.doesNotMatch(jobs.build, /run: npm test\n {8}if:/);
+  assert.deepEqual(all(jobs.build, /\bif: (.+)/g), ["github.event_name == 'release'"]);
   assert.doesNotMatch(y, /continue-on-error|\bsecrets\b|NODE_AUTH_TOKEN/);
   assert.deepEqual(all(y, /uses: (\S+)/g).filter((u) => !/@[0-9a-f]{40}$/.test(u)), [], 'actions by their exact commit');
 });
