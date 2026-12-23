@@ -82,17 +82,20 @@ test('the demo of the site works inside a folder, and both pages lead to it', ()
 });
 
 test('a release publishes the version and then the site; by hand, only the site', () => {
-  const y = read('.github/workflows/release.yml');
-  const jobs = Object.fromEntries(y.slice(y.indexOf('\njobs:')).split(/\n(?= {2}\w+:)/).slice(1).map((j) => [j.match(/^ {2}(\w+):/)[1], j]));
-  assert.deepEqual(all(y.slice(y.indexOf('\non:'), y.indexOf('\npermissions:')), /^ {2}(\w+):/gm), ['release', 'workflow_dispatch']);
+  // without comments, which GitHub ignores: a commented-out step does not count and a remark breaks nothing
+  const y = read('.github/workflows/release.yml').replace(/(^|\s)#.*$/gm, '$1').replace(/[ \t]+$/gm, '');
+  const jobs = Object.fromEntries(y.slice(y.indexOf('\njobs:')).split(/\n(?= {2}[\w-]+:)/).slice(1).map((j) => [j.match(/^ {2}([\w-]+):/)[1], j]));
+  assert.match(y, /\non:\n {2}release:\n {4}types: \[published\]\n {2}workflow_dispatch:\npermissions: \{ contents: read \}\n/);
   assert.deepEqual(Object.keys(jobs), ['build', 'npm', 'site']);
-  assert.match(y, /\npermissions: \{ contents: read \}\n/);
   // whatever runs next to id-token can publish: the dependencies and the tests run without it
-  assert.deepEqual(Object.keys(jobs).filter((j) => jobs[j].includes('id-token: write')), ['npm', 'site']);
-  assert.deepEqual(all(jobs.npm + '\n' + jobs.site, /- run: (.+)/g), ['npx -y npm@11.21.3 publish ./*.tgz --access public']);
+  assert.deepEqual(Object.keys(jobs).filter((j) => /permissions:/.test(jobs[j])), ['npm', 'site']);
+  assert.deepEqual(all(jobs.npm + '\n' + jobs.site, /\brun: (.+)/g), ['npx -y npm@11.21.3 publish ./package/*.tgz --access public']);
+  assert.match(jobs.npm, /with: \{ name: package, path: package \}/, 'npx would run an npm that came in the package');
+  assert.match(jobs.npm, /\n {4}needs: build\n/);
   assert.match(jobs.npm, /\n {4}if: github\.event_name == 'release'\n/);
   assert.match(jobs.npm, /\n {4}environment: npm\n/);
-  for (const c of ['npm ci', 'npm test', 'npm run site']) assert.ok(jobs.build.includes(`- run: ${c}\n`), c);
-  assert.doesNotMatch(y, /secrets\.|NODE_AUTH_TOKEN/);
+  for (const c of ['npm ci', 'npm test', 'npm run site', `test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"`]) assert.ok(jobs.build.includes(`run: ${c}\n`), c);
+  assert.doesNotMatch(jobs.build, /run: npm test\n {8}if:/);
+  assert.doesNotMatch(y, /continue-on-error|\bsecrets\b|NODE_AUTH_TOKEN/);
   assert.deepEqual(all(y, /uses: (\S+)/g).filter((u) => !/@[0-9a-f]{40}$/.test(u)), [], 'actions by their exact commit');
 });
