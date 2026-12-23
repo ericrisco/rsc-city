@@ -174,7 +174,7 @@ export default {
     'It is not looking for new versions.': 'No está buscando versiones nuevas.',
     'It was started with --no-updates: it does not look for new versions.': 'Se abrió con --no-updates: no busca versiones nuevas.',
     'Tell me when there is a new version': 'Avísame cuando haya una versión nueva',
-    'The city asks npm once a day which one is the latest. It sends nothing about you or your agents.': 'La ciudad pregunta a npm una vez al día cuál es la última. No envía nada sobre ti ni sobre tus agentes.',
+    'The city asks npm which one is the latest when it starts and once a day. It sends nothing about you or your agents.': 'La ciudad pregunta a npm cuál es la última al arrancar y una vez al día. No envía nada sobre ti ni sobre tus agentes.',
     'The city is now version {v}': 'La ciudad ya es la versión {v}',
 
     // mem.js
@@ -562,6 +562,7 @@ export default {
     // a new version
     'There is no newer version': 'No hay ninguna versión más nueva',
     'This copy is not updated from here': 'Esta copia no se actualiza desde aquí',
+    'Node.js is no longer where it was. Close the city and open it again.': 'Node.js ya no está donde estaba. Cierra la ciudad y vuelve a abrirla.',
     'Could not download it. Nothing has changed.': 'No se ha podido descargar. No ha cambiado nada.',
 
     // the board

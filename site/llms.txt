@@ -36,10 +36,10 @@ installed globally.
   to count lines and, if they use rsc-harness, to draw the wiki in `02-DOCS/`. When a chat is opened, also the
   names and descriptions of the skills, plugins and MCP servers, from `~/.claude`, `~/.claude.json`, `~/.codex` and
   `.mcp.json`. It never shows or sends the keys those files may hold.
-- Writes: `~/.rsc-city` (tags, boards, trash). Deleting a session moves its file there. It changes nothing in the
+- Writes: `~/.rsc-city` (tags, boards, trash, and whether the notice of new versions is off). Deleting a session moves its file there. It changes nothing in the
   settings of Claude Code or Codex.
 - Listens: only on 127.0.0.1. There is no option to open it to the network.
-- Sends: nothing about the person, the projects or the agents. While the page is open it asks the npm registry, at most once a day,
+- Sends: nothing about the person, the projects or the agents. It asks the npm registry, when it starts and then once a day,
   which version of `rsc-city` is the latest; `--no-updates` or a checkbox in the page turns that off. Messages the person writes to an agent go through their own `claude` or `codex`.
 - Messages sent from the city do not show live in a terminal or editor window that is already open on
   that session. They show when the session is opened again.

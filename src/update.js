@@ -26,6 +26,7 @@ export function createUpdate({ button, toast, demo }) {
   let problem = '';
   let shown = '', timer = 0;
 
+  const changing = () => ['downloading', 'waiting'].includes(info?.phase);
   const command = () => (info?.kind === 'clone' ? 'git pull && npm ci && npm run build' : 'npx rsc-city@latest');
   const later = () => localStorage.getItem(LATER) === info?.latest;
   const btn = (act, text, cls = '') => `<button class="btn ${cls}" data-do="${act}">${text}</button>`;
@@ -35,7 +36,7 @@ export function createUpdate({ button, toast, demo }) {
     const v = info?.latest || going?.to;
     if (lostAt) {
       if (Date.now() - lostAt > GIVE_UP) return { title: say('The city does not answer'), body: byHand(say('Open it again from a terminal:')), buttons: '' };
-      return { title: say('Starting version {v}…', { v: esc(going.to) }), spin: true, body: `<p>${say('This page will reload by itself.')}</p>`, buttons: '' };
+      return { title: say('Starting version {v}…', { v: esc(v) }), spin: true, body: `<p>${say('This page will reload by itself.')}</p>`, buttons: '' };
     }
     if (info?.phase === 'downloading') return { title: say('Downloading version {v}…', { v: esc(v) }), spin: true, body: `<p>${say('The city stays open meanwhile.')}</p>`, buttons: btn('cancel', say('Cancel')) };
     if (info?.phase === 'waiting') return {
@@ -60,7 +61,7 @@ export function createUpdate({ button, toast, demo }) {
   }
 
   function paint() {
-    const busy = lostAt || ['downloading', 'waiting'].includes(info?.phase);
+    const busy = lostAt || changing();
     const show = opened || busy || !!problem || (!!info?.newer && !later());
     el.hidden = !show;
     button.setAttribute('aria-expanded', show);
@@ -68,7 +69,7 @@ export function createUpdate({ button, toast, demo }) {
     button.title = info?.newer ? say('Version {v} is out', { v: info.latest }) : say('City version');
     if (!show) { shown = ''; el.innerHTML = ''; return; }
     const c = content();
-    const ask = demo || !info || info.locked || busy ? '' : `<label class="updask"><input type="checkbox" ${info.on ? 'checked' : ''}><span>${say('Tell me when there is a new version')}<small>${say('The city asks npm once a day which one is the latest. It sends nothing about you or your agents.')}</small></span></label>`;
+    const ask = demo || !info || info.locked || busy ? '' : `<label class="updask"><input type="checkbox" ${info.on ? 'checked' : ''}><span>${say('Tell me when there is a new version')}<small>${say('The city asks npm which one is the latest when it starts and once a day. It sends nothing about you or your agents.')}</small></span></label>`;
     const html = `
       <header>${icon(c.spin ? 'spin' : 'update', { size: 20, cls: c.spin ? 'spin' : '' })}<h2>${c.title}</h2>${busy ? '' : `<button class="x" data-do="close" aria-label="${say('Close')}">${icon('x', { size: 18 })}</button>`}</header>
       ${c.body}
@@ -82,26 +83,30 @@ export function createUpdate({ button, toast, demo }) {
     if (had) (el.querySelector(`[data-do="${had}"]`) || el.querySelector('button'))?.focus();
   }
 
-  function reload(done) {
-    if (sessionStorage.getItem('rsc-reloaded') === info?.version) return; // once: a page built from another version would never end
-    sessionStorage.setItem('rsc-reloaded', info.version);
-    if (done) sessionStorage.setItem(DONE, info.version);
+  // the page has to be the one of the version that answers
+  function reload(version, done) {
+    if (version === pkg.version) { sessionStorage.removeItem('rsc-reloaded'); return false; }
+    if (sessionStorage.getItem('rsc-reloaded') === version) return false; // once: a page built from another version would never end
+    sessionStorage.setItem('rsc-reloaded', version);
+    if (done) sessionStorage.setItem(DONE, version);
     location.reload();
+    return true;
   }
 
   async function look(action) {
     clearTimeout(timer);
     try {
       info = await (await api('/api/update', action && { action })).json();
-      if (going && info.version !== pkg.version) { reload(true); return; }
+      if (reload(info.version, !!going)) return;
+      if (going?.to === info.version) going = null;
       if (going && info.started !== going.started) { problem = say('Version {v} did not start, so you are back in {old}.', { v: going.to, old: info.version }); going = null; }
       if (going && info.phase === 'idle') { problem = ts(info.error); going = null; }
       lostAt = 0;
     } catch (err) {
-      if (action) { problem = err.message; going = null; } else if (going) lostAt ||= Date.now();
+      if (action) { problem = err.message; going = null; } else if (going || changing()) lostAt ||= Date.now();
     }
     paint();
-    timer = setTimeout(look, going ? 700 : el.hidden ? HOUR : 5000);
+    timer = setTimeout(look, going || lostAt || changing() ? 700 : el.hidden ? HOUR : 5000);
   }
 
   button.addEventListener('click', () => {
@@ -132,12 +137,11 @@ export function createUpdate({ button, toast, demo }) {
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !going) { e.stopPropagation(); close(); } });
 
   if (!demo) look();
-  // the city changed version, from here or from another window: the page has to be the one of that version
   return {
     seen(version) {
       if (sessionStorage.getItem(DONE) === pkg.version) toast(say('The city is now version {v}', { v: pkg.version }), 'done');
       sessionStorage.removeItem(DONE);
-      if (version && version !== pkg.version && !going) { info = { ...info, version }; reload(false); }
+      if (version && !going) reload(version, false);
     },
   };
 }

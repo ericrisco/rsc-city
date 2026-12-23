@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { exec, spawn } from 'node:child_process';
 import { handleApi, injectToken, admit, plain, failed, hangUp } from './api.mjs';
 import { stopAll } from './agents.mjs';
-import { version, onHandOver } from './update.mjs';
+import { leaveState } from './state.mjs';
+import { version, onHandOver, stopUpdate } from './update.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(here, '..', 'dist');
@@ -60,6 +61,9 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 const server = http.createServer((req, res) => { serve(req, res).catch((err) => failed(res, err)); });
 
+// no other site can put the page inside its own and take your clicks
+const ALONE = { 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" };
+
 async function serve(req, res) {
   if (!admit(req, res)) return;
   if (await handleApi(req, res)) return;
@@ -68,7 +72,7 @@ async function serve(req, res) {
   if (file !== DIST && !file.startsWith(DIST + path.sep)) { plain(res, 403, 'Outside the city'); return; }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
   if (file.endsWith('index.html')) {
-    res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
+    res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store', ...ALONE });
     res.end(injectToken(fs.readFileSync(file, 'utf8')));
     return;
   }
@@ -81,7 +85,7 @@ async function serve(req, res) {
 // the new version and, if that one does not get to open, the one there was. A later change goes through the same guardian.
 const guarded = !!process.send && process.env.RSC_CITY_GUARDED === '1'; // is this one already under it?
 delete process.env.RSC_CITY_GUARDED; // the agents launched from here do not inherit it
-const START_MS = 30_000;
+const START_MS = Number(process.env.RSC_CITY_START_MS || 30_000);
 let city = null, leaving = false;
 
 function guard(entry, before) {
@@ -102,9 +106,10 @@ function guard(entry, before) {
   city.on('error', () => ended(1));
 }
 onHandOver((entry) => {
+  leaveState();
+  hangUp();
   stopAll();
   if (guarded) { process.send({ changeTo: entry }, () => process.exit(0)); return; }
-  hangUp();
   server.close();
   server.closeAllConnections?.();
   guard(entry, fileURLToPath(import.meta.url));
@@ -113,6 +118,7 @@ onHandOver((entry) => {
 function leave(signal) {
   leaving = true;
   if (city) { city.kill(signal); return; }
+  stopUpdate();
   stopAll();
   process.exit(0);
 }

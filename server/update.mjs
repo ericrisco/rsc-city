@@ -1,5 +1,5 @@
 // New versions: asks npm which one is the last, and changes to it only when you press the button.
-// npm gets that question and nothing else. It can be turned off, in the page or with --no-updates.
+// It can be turned off, in the page or with --no-updates.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -54,17 +54,29 @@ export async function updateInfo() {
 
 // ---------- changing ----------
 let phase = 'idle'; // → downloading → waiting (for the agents launched from here) → the other version
-let error = '', now = false, timer = null, turn = 0;
+let error = '', now = false, timer = null, turn = 0, npx = null;
 let handOver = null;
 export const onHandOver = (fn) => { handOver = fn; }; // index.mjs knows how to close and start the other one
 
+export function stopUpdate() {
+  turn++; // whatever was going on is left behind
+  clearInterval(timer);
+  phase = 'idle'; now = false;
+  if (!npx) return;
+  if (process.platform === 'win32') spawn('taskkill', ['/pid', String(npx.pid), '/T', '/F'], { stdio: 'ignore' }).on('error', () => {});
+  else npx.kill();
+  npx = null;
+}
+
 export async function updateAction(action) {
   error = '';
-  if (action === 'on' || action === 'off') { askForUpdates(action === 'on'); if (action === 'on') next = 0; }
-  if (action === 'cancel') { turn++; clearInterval(timer); phase = 'idle'; now = false; }
+  if (action === 'on') { askForUpdates(true); next = 0; }
+  if (action === 'off') askForUpdates(false);
+  if (action === 'off' || action === 'cancel') stopUpdate();
   if (action === 'start' || action === 'now') {
     if (!available()) throw new Error('There is no newer version');
     if (kind !== 'npx' || !handOver) throw new Error('This copy is not updated from here');
+    if (!fs.existsSync(process.execPath)) throw new Error('Node.js is no longer where it was. Close the city and open it again.');
     now = action === 'now';
     if (phase === 'idle') change(latest.version);
   }
@@ -76,8 +88,9 @@ async function change(to) {
   let entry;
   phase = 'downloading';
   try { entry = await download(to); } catch (err) {
+    if (mine !== turn) return;
     console.error(`[rsc-city] could not download version ${to}: ${err.message}`);
-    if (mine === turn) { phase = 'idle'; error = 'Could not download it. Nothing has changed.'; }
+    phase = 'idle'; error = 'Could not download it. Nothing has changed.';
     return;
   }
   if (mine !== turn) return;
@@ -95,12 +108,14 @@ async function change(to) {
 function download(to) {
   return new Promise((ok, ko) => {
     fs.mkdirSync(HOME_DIR, { recursive: true }); // from a folder of its own: a project may have its own npm settings
-    const args = ['-y', '--ignore-scripts', '--no-audit', `--registry=${REGISTRY}`, `rsc-city@${to}`, '--where'];
+    const args = ['-y', '--ignore-scripts', '--no-audit', '--no-update-notifier', `--registry=${REGISTRY}`, `rsc-city@${to}`, '--where'];
     const child = spawn('npx', args, { cwd: HOME_DIR, env: cleanEnv(), stdio: ['ignore', 'pipe', 'ignore'], shell: process.platform === 'win32', timeout: 180_000 });
+    npx = child;
     let out = '';
     child.stdout?.on('data', (c) => { out += c; });
     child.on('error', ko);
     child.on('close', (code) => {
+      if (npx === child) npx = null;
       try {
         if (code) throw new Error(`npx ended with code ${code}`);
         const it = JSON.parse(out.trim().split('\n').at(-1));

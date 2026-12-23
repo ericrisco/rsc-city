@@ -384,6 +384,7 @@ el chat.
 | :--- | :--- |
 | `~/.rsc-city/state.json` | Etiquetas, tablones, agentes escondidos y datos de las últimas 300 sesiones con las que hablaste desde la ciudad |
 | `~/.rsc-city/trash/` | Las sesiones de los agentes borrados. Las que borraste con una versión anterior siguen en `~/.rsc-city/papelera/` |
+| `~/.rsc-city/no-updates` | Solo si apagaste el aviso de versiones nuevas |
 | Tu navegador | Tus preferencias |
 
 En tus proyectos no escribe nada. Escriben los agentes, cuando tú les mandas algo.
@@ -409,10 +410,12 @@ Desde la ciudad se dan órdenes a agentes que pueden tocar tu código. Por eso n
   navegador no puede leerla.
 - **Un agente solo se lanza dentro de un proyecto que la ciudad ya conoce** por los registros, nunca en una carpeta cualquiera.
 - **El texto de los agentes y de las notas no puede ejecutar nada** en la página. Hay una prueba con textos trucados.
-- **A npm le pregunta una sola cosa: cuál es la última versión de `rsc-city`.** Lo hace al abrir la página y como mucho una vez al día.
-  npm ve tu dirección, como cuando ejecutas `npx`, y nada sobre ti, tus proyectos o tus agentes. Se apaga en la página, o
-  arrancando con `--no-updates`.
+- **A npm le pregunta una sola cosa: cuál es la última versión de `rsc-city`.** Lo hace cada vez que la arrancas y
+  luego una vez al día, o cada hora mientras npm no conteste. npm ve tu dirección, y nada sobre ti, tus proyectos o tus agentes. Se
+  apaga en la página, o arrancando con `--no-updates`.
 - **Solo se actualiza cuando pulsas el botón,** a la versión que npm da como última, y sin ejecutar scripts de instalación.
+  Ejecuta `npx` por ti, así que npm ve lo mismo que cuando lo escribes tú: tu dirección, tus versiones de npm, Node y sistema, y tu
+  cuenta de npm si has iniciado sesión.
 
 Lo que conviene saber:
 

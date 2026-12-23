@@ -385,6 +385,7 @@ see it in the chat.
 | :--- | :--- |
 | `~/.rsc-city/state.json` | Tags, boards, hidden agents and data from the last 300 sessions you talked to from the city |
 | `~/.rsc-city/trash/` | The sessions of deleted agents. Those deleted with an earlier version are still in `~/.rsc-city/papelera/` |
+| `~/.rsc-city/no-updates` | Only if you turned off the notice of new versions |
 | Your browser | Your preferences |
 
 It writes nothing in your projects. The agents do, when you send them something.
@@ -411,10 +412,12 @@ From the city you give orders to agents that can touch your code. That is why it
   open in your browser cannot read it.
 - **An agent is only launched inside a project the city already knows** from the logs, never in just any folder.
 - **The text of agents and notes cannot run anything** in the page. There is a test with crafted texts.
-- **It asks npm one thing: which is the latest version of `rsc-city`.** It does so when you open the page and at most once a day.
-  npm sees your address, as when you run `npx`, and nothing about you, your projects or your agents. Turn it off in the page, or
-  start with `--no-updates`.
+- **It asks npm one thing: which is the latest version of `rsc-city`.** It does so each time you start it and
+  then once a day, or every hour while npm does not answer. npm sees your address, and nothing about you, your projects or your
+  agents. Turn it off in the page, or start with `--no-updates`.
 - **It only updates when you press the button,** to the version npm says is the latest, and without running install scripts.
+  It runs `npx` for you, so npm sees the same as when you type it: your address, your versions of npm, Node and system, and your npm
+  account if you are logged in.
 
 Worth knowing:
 

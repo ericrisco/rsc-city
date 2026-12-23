@@ -24,8 +24,12 @@ The city tells you when there is a new version, and updates itself with one butt
 
 **Good to know**
 
-- To know it, the city now asks npm which version is the latest, when you open the page and at most once a day. It sends nothing about you,
+- To know it, the city now asks npm which version is the latest, when it starts and then once a day. It sends nothing about you,
   your projects or your agents. Until now it connected to nothing.
+
+**Fixed**
+
+- Another website can no longer put the page of the city inside its own and take your clicks.
 
 ## v0.3.1 (2026-12-23)
 

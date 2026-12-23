@@ -47,16 +47,16 @@ function ask(port, url, { method = 'GET', headers = {}, body } = {}) {
 }
 
 // `npx` answers what the script says; `claude` works until it is stopped
-async function open(entry, { npx = 'exit 1', args = [], name = String(running.length) } = {}) {
+async function open(entry, { npx = 'exit 1', claude = 'exec /bin/sleep 60', env = {}, args = [], name = String(running.length) } = {}) {
   const dir = (d) => { const p = path.join(tmp, name, d); fs.mkdirSync(p, { recursive: true }); return p; };
   const bin = dir('bin');
   fs.writeFileSync(path.join(bin, 'npx'), `#!/bin/sh\necho "$@" >> '${tmp}/${name}/npx.log'\n${npx}\n`, { mode: 0o755 });
-  fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\nexec /bin/sleep 60\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\n${claude}\n`, { mode: 0o755 });
   const logs = path.join(dir('claude'), 'p'); fs.mkdirSync(logs, { recursive: true });
   fs.writeFileSync(path.join(logs, 's.jsonl'), JSON.stringify({ type: 'assistant', cwd: project, timestamp: new Date().toISOString(), message: { role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text: 'Ready' }] } }) + '\n');
   const port = await freePort();
   const child = spawn(process.execPath, [entry, '--port', String(port), '--no-open', ...args], {
-    env: { ...process.env, PATH: bin, RSC_CITY_CLAUDE_DIR: path.join(tmp, name, 'claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'), RSC_CITY_REGISTRY: `http://127.0.0.1:${registry.address().port}` },
+    env: { ...process.env, ...env, PATH: bin, RSC_CITY_CLAUDE_DIR: path.join(tmp, name, 'claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'), RSC_CITY_REGISTRY: `http://127.0.0.1:${registry.address().port}` },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   running.push(child);
@@ -64,9 +64,11 @@ async function open(entry, { npx = 'exit 1', args = [], name = String(running.le
   const token = async () => (await ask(port, '/')).text.match(/RSC_TOKEN="(\w+)"/)?.[1];
   const api = async (url, body) => JSON.parse((await ask(port, url, { method: body ? 'POST' : 'GET', headers: { 'x-rsc-token': await token() }, body: body && JSON.stringify(body) })).text);
   await until('the city opens', token);
-  return { port, child, api, out: () => out, info: () => api('/api/update'), act: (action) => api('/api/update', { action }), npxLog: () => { try { return fs.readFileSync(`${tmp}/${name}/npx.log`, 'utf8'); } catch { return ''; } } };
+  return { port, child, api, home: dir('home'), out: () => out, info: () => api('/api/update'), act: (action) => api('/api/update', { action }), npxLog: () => { try { return fs.readFileSync(`${tmp}/${name}/npx.log`, 'utf8'); } catch { return ''; } } };
 }
 const is = (city, version) => until(`version ${version} answers`, async () => (await city.info()).version === version);
+// an agent launched from the city, until it ends or is cut off
+const work = async (city, folder, rid) => ask(city.port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': (await ask(city.port, '/')).text.match(/RSC_TOKEN="(\w+)"/)[1] }, body: JSON.stringify({ provider: 'claude', project: folder, text: 'work', rid }) }).catch(() => {});
 const where = (entry) => `exec '${process.execPath}' '${entry}' --where`;
 const cities = (entry) => spawnSync('/bin/ps', ['-axo', 'pid=,command='], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l.includes(`--port ${entry.port} `) || l.endsWith(`--port ${entry.port}`)).length;
 
@@ -151,7 +153,7 @@ test('one press: the new version answers in the same address, twice, and closing
   await city.info();
   await city.act('start');
   await is(city, '9.0.0');
-  assert.match(city.npxLog(), /^-y --ignore-scripts --no-audit --registry=http:\/\/127\.0\.0\.1:\d+ rsc-city@9\.0\.0 --where\n$/);
+  assert.match(city.npxLog(), /^-y --ignore-scripts --no-audit --no-update-notifier --registry=http:\/\/127\.0\.0\.1:\d+ rsc-city@9\.0\.0 --where\n$/);
   assert.equal(cities(city), 2, 'the first one stays as the guardian of the terminal');
   last = '9.1.0';
   // the new one asked when it opened: it gets the news with the button that turns the notice off and on
@@ -189,31 +191,98 @@ test('if the new one does not start, the one there was comes back', posix, async
   }
 });
 
+test('one that hangs comes back to the version before it, not to the first, and one that opens is left alone', posix, async () => {
+  last = '9.0.0';
+  const hung = copy('9.1.0', { broken: 'setInterval(() => {}, 1000);' });
+  const city = await open(copy('8.0.0'), { env: { RSC_CITY_START_MS: '1500' }, npx: `case "$*" in *@9.0.0*) ${where(copy('9.0.0'))};; *) ${where(hung)};; esac` });
+  await city.info();
+  await city.act('start');
+  await city.act('start'); // pressed twice, it goes once
+  await is(city, '9.0.0');
+  assert.equal(city.npxLog().split('\n').length, 2);
+  const { started } = await city.info();
+  await sleep(1800); // longer than it has to open
+  assert.equal((await city.info()).started, started);
+  last = '9.1.0';
+  await city.act('on');
+  await city.act('start');
+  await until('9.0.0 is back', async () => { const x = await city.info(); return x.version === '9.0.0' && x.started !== started; });
+  assert.equal(cities(city), 2);
+  city.child.kill('SIGKILL'); // without the first one nobody could close the other
+  await until('nobody is left', async () => cities(city) === 0);
+});
+
+test('without its Node.js it says so and stays open', posix, async () => {
+  last = '9.0.0';
+  const gone = path.join(tmp, 'gone.cjs'); // as after updating Node with the city open
+  fs.writeFileSync(gone, "process.execPath = '/not/here/node';");
+  const city = await open(copy('8.0.0'), { env: { NODE_OPTIONS: `--require ${gone}` }, npx: where(copy('9.0.0')) });
+  await city.info();
+  assert.match((await city.act('start')).error, /no longer where it was/);
+  assert.equal((await city.info()).version, '8.0.0');
+});
+
 test('with an agent working it waits, unless you say otherwise', posix, async () => {
   last = '9.0.0';
   const city = await open(copy('8.0.0'), { npx: where(copy('9.0.0')) });
   await city.info();
-  const { projects } = await city.api('/api/state');
-  const send = ask(city.port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': (await ask(city.port, '/')).text.match(/RSC_TOKEN="(\w+)"/)[1] }, body: JSON.stringify({ provider: 'claude', project: projects[0].path, text: 'work', rid: 'r1' }) }).catch(() => {});
+  const { projects, version } = await city.api('/api/state');
+  assert.equal(version, '8.0.0', 'the page knows which version it is talking to');
+  const send = work(city, projects[0].path, 'r1');
   await until('it works', async () => (await city.info()).working === 1);
   await city.act('start');
   await until('it waits', async () => (await city.info()).phase === 'waiting');
   await sleep(1500);
   assert.equal((await city.info()).version, '8.0.0');
   assert.equal((await city.act('cancel')).phase, 'idle');
-  await sleep(700);
+  await city.api('/api/agent/stop', { rid: 'r1' }); // it finishes, and cancelled is cancelled
+  await send;
+  await sleep(1200);
   assert.equal((await city.info()).version, '8.0.0');
+  const again = work(city, projects[0].path, 'r2');
+  await until('it works', async () => (await city.info()).working === 1);
   await city.act('start');
   await until('it waits again', async () => (await city.info()).phase === 'waiting');
-  await city.api('/api/agent/stop', { rid: 'r1' }); // it finishes
+  await city.api('/api/agent/stop', { rid: 'r2' });
   await is(city, '9.0.0');
-  await send;
+  await again;
   const other = await open(copy('8.0.0'), { npx: where(copy('9.0.0')) });
   await other.info();
-  ask(other.port, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': (await ask(other.port, '/')).text.match(/RSC_TOKEN="(\w+)"/)[1] }, body: JSON.stringify({ provider: 'claude', project: projects[0].path, text: 'work', rid: 'r2' }) }).catch(() => {});
+  work(other, projects[0].path, 'r3');
   await until('it works', async () => (await other.info()).working === 1);
   await other.act('now');
   await is(other, '9.0.0');
+});
+
+test('cancelling, turning the notice off or closing the city stops the download', posix, async () => {
+  last = '9.0.0';
+  for (const stop of ['cancel', 'off', 'close']) {
+    const name = `stop-${stop}`, pid = path.join(tmp, name, 'npx.pid');
+    const city = await open(copy('8.0.0'), { name, npx: `echo $$ > '${pid}'; exec /bin/sleep 60` });
+    await city.info();
+    await city.act('start');
+    const npx = Number(await until('npx runs', async () => fs.readFileSync(pid, 'utf8').trim()));
+    if (stop === 'close') city.child.kill('SIGTERM'); else assert.equal((await city.act(stop)).phase, 'idle');
+    await until(`npx is stopped (${stop})`, async () => { try { process.kill(npx, 0); return false; } catch { return true; } });
+  }
+});
+
+test('the process that stays does not write over what the new version saves', posix, async () => {
+  last = '9.0.0';
+  // told to stop, it takes a while and then speaks: the old city would note it down
+  const claude = `trap '/bin/sleep 1.2; echo "{\\"type\\":\\"system\\",\\"subtype\\":\\"init\\",\\"session_id\\":\\"late\\",\\"model\\":\\"m\\"}"; echo x > "${tmp}/ended"; exit 0' INT\n/bin/sleep 60 &\nwait`;
+  const city = await open(copy('8.0.0'), { claude, npx: where(copy('9.0.0')) });
+  await city.info();
+  const { projects } = await city.api('/api/state');
+  work(city, projects[0].path, 'r4');
+  await until('it works', async () => (await city.info()).working === 1);
+  await sleep(300);
+  await city.act('now');
+  await is(city, '9.0.0');
+  await city.api('/api/agent/tag', { provider: 'claude', id: projects[0].agents[0].id, tag: 'new tag' });
+  await until('the agent ends', async () => fs.existsSync(path.join(tmp, 'ended')));
+  await sleep(300);
+  assert.match(fs.readFileSync(path.join(city.home, 'state.json'), 'utf8'), /new tag/);
 });
 
 test('npm does not answer: no notice and no error', posix, async () => {

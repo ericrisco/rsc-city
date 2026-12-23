@@ -61,8 +61,10 @@ export function injectToken(html) {
 const clients = new Set();
 let last = null;
 let timer = null;
+let closed = false;
 
 function withTasks(state) {
+  if (closed) return state; // this read was on its way when a new version took over: its queues are not ours any more
   for (const p of state.projects) { p.agents.forEach(markStopped); settleTasks(p.path, p.agents); runQueues(p.path, p.agents, pushTasks); p.tasks = tasksOf(p.path); }
   state.version = version; // the page reloads if it belongs to another one
   return state;
@@ -87,6 +89,7 @@ async function refresh() {
 
 // before handing over to a new version: nothing is left reading, and the pages reconnect to the other one
 export function hangUp() {
+  closed = true;
   clearInterval(timer);
   for (const res of clients) res.end();
   clients.clear();
