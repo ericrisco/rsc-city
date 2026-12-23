@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
 import { handleApi, injectToken, admit, plain, failed } from './api.mjs';
+import { stopAll } from './agents.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(here, '..', 'dist');
@@ -68,6 +69,8 @@ async function serve(req, res) {
   pipeline(fs.createReadStream(file), res, () => {}); // closes the file even if the download is cut
 }
 
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { stopAll(); process.exit(0); });
+
 const url = `http://localhost:${PORT}`;
 function openBrowser() {
   if (args.includes('--no-open')) return;
@@ -78,7 +81,7 @@ function openBrowser() {
 // Starting it twice is normal with npx: if what holds the port is a city, that one is shown.
 server.on('error', async (err) => {
   if (err.code !== 'EADDRINUSE') { console.error(`[rsc-city] cannot listen on port ${PORT}: ${err.message}`); process.exit(1); }
-  const page = await fetch(url, { signal: AbortSignal.timeout(3000) }).then((r) => r.text()).catch(() => '');
+  const page = await fetch(`http://${HOST}:${PORT}`, { signal: AbortSignal.timeout(3000) }).then((r) => r.text()).catch(() => '');
   if (page.includes('window.RSC_TOKEN=')) {
     console.log(`\n  RSC City is already open at ${url}\n     (to start this version, ${version}, close that one first)\n`);
     openBrowser();

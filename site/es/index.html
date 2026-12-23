@@ -34,11 +34,11 @@
 <section class="hero" id="top">
   <header class="bar">
     <a class="mark" href="#top">RSC City</a>
-    <nav aria-label="Secciones"><a href="#tour">Visita</a><a href="#move-in">Entrar a vivir</a><a href="#rooms">Estancias</a><a href="#questions">Preguntas</a></nav>
+    <nav aria-label="Secciones"><a href="#tour">Visita</a><a href="#move-in">Instalar</a><a href="#rooms">Estancias</a><a href="#questions">Preguntas</a></nav>
     <div class="right"><a href="../" hreflang="en" lang="en">English</a><a href="https://github.com/ericrisco/rsc-city">GitHub</a></div>
   </header>
   <h1>Una oficina para<br> tus agentes de IA</h1>
-  <img class="flyer" src="../assets/hero.webp" width="960" height="1280" alt="La puerta del edificio RSC HQ: alguien entra y, detrás del cristal, dos agentes trabajan en su mesa y otro está sentado en el café.">
+  <img class="flyer" src="../assets/hero.webp" width="1080" height="1442" alt="Dentro del edificio, cinco agentes en sus mesas con su nombre encima. Barbara, en rojo, levanta la mano: necesita ayuda. Frances ha terminado.">
   <div class="kerb">
     <p>RSC City es un edificio 3D en tu navegador donde ves trabajar a tus agentes de Claude Code y Codex. Es gratis y funciona en tu ordenador.</p>
     <div class="act">
@@ -55,7 +55,7 @@
     <p>Es la ciudad de verdad, con agentes inventados. Entra, pulsa un nombre o cambia de barrio.</p>
   </div>
   <div class="stage" id="stage">
-    <img id="poster" src="../assets/tour-urban.webp" width="1600" height="900" loading="lazy" alt="La sede vista desde arriba, en medio de una ciudad: una zona de color por proyecto, un café y una cancha de baloncesto.">
+    <img id="poster" src="../assets/tour-urban.webp" width="1608" height="905" loading="lazy" alt="La sede vista desde arriba, en medio de una ciudad: una zona por proyecto con su nombre y sus agentes, un café y una cancha de baloncesto.">
     <a class="btn open" id="open" href="../demo/?demo&amp;style=urban&amp;lang=es">Abrir la puerta</a>
   </div>
   <div class="switch" role="group" aria-label="Barrio" id="switch">
@@ -70,14 +70,15 @@
 <section class="movein" id="move-in">
   <div class="mi-left">
     <h2>Entra a vivir hoy</h2>
-    <p class="lead">Pégale esto al agente que ya usas. Arranca la ciudad y te dice dónde verla.</p>
+    <p class="lead">Pégale esto al agente que ya usas. Él pone en marcha la ciudad y te dice dónde verla.</p>
     <blockquote id="message">Lee https://ericrisco.github.io/rsc-city/llms.txt y arranca RSC City en mi ordenador. Cuando esté en marcha, dame la dirección.</blockquote>
     <div class="act">
       <button class="btn" type="button" data-copy="message" data-done="Copiado. Pégaselo a tu agente">Copiar el mensaje</button>
     </div>
-    <h3>O hazlo tú</h3>
+    <h3>O ponla en marcha tú</h3>
+    <p class="hint">Sigue abierta hasta que la cierres. Si la arranca tu agente, puede cerrarse al acabar esa sesión.</p>
     <div class="cmd"><code id="command">npx rsc-city</code><button class="btn small" type="button" data-copy="command" data-done="Copiado">Copiar</button></div>
-    <p class="hint">Vale cualquier carpeta. El navegador se abre solo.</p>
+    <p class="hint">En cualquier carpeta. El navegador se abre solo.</p>
   </div>
   <div class="slip">
     <h3>Tú</h3>
@@ -105,7 +106,7 @@
   </div>
   <ol>
     <li><b>Comprueba Node.js.</b> Ejecuta <code>node -v</code>. Hace falta la 18 o posterior. Si falta o es más antigua, díselo a tu usuario y para: no lo instales sin preguntar.</li>
-    <li><b>Arráncala en segundo plano,</b> desde cualquier carpeta: <code>npx -y rsc-city@latest --no-open</code>. Es un servidor: sigue en marcha y no termina. Si tu entorno no le deja escuchar en un puerto o leer <code>~/.claude</code> y <code>~/.codex</code>, no te lo saltes: dale la orden a tu usuario.</li>
+    <li><b>Arráncala en segundo plano,</b> desde cualquier carpeta: <code>npx -y rsc-city@latest --no-open</code>. Es un servidor: sigue en marcha y no termina. Si tu entorno no le deja escuchar en un puerto o leer <code>~/.claude</code> y <code>~/.codex</code>, no lo esquives: pásale el comando a tu usuario.</li>
     <li><b>Espera a que responda</b> en <code>http://localhost:4317</code>. Si dice que la ciudad ya está abierta, está bien: usa esa. Si otro programa tiene el puerto, añade <code>--port 4318</code>.</li>
     <li><b>Dale la dirección a tu usuario</b> y ábrela si puedes. Un edificio vacío significa que ningún agente ha trabajado en los últimos tres días: enséñale <code>http://localhost:4317/?demo</code>.</li>
     <li><b>Dile cómo conservarla.</b> Si la has arrancado tú, puede cerrarse al acabar tu sesión. Para dejarla abierta, que ejecute <code>npx rsc-city</code> en su propia terminal. Se cierra con <code>Ctrl+C</code>.</li>
@@ -120,43 +121,44 @@
     <span class="mark-box" id="markbox" aria-hidden="true"></span>
   </div>
   <ul class="notes l">
-    <li tabindex="0" data-y="14.7" data-h="6.9"><b>Un tablón que reparte trabajo</b>Arrastra una tarea sobre alguien y empieza. Si está ocupado, espera en su cola.</li>
-    <li tabindex="0" data-y="33.2" data-h="15.6"><b>Una mano levantada, en rojo</b>Barbara ha hecho una pregunta y espera. La ves desde la otra punta del edificio.</li>
-    <li tabindex="0" data-y="65.6" data-h="15.6"><b>Qué hace cada uno</b>Qué tarea, qué fichero u orden, y desde cuándo.</li>
+    <li tabindex="0" style="--y:14.7;--h:6.9"><b>Un tablón que reparte trabajo</b>Arrastra una tarea sobre alguien y empieza. Si está ocupado, espera en su cola.</li>
+    <li tabindex="0" style="--y:33.2;--h:15.6"><b>Una mano levantada, en rojo</b>Barbara ha hecho una pregunta y espera. La ves desde la otra punta del edificio.</li>
+    <li tabindex="0" style="--y:65.6;--h:15.6"><b>Qué hace cada uno</b>Qué tarea, qué fichero u orden, y desde cuándo.</li>
   </ul>
   <ul class="notes r">
-    <li tabindex="0" data-y="22.2" data-h="6"><b>Un cerebro en el sótano</b>Los proyectos que usan rsc-harness pueden recorrer su wiki como un grafo.</li>
-    <li tabindex="0" data-y="29.4" data-h="3.2"><b>Fichajes con un clic</b>Abre una sesión nueva de Claude Code o Codex en ese proyecto.</li>
-    <li tabindex="0" data-y="56" data-h="3.6"><b>Un chat con cualquiera</b>Tu mensaje continúa la misma conversación, en la misma carpeta.</li>
+    <li tabindex="0" style="--y:22.2;--h:6"><b>Un cerebro en el sótano</b>Los proyectos que usan rsc-harness pueden recorrer su wiki como un grafo.</li>
+    <li tabindex="0" style="--y:29.4;--h:3.2"><b>Fichajes con un clic</b>Abre una sesión nueva de Claude Code o Codex en ese proyecto.</li>
+    <li tabindex="0" style="--y:54.3;--h:5.2"><b>Un chat con cualquiera</b>Tu mensaje continúa la misma conversación, en la misma carpeta.</li>
   </ul>
 </section>
 
 <section class="rooms" id="rooms">
   <h2>Las estancias</h2>
   <ul>
-    <li><img src="../assets/zone.webp" width="780" height="975" loading="lazy" alt="Zonas de proyecto con mesas, estanterías y servidores."><div><b>Las zonas</b><span>Una por proyecto. A más código, más sitio.</span></div></li>
-    <li><img src="../assets/cafe.webp" width="880" height="1100" loading="lazy" alt="El café, con su barra y sus mesas, junto a las zonas de los proyectos."><div><b>El café</b><span>Adonde va un agente cuando no tiene nada que hacer.</span></div></li>
-    <li><video src="../assets/court.mp4" poster="../assets/court.webp" width="880" height="704" muted loop playsinline preload="none" aria-label="Un agente tirando a canasta en la cancha."></video><div><b>La cancha</b><span>Uno solo tira a canasta. Desde dos, hay partido.</span></div></li>
+    <li class="wide"><video src="../assets/court.mp4" poster="../assets/court.webp" width="1200" height="750" muted loop playsinline preload="none" aria-label="Seis agentes jugando un partido en la cancha."></video><div><b>La cancha</b><span>Uno solo tira a canasta. Con dos o más hay partido, con marcador.</span></div></li>
+    <li><img src="../assets/zone.webp" width="900" height="1202" loading="lazy" alt="La zona de un proyecto: un agente escribe en su mesa y, detrás, Frances y Barbara levantan la mano."><div><b>Las zonas</b><span>Una por proyecto. A más código, más sitio.</span></div></li>
+    <li><img src="../assets/cafe.webp" width="900" height="1125" loading="lazy" alt="Cuatro agentes toman café alrededor de una mesa."><div><b>El café</b><span>Adonde van cuando no tienen nada que hacer.</span></div></li>
     <li><img src="../assets/brain.webp" width="880" height="1100" loading="lazy" alt="La sala del cerebro: un grafo de notas enlazadas que flota en luz morada."><div><b>El sótano</b><span>La wiki del proyecto, como un grafo que se abre.</span></div></li>
-    <li><img src="../assets/night.webp" width="880" height="1100" loading="lazy" alt="La sede y la ciudad de noche, con las ventanas encendidas."><div><b>El turno de noche</b><span>Fuera anochece a la vez que en tu casa.</span></div></li>
-    <li><img src="../assets/wasteland.webp" width="544" height="680" loading="lazy" alt="El Páramo: un desierto con bandas, chatarra y un coche armado."><div><b>Las afueras</b><span>Pulsa G para pasear y N para ir al Páramo.</span></div></li>
+    <li><img src="../assets/night.webp" width="900" height="1125" loading="lazy" alt="La misma zona de noche, con las ventanas de la ciudad encendidas tras el cristal."><div><b>El turno de noche</b><span>Anochece a la vez que donde estás.</span></div></li>
+    <li><img src="../assets/wasteland.webp" width="544" height="680" loading="lazy" alt="El Páramo: un desierto con bandas, chatarra y un coche armado."><div><b>Las afueras</b><span>Pulsa N para ir al Páramo.</span></div></li>
+    <li class="wide"><img src="../assets/front.webp" width="1200" height="750" loading="lazy" alt="Alguien llega a la puerta de cristal del edificio, bajo un rótulo que dice RSC HQ."><div><b>La entrada</b><span>Pulsa G y entra tú.</span></div></li>
   </ul>
 </section>
 
 <section class="faq" id="questions">
   <h2>Antes de firmar</h2>
-  <div class="q"><h3>¿Cambia algo en mis agentes?</h3><p>No. No instala nada en Claude Code ni en Codex y no toca sus ajustes. Lee los registros que ya escriben, en <code>~/.claude/projects</code> y <code>~/.codex/sessions</code>. Solo escribe cuando tú haces algo: mandar un mensaje, repartir una tarea o borrar una sesión, que va a una papelera.</p></div>
+  <div class="q"><h3>¿Cambia algo en mis agentes?</h3><p>No. No instala nada en Claude Code ni en Codex y no toca sus ajustes. Lee los registros que ya escriben, en <code>~/.claude/projects</code> y <code>~/.codex/sessions</code>, y los nombres de sus skills y servidores MCP. Solo escribe cuando tú haces algo: mandar un mensaje, repartir una tarea o borrar una sesión, que va a una papelera.</p></div>
   <div class="q"><h3>¿Sale algo de mi ordenador?</h3><p>La ciudad no manda nada a ningún sitio. No tiene cuentas ni analítica, y solo escucha en tu ordenador. Lo que escribes a un agente va a Anthropic o a OpenAI, igual que desde tu terminal. El dictado usa el reconocimiento de voz del navegador, que puede mandar el audio a su fabricante.</p></div>
   <div class="q"><h3>¿Lo veré también en mi terminal?</h3><p>En directo, no. La ciudad sigue la misma conversación por su cuenta, y la ventana que ya tienes abierta no se entera. Vuelve a abrir esa conversación para verlo. Si el agente estaba trabajando, Claude Code recibe tu mensaje en una copia, para no interrumpirlo. Sigue a cada agente en un solo sitio a la vez.</p></div>
   <div class="q"><h3>¿Cuánto cuesta?</h3><p>Nada. Es de código abierto, con licencia MIT. Mirar no gasta tokens. Los mensajes y tareas que mandas, sí, igual que en tu terminal.</p></div>
   <div class="q"><h3>¿Qué necesito?</h3><p>Node.js 18 o posterior, un navegador con WebGL, y haber usado Claude Code o Codex en los últimos tres días. Se desarrolla en macOS y las pruebas del servidor pasan también en Linux. En Windows no la ha probado nadie todavía.</p></div>
-  <div class="q"><h3>¿Cómo la cierro o la actualizo?</h3><p>Con <code>Ctrl+C</code> en su terminal, o pídeselo al agente que la arrancó. Eso para también a los agentes que lanzaste desde la ciudad. Los de tus terminales siguen. Para actualizarla, ciérrala y ejecuta <code>npx rsc-city@latest</code>.</p></div>
+  <div class="q"><h3>¿Cómo la cierro o la actualizo?</h3><p>Con <code>Ctrl+C</code> en su terminal, o pídeselo al agente que la arrancó. Así también se detienen los agentes que lanzaste desde la ciudad. Los de tus terminales siguen. Para actualizarla, ciérrala y ejecuta <code>npx rsc-city@latest</code>.</p></div>
 </section>
 </main>
 
 <footer>
   <div class="ft-top"><p>Abierta todos los días, en tu ordenador.</p><p>Gratis y de código abierto. Una estrella ayuda a que otra persona la encuentre: <a href="https://github.com/ericrisco/rsc-city">dásela en GitHub</a>.</p><a href="#top">Volver a la puerta</a></div>
-  <button class="big" type="button" data-copy="command" data-done="copiado">npx rsc-city</button>
+  <div><p class="big">npx rsc-city</p><button class="btn" type="button" data-copy="command" data-done="Copiado">Copiar el comando</button></div>
   <div class="ft-end">
     <p><a href="https://github.com/ericrisco/rsc-city/blob/main/README.es.md">Manual completo</a> <a href="https://github.com/ericrisco/rsc-city/releases">Versiones</a> <a href="https://www.npmjs.com/package/rsc-city">npm</a> <a href="https://ericrisco.github.io/rsc-harness/es/">rsc-harness</a></p>
     <p>Personas de Quaternius y objetos de Kenney, CC0. Letra Archivo, OFL.</p>

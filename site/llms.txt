@@ -23,13 +23,17 @@ If your user asked you to install, start or open RSC City, do this in order:
 6. Then stop. Do not send messages to other agents through the city, and do not expose the port to
    the network: whoever reaches it can give orders to those agents.
 
-To update: close it and run `npx rsc-city@latest`. Nothing is installed globally.
+To update: close it and run `npx rsc-city@latest`. Closing it also stops the agents that were launched from the city,
+so ask first. Nothing is installed globally.
 
 ## What it touches
 
 - Reads: `~/.claude/projects`, `~/.codex/sessions`, and in the projects found there, the files needed
-  to count lines and, if they use rsc-harness, to draw the wiki in `02-DOCS/`.
-- Writes: `~/.rsc-city` (tags, boards, trash). It changes nothing in the settings of Claude Code or Codex.
+  to count lines and, if they use rsc-harness, to draw the wiki in `02-DOCS/`. When a chat is opened, also the
+  names and descriptions of the skills, plugins and MCP servers, from `~/.claude`, `~/.claude.json`, `~/.codex` and
+  `.mcp.json`. It never shows or sends the keys those files may hold.
+- Writes: `~/.rsc-city` (tags, boards, trash). Deleting a session moves its file there. It changes nothing in the
+  settings of Claude Code or Codex.
 - Listens: only on 127.0.0.1. There is no option to open it to the network.
 - Sends: nothing. Messages the person writes to an agent go through their own `claude` or `codex`.
 - Messages sent from the city do not show live in a terminal or editor window that is already open on

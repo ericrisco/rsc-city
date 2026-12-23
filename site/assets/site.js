@@ -33,12 +33,12 @@ $('#switch').addEventListener('click', (e) => {
 
 // the notes point at their part of the panel
 const box = $('#markbox'), notes = $$('.notes li');
-const point = (li) => { box.style.top = li.dataset.y + '%'; box.style.height = li.dataset.h + '%'; notes.forEach((n) => n.classList.toggle('on', n === li)); };
+const point = (li) => { box.style.top = li.style.getPropertyValue('--y') + '%'; box.style.height = li.style.getPropertyValue('--h') + '%'; notes.forEach((n) => n.classList.toggle('on', n === li)); };
 for (const li of notes) for (const ev of ['mouseenter', 'focus', 'click']) li.addEventListener(ev, () => point(li));
 point(notes[1]);
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const groups = ['.tour-top > *', '.stage', '.switch button', '.mi-left > *', '.slip', '.ag-left > *', '.agents li', '.desk h2', '.plate', '.notes li', '.rooms h2', '.rooms li', '.faq h2', '.q h3', '.q p', '.ft-top > *', '.big', '.ft-end > *'];
+const groups = ['.tour-top > *', '.stage', '.switch button', '.mi-left > *', '.slip', '.ag-left > *', '.agents li', '.desk h2', '.plate', '.notes li', '.rooms h2', '.rooms li', '.faq h2', '.q h3', '.q p', '.ft-top > *', '.big', 'footer .btn', '.ft-end > *'];
 if (!still && 'IntersectionObserver' in window) {
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } }, { rootMargin: '0px 0px -8% 0px' });
   for (const g of groups) $$(g).forEach((el, i) => { el.classList.add('in'); el.style.setProperty('--i', i % 6); el.addEventListener('transitionend', (e) => { if (e.target === el && e.propertyName === 'transform' && el.classList.contains('seen')) { el.classList.remove('in', 'seen'); } }); io.observe(el); });

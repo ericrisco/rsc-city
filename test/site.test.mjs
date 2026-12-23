@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const at = (f) => new URL(`../${f}`, import.meta.url);
 const read = (f) => fs.readFileSync(at(f), 'utf8');
@@ -29,13 +31,50 @@ test('every file and every section the pages name exists', () => {
 });
 
 test('what the pages and llms.txt tell an agent to run is what this version understands', () => {
-  const help = read('server/index.mjs'), { name, engines } = JSON.parse(read('package.json'));
-  for (const text of [en, es, agents]) {
-    assert.ok(text.includes(`npx -y ${name}@latest --no-open`));
-    for (const flag of all(text, /(?<=[ `>])(--[a-z][a-z-]+)(?![\w:])/g)) assert.ok(help.includes(`'${flag}'`), flag);
-  }
+  const { name, engines, homepage } = JSON.parse(read('package.json'));
+  const help = spawnSync(process.execPath, [fileURLToPath(at('server/index.mjs')), '--help'], { encoding: 'utf8' }).stdout;
   assert.equal(engines.node, '>=18');
-  for (const text of [en, es, agents]) assert.match(text, /18/);
-  assert.match(help, /RSC_CITY_PORT \|\| 4317/);
-  assert.match(help, /already open/);
+  for (const [text, node, copied] of [[en, /18 or later/, true], [es, /18 o \S+/, true], [agents, /Node\.js 18 or later/, false]]) {
+    const runs = copied ? all(text, RUNS) : all(text, /`([^`\n]+)`/g);
+    const ours = runs.filter((c) => c.startsWith('npx') || c.startsWith('--'));
+    assert.ok(ours.includes(`npx -y ${name}@latest --no-open`));
+    for (const c of ours) {
+      if (c.startsWith('npx')) assert.match(c, new RegExp(`^npx (-y )?${name}(@latest)?( --[a-z-]+)*$`));
+      for (const flag of c.match(/--[a-z-]+/g) || []) assert.ok(flag === '--help' || help.includes(`  ${flag} `), flag);
+    }
+    assert.match(text, node);
+    assert.ok(help.includes('4317 by default') && text.includes('localhost:4317'));
+    assert.deepEqual([...new Set(all(text, /localhost:(\d+)/g))], ['4317']);
+    if (!copied) continue;
+    assert.equal(text.match(/id="command">([^<]+)</)[1], `npx ${name}`);
+    assert.ok(text.match(/id="message">([^<]+)</)[1].includes(`${homepage}llms.txt`));
+  }
+});
+
+test('the tour has a picture and a real style behind each button', () => {
+  const styles = all(en, /<button type="button" data-style="([^"]+)"/g);
+  assert.equal(styles.length, 4);
+  assert.deepEqual(all(es, /<button type="button" data-style="([^"]+)"/g), styles);
+  for (const s of styles) {
+    assert.ok(fs.existsSync(at(`site/assets/tour-${s}.webp`)), s);
+    assert.ok(fs.existsSync(at(`src/themes/${s}.js`)), s);
+  }
+});
+
+test('the demo of the site works inside a folder, and both pages lead to it', () => {
+  const r = spawnSync('npm', ['run', 'site'], { cwd: fileURLToPath(at('.')), encoding: 'utf8', shell: process.platform === 'win32' });
+  assert.equal(r.status, 0, r.stderr);
+  const built = ['index.html', ...fs.readdirSync(at('site/demo/assets')).filter((f) => f.endsWith('.js')).map((f) => `assets/${f}`)].map((f) => read(`site/demo/${f}`)).join('\n');
+  assert.deepEqual(built.match(/["'`]\/(assets|logos|models)\/[^"'`]*/g), null, 'no address from the root');
+  for (const [html, dir, lang] of [[en, 'site/', 'en'], [es, 'site/es/', 'es']]) {
+    const links = all(html, /href="([^"]*demo\/[^"]*)"/g);
+    assert.equal(links.length, 2);
+    for (const l of links) { assert.ok(fs.existsSync(new URL(l.split('?')[0] + 'index.html', at(dir))), l); assert.ok(l.endsWith(`lang=${lang}`)); }
+  }
+});
+
+test('the site is only published with a release, or by hand', () => {
+  const y = read('.github/workflows/site.yml');
+  assert.deepEqual(all(y.slice(y.indexOf('\non:'), y.indexOf('\npermissions:')), /^ {2}(\w+):/gm), ['release', 'workflow_dispatch']);
+  assert.ok(y.includes('- run: npm run site'));
 });

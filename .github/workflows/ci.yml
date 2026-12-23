@@ -14,3 +14,9 @@ jobs:
         with: { node-version: "22", cache: npm }
       - run: npm ci
       - run: npm test # builds, then runs the tests
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: "18" }
+      - name: starts with the oldest Node it promises, and twice
+        run: |
+          node server/index.mjs --no-open & sleep 3
+          node server/index.mjs --no-open | grep "already open"
