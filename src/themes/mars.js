@@ -49,10 +49,10 @@ function createMarsSky() {
   };
 }
 
-function rover(r) {
+function rover(r, police = false) {
   const g = new THREE.Group();
   const b = new Baker();
-  const body = pick([MARS.hab, MARS.hab, MARS.habBeige, MARS.habOrange], r);
+  const body = police ? 0x1d3f9b : pick([MARS.hab, MARS.hab, MARS.habBeige, MARS.habOrange], r);
   for (const z of [-1.1, 0, 1.1]) for (const s of [-1, 1]) {
     b.cyl(0.38, 0.38, 0.32, 10, 0x2a2624, s * 0.92, 0.38, z, 0, 0, Math.PI / 2);
     b.cyl(0.2, 0.2, 0.34, 8, MARS.metal, s * 0.92, 0.38, z, 0, 0, Math.PI / 2);
@@ -63,7 +63,7 @@ function rover(r) {
   b.box(1.4, 0.55, 0.9, body, 0, 1.08, 1.05);
   b.box(1.3, 0.38, 0.06, MARS.glassDark, 0, 1.25, 1.52, -0.35);
   for (const s of [-1, 1]) b.box(0.04, 0.32, 1.2, MARS.glassDark, s * 0.735, 1.3, -0.3);
-  b.box(1.47, 0.12, 2.02, MARS.habOrange, 0, 1.05, -0.35);
+  b.box(1.47, 0.12, 2.02, police ? 0xf4f4f2 : MARS.habOrange, 0, 1.05, -0.35);
   // tilted solar panel and antenna
   b.box(1.7, 0.05, 1.5, MARS.solar, 0, 1.75, -0.6, 0.12);
   b.cyl(0.02, 0.02, 1.0, 4, MARS.metal, -0.55, 2.0, 0.6);
@@ -383,6 +383,7 @@ export default {
 
   house: hab,
   vehicle: (r) => rover(r),
+  patrol: (r) => rover(r, true),
   facility: createFacility,
   tree: (r, s = 1) => plantPod(r, s),
 

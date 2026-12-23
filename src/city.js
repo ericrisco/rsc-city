@@ -140,12 +140,32 @@ export function createCity(n, m) {
   for (const car of cars) planCar(car, null);
 
   let time = 0;
+  let ahead = null; // in play mode, what each driver sees in front (play/traffic.js)
+  // something that does not move is in the way: round it by the other lane, if there is street left
+  function goRound(car) {
+    const p = car.mesh.position, end = car.pts[car.pts.length - 1];
+    if (!end || !car.dir || Math.hypot(end.x - p.x, end.z - p.z) < 15) return false;
+    const { x, z } = car.dir, side = LANE * 2, at = (f, s) => new THREE.Vector3(p.x + x * f + z * s, Y, p.z + z * f - x * s);
+    car.pts = [at(4, side), at(11, side), at(14.5, 0), end];
+    return true;
+  }
   function updateCars(dt) {
     time += dt;
     for (const car of cars) {
       if (car.driven) continue; // you are driving it
       if (car.stunned > 0) { car.stunned -= dt; continue; }
-      let step = car.speed * dt;
+      let want = car.speed * (car.panic > 0 ? 1.7 : 1);
+      if (car.panic > 0) car.panic -= dt;
+      if (ahead) {
+        const { free, who } = ahead(car);
+        want = Math.min(want, free * 1.5);
+        car.waiting = want < 0.5 ? (car.waiting || 0) + dt : 0;
+        if (car.honked > 0) car.honked -= dt;
+        if (car.waiting > 3.2 && who !== 'siren' && who !== 'someone' && !car.round) { car.round = goRound(car) ? 3 : 0; car.waiting = 0; }
+        if (car.round > 0) { car.round -= dt; want = Math.max(want, 3.5); if (car.round <= 0) car.round = 0; }
+      }
+      car.v = (car.v ?? car.speed) + (want - (car.v ?? car.speed)) * Math.min(1, dt * (want < (car.v ?? 0) ? 7 : 1.8));
+      let step = car.v * dt;
       car.mesh.userData.tick?.(step, dt);
       while (step > 0 && car.pts.length) {
         const target = car.pts[0];
@@ -182,6 +202,33 @@ export function createCity(n, m) {
     planCar(car, null);
   }
 
+  // play mode puts patrols on the streets, takes them away and sends the scrap somewhere else
+  function addCar(mesh, props = {}) {
+    const car = { mesh, from: [0, 0], pts: [], speed: (T.vehicleSpeed ?? 9) * 1.05, bob: 0, ...props };
+    group.add(mesh);
+    cars.push(car);
+    return car;
+  }
+  function removeCar(car) {
+    const i = cars.indexOf(car);
+    if (i >= 0) cars.splice(i, 1);
+    group.remove(car.mesh);
+  }
+  // to a crossing far from that point
+  function placeCar(car, from, min = 60) {
+    let a = 0, b = 0;
+    for (let k = 0; k < 60; k++) {
+      a = Math.floor(r() * (N + 1)); b = Math.floor(r() * (M + 1));
+      if (!skipNode(a, b) && (!from || Math.hypot(roadX(a) - from.x, roadZ(b) - from.z) > min)) break;
+    }
+    car.driven = false; car.stunned = 0; car.v = 0; car.round = 0; car.waiting = 0;
+    car.from = [a, b]; car.prev = null;
+    car.mesh.userData.placed = false;
+    car.mesh.rotation.set(0, 0, 0);
+    planCar(car, null);
+    car.mesh.rotation.y = Math.atan2(car.dir.x, car.dir.z);
+  }
+
   // from the campus fence to a house, along the pavements
   function homeRoute(gate, house) {
     const col = Math.round((house.door.x - lotX(0)) / P);
@@ -196,7 +243,7 @@ export function createCity(n, m) {
 
   // --- street life: pedestrians, benches, groups, dogs, bikes, bus, birds… ---
   const city = {
-    group, n: N, m: M, coreN: n, coreM: m, E, houses, lamps, cars, updateCars, homeRoute, releaseCar, campus, skipNode, animated, obstacles,
+    group, n: N, m: M, coreN: n, coreM: m, E, houses, lamps, cars, updateCars, homeRoute, releaseCar, addCar, removeCar, placeCar, lookAhead: (fn) => { ahead = fn; }, campus, skipNode, animated, obstacles,
     size: Math.max(sw, sd), sw, sd, W, D, roadX, roadZ, lotX, lotZ, SIDE, lit: life.lit,
     // is that point of the pavement inside the campus?
     inCampus: (x, z) => x > campus.minX + 1 && x < campus.maxX - 1 && z > campus.minZ + 1 && z < campus.maxZ - 1,

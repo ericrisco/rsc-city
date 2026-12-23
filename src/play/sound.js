@@ -1,0 +1,76 @@
+// The sounds of play mode, made up on the spot: no files. Everything that happens away from you gets quieter with the distance.
+export function createSound() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new Ctx();
+  const master = ctx.createGain();
+  master.gain.value = localStorage.getItem('rsc-mute') === '1' ? 0 : 0.5;
+  const press = ctx.createDynamicsCompressor(); // so that ten things at once do not crackle
+  master.connect(press); press.connect(ctx.destination);
+
+  // one second of noise, used by all
+  const hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  { const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+
+  let ear = null; // where you are
+  const far = (at) => (at && ear ? 1 / (1 + (Math.hypot(at.x - ear.x, at.z - ear.z) / 16) ** 2) : 1);
+  const now = () => ctx.currentTime;
+
+  function blip(freq, to, dur, type = 'square', vol = 0.25, at = null, delay = 0) {
+    vol *= far(at); if (vol < 0.004) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = now() + delay;
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
+  }
+  // to: the filter slides there, which is what makes a bang sound like one
+  function noise(dur, vol = 0.3, freq = 900, { to = freq, type = 'bandpass', at = null, delay = 0, q = 0.8 } = {}) {
+    vol *= far(at); if (vol < 0.004) return;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now() + delay;
+    s.buffer = hiss; s.loop = true;
+    f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.9); s.stop(t + dur);
+  }
+
+  const shot = (id, at = null) => {
+    if (id === 'ak') { noise(0.05, 0.75, 5200, { to: 1500, type: 'lowpass', at }); noise(0.24, 0.32, 1300, { to: 180, type: 'lowpass', at }); blip(170, 48, 0.1, 'triangle', 0.5, at); } else if (id === 'mg') { noise(0.05, 0.4, 3400, { to: 900, type: 'lowpass', at }); blip(150, 50, 0.06, 'triangle', 0.3, at); } else if (id === 'cop') { noise(0.05, 0.4, 3800, { to: 1200, type: 'lowpass', at }); noise(0.16, 0.14, 900, { to: 200, type: 'lowpass', at }); } else { noise(0.04, 0.6, 6500, { to: 2200, type: 'lowpass', at }); noise(0.18, 0.24, 1800, { to: 260, type: 'lowpass', at }); blip(260, 70, 0.08, 'triangle', 0.35, at); }
+  };
+  const boom = (at = null, power = 1) => { noise(0.12, 0.9 * power, 4200, { to: 400, type: 'lowpass', at }); noise(1.6, 0.85 * power, 700, { to: 45, type: 'lowpass', at }); blip(95, 24, 0.9, 'sine', 0.8 * power, at); };
+  const launch = () => { noise(0.16, 0.7, 900, { to: 3200, type: 'bandpass' }); noise(0.9, 0.4, 2600, { to: 380, type: 'bandpass' }); blip(140, 40, 0.25, 'sine', 0.5); };
+  const click = () => noise(0.03, 0.25, 4200);
+  const reload = (dur) => { for (const [k, f] of [[0.12, 2400], [0.55, 1500], [0.62, 3000], [0.92, 2100]]) noise(0.045, 0.32, f, { delay: dur * k, q: 2 }); };
+  const draw = () => { noise(0.05, 0.16, 2600, { q: 2 }); noise(0.05, 0.14, 3600, { delay: 0.07, q: 2 }); };
+  const whoosh = () => noise(0.17, 0.26, 1800, { to: 5200, q: 1.4 });
+  const thud = (v = 0.4, at = null) => { noise(0.14, v, 420, { to: 90, type: 'lowpass', at }); blip(110, 45, 0.1, 'sine', v * 0.8, at); };
+  const crash = (v = 0.5, at = null) => { noise(0.35, v, 2600, { to: 260, type: 'lowpass', at }); noise(0.2, v * 0.5, 5200, { to: 2600, at, delay: 0.03 }); blip(130, 40, 0.18, 'triangle', v * 0.7, at); };
+  const whizz = () => noise(0.09, 0.14, 3600, { to: 1400, q: 5 }); // a bullet that passes near
+  const pickup = () => { blip(620, 930, 0.09, 'triangle', 0.2); blip(930, 1400, 0.14, 'triangle', 0.18, null, 0.08); };
+  const horn = () => { blip(392, 392, 0.35, 'square', 0.14); blip(494, 494, 0.35, 'square', 0.1); };
+
+  // --- what sounds without a break: engine, tyres and rotor ---
+  const hum = (type) => { const o = ctx.createOscillator(); o.type = type; o.start(); return o; };
+  const engA = hum('sawtooth'), engB = hum('square'), engF = ctx.createBiquadFilter(), engG = ctx.createGain();
+  engF.type = 'lowpass'; engF.frequency.value = 400; engG.gain.value = 0;
+  engA.connect(engF); engB.connect(engF); engF.connect(engG); engG.connect(master);
+  const loop = (freq, q, type = 'bandpass') => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = hiss; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start(); return { f, g }; };
+  const tyre = loop(1150, 7), blades = loop(260, 1.2, 'lowpass');
+  const chop = hum('square'), chopG = ctx.createGain();
+  chop.frequency.value = 11; chopG.gain.value = 0; chop.connect(chopG); chopG.connect(blades.g.gain);
+  const glide = (p, v, k = 0.06) => p.setTargetAtTime(v, now(), k);
+  // gears: the note climbs, falls and climbs again
+  function engine(speed, throttle, top = 30, on = true) {
+    if (!on) { glide(engG.gain, 0, 0.12); return; }
+    const x = Math.min(1.25, speed / top) * 4, gear = Math.min(3, Math.floor(x)), f = 46 + gear * 9 + (x - gear) * 62 + throttle * 8;
+    glide(engA.frequency, f); glide(engB.frequency, f * 0.5); glide(engF.frequency, 260 + f * 5 + throttle * 420);
+    glide(engG.gain, 0.055 + throttle * 0.05 + Math.min(0.03, speed / 900), 0.1);
+  }
+  const skid = (v) => glide(tyre.g.gain, Math.min(0.13, v * 0.13), 0.05);
+  function rotor(at) { const v = at ? far(at) : 0; glide(blades.g.gain, v * 0.3, 0.15); glide(chopG.gain, v * 0.28, 0.15); }
+
+  return {
+    ctx, master, blip, noise, shot, boom, launch, click, reload, draw, whoosh, thud, crash, whizz, pickup, horn, engine, skid, rotor,
+    listen(p) { ear = p; },
+    quiet() { engine(0, 0, 1, false); skid(0); rotor(null); },
+    mute() { const m = master.gain.value > 0; master.gain.value = m ? 0 : 0.5; localStorage.setItem('rsc-mute', m ? '1' : '0'); return m; },
+  };
+}

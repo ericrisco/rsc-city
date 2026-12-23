@@ -391,6 +391,7 @@ export default {
   },
 
   vehicle: (r) => makeVehicle(r),
+  patrol: (r) => makeVehicle(r, 'police'),
   facility: createFacility,
   tree: (r, s) => makeTree(r, s),
 

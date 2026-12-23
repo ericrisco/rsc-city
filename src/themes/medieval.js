@@ -141,13 +141,13 @@ function horseLegMesh(coat, sock, hoof, front) {
   return m;
 }
 
-function horseRider(r) {
+function horseRider(r, guard = false) {
   const g = new THREE.Group();
-  const coat = pick([0x6b4226, 0x3a2a1e, 0x8a6a4a, 0xd8cfc0, 0x4a3a30, 0x9a5a32, 0x1d1714, 0xb08a5a], r);
+  const coat = guard ? 0x1d1714 : pick([0x6b4226, 0x3a2a1e, 0x8a6a4a, 0xd8cfc0, 0x4a3a30, 0x9a5a32, 0x1d1714, 0xb08a5a], r);
   const mane = pick([0x1c1612, 0x2a1e16, 0xe8e0d0, 0x5a3a22], r);
   const sock = r() < 0.45 ? 0xeee6d8 : coat;
   const hoof = 0x2a221c;
-  const cloth = pick(M.cloth, r);
+  const cloth = guard ? 0x1d3f9b : pick(M.cloth, r);
   const leather = 0x4a2e1a;
   const H = 1.35; // height of the back
   // --- body (fixed) ---
@@ -206,7 +206,7 @@ function horseRider(r) {
   // --- traffic rider (knight, guard or peasant) ---
   const rider = new THREE.Group();
   const rb = new Baker();
-  const kind = r();
+  const kind = guard ? 0 : r();
   const tunic = kind < 0.35 ? 0x9aa3ad : pick([0x6b5a3a, 0x7a3a2a, 0x3a5a6a, 0x5a6a3a, cloth], r);
   const skin = pick([0xe0b090, 0xc68c64, 0x8d5a3b, 0xf0c8a8], r);
   const y0 = H + 0.36;
@@ -619,6 +619,7 @@ export default {
   },
 
   vehicle: (r) => horseRider(r),
+  patrol: (r) => horseRider(r, true),
   facility: createFacility,
   tree: (r, s = 1) => { const b = new Baker(); bakeTree(b, r, 0, 0, 0, s); const g = new THREE.Group(); g.add(b.mesh()); return g; },
 

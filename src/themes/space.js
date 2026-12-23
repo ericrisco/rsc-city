@@ -269,6 +269,7 @@ export default {
 
   house: createPod,
   vehicle: (r) => createShuttle(pick(SPACE.accents, r), r),
+  patrol: (r) => createShuttle(0x2a6bff, r, true),
   facility: createFacility,
   tree: createTree,
 
@@ -405,13 +406,13 @@ function createPod(r) {
 // --- shuttle: aerodynamic flying car (faces +z) ---
 const SHIP = {};
 const shipGeo = (k, make) => (SHIP[k] ||= make());
-function createShuttle(accent, r) {
+function createShuttle(accent, r, police = false) {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const dark = r() < 0.3;
+  const dark = !police && r() < 0.3;
   const hullC = dark ? 0x2b313d : pick([SPACE.hull, 0xe8edf5, 0xdfe6f0], r);
-  const trimC = dark ? 0x9aa6b8 : 0x3a4252;
+  const trimC = police ? 0x1d3f9b : dark ? 0x9aa6b8 : 0x3a4252;
   const hull = mat(hullC, { metalness: 0.45, roughness: 0.32 });
   const trim = mat(trimC, { metalness: 0.6, roughness: 0.35 });
   // fuselage: long, flattened capsule

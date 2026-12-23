@@ -343,6 +343,28 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     bone.quaternion.copy(_pq.multiply(_q3));
   }
 
+  // the same, with a direction of the world
+  const _aw = new THREE.Vector3(), _aq = new THREE.Quaternion();
+  function aimWorld(name, dir, w) { _aw.copy(dir).applyQuaternion(_aq.copy(modelQ).invert()); aim(name, _aw.x, _aw.y, _aw.z, w); }
+  // an arm (upper arm + forearm) that puts the wrist on a point of the world, with the elbow down and out
+  const _sh = new THREE.Vector3(), _el = new THREE.Vector3(), _wr = new THREE.Vector3(), _to = new THREE.Vector3(), _n = new THREE.Vector3(), _pole = new THREE.Vector3();
+  function reach(side, point, w) {
+    const up = rig.chains['uarm' + side], fo = rig.chains['farm' + side];
+    if (!up?.[1] || !fo?.[1]) return;
+    up[0].updateWorldMatrix(true, false); up[1].updateWorldMatrix(false, false); fo[1].updateWorldMatrix(false, false);
+    _sh.setFromMatrixPosition(up[0].matrixWorld); _el.setFromMatrixPosition(up[1].matrixWorld); _wr.setFromMatrixPosition(fo[1].matrixWorld);
+    const a = _sh.distanceTo(_el), b = _el.distanceTo(_wr);
+    _n.copy(point).sub(_sh);
+    const d = Math.min(Math.max(_n.length(), Math.abs(a - b) + 0.01), (a + b) * 0.995);
+    _n.normalize();
+    const c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d)));
+    _pole.set(side === 'L' ? 0.5 : -0.75, -1, -0.1).applyQuaternion(modelQ);
+    _pole.addScaledVector(_n, -_pole.dot(_n)).normalize();
+    _to.copy(_n).multiplyScalar(a * c).addScaledVector(_pole, a * Math.sqrt(1 - c * c)); // from the shoulder to the elbow
+    aimWorld('uarm' + side, _el.copy(_to).normalize(), w);
+    aimWorld('farm' + side, _wr.copy(_n).multiplyScalar(d).sub(_to).normalize(), w);
+  }
+
   const seatDrop = Math.max(0.02, hipStand - SEAT_Y); // how far the hips go down when sitting (local units)
   const natWalk = clipOf('walk') ? naturalSpeed(clipOf('walk'), B.legL?.name, hipStand) : 1.5;
   const natRun = clipOf('run') ? naturalSpeed(clipOf('run'), B.legL?.name, hipStand) : 4;
@@ -354,6 +376,8 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
   let hasLast = false, seen = true, lazyT = 0;
   for (const m of rig.meshes) m.onBeforeRender = () => { seen = true; };
   let heldKind = null, heldObj = null;
+  let long = null, longW = 0, aimW = 0, pitch = 0, kick = 0; // two-handed weapon: rifle or launcher
+  const _grip3 = new THREE.Vector3();
 
   const person = {
     id, provider, root, body, handR, look: L, model: L.model,
@@ -368,6 +392,9 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     path: null,
     onArrive: null,
     isSplit: false,
+    moveYaw: null, // where it walks (world yaw) when that is not where it looks: it goes sideways or backwards
+    aiming: false, // with a long weapon: at the shoulder (true) or across the chest
+    aimPitch: 0, // and how far up it points (radians)
     lookTarget: null, // THREE.Vector3 in the world: if you set it, the head follows it
     get attacking() { return attacking; },
     get dead() { return dead; },
@@ -394,7 +421,17 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     },
     setAir(on) { air = !!on; },
     // hold: 'sword' | 'gun' | null (handR stays free for our own objects, e.g. the katana)
+    // two-handed weapon of ours: `obj` points to +Z and brings in userData where each hand goes (gripR, gripL),
+    // where it rests from the right shoulder (rest) and how it is carried without aiming (low)
+    carry(obj) {
+      this.hold(null);
+      if (!obj) return;
+      long = obj; heldKind = 'long'; longW = 0;
+      body.add(obj);
+    },
+    recoil(k) { kick = Math.max(kick, k); },
     hold(kind) {
+      if (long) { body.remove(long); long = null; }
       if (heldObj) { heldObj.parent?.remove(heldObj); heldObj = null; }
       heldKind = kind || null;
       if (!kind) return;
@@ -412,6 +449,13 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     shoot() {
       const moving = this.pose === 'walk' || this.pose === 'run';
       return playOver(clipOf('shoot'), { mask: moving ? armRMask : upperMask, ts: 1.4, fadeIn: 0.03, fadeOut: 0.1, kind: 'shoot' }) > 0;
+    },
+    // a punch or a kick, in turns
+    punch() {
+      if (over && over.t < over.dur * 0.55) return false;
+      const name = ['punch', 'punch2', 'kick'][this._blow = ((this._blow ?? -1) + 1) % 3];
+      const moving = this.pose === 'walk' || this.pose === 'run';
+      return playOver(clipOf(name), { mask: moving && name !== 'kick' ? upperMask : allMask, ts: 1.7, fadeIn: 0.04, fadeOut: 0.12, kind: 'punch' }) > 0;
     },
     // hit by a shot or a blow: returns how long the reaction lasts (s)
     hit() {
@@ -538,8 +582,11 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       let amp = 1;
       if (moving) {
         const run = pose === 'run';
-        playBase(run ? 'run' : 'walk');
-        const nat = run ? natRun : natWalk;
+        // sideways or backwards: the pack brings those steps
+        const off = this.moveYaw == null ? 0 : wrap(this.moveYaw - root.rotation.y);
+        const back = Math.abs(off) > 2.2, across = !back && Math.abs(off) > 0.95;
+        playBase(back ? 'runBack' : across ? (off > 0 ? 'runLeft' : 'runRight') : run ? 'run' : 'walk', across || back ? 0.15 : FADE);
+        const nat = run || back || across ? natRun : natWalk;
         const vv = v < 0.05 ? this.walkSpeed * (run ? 2.2 : 1) : v; // told to walk, and it is not moving
         const ratio = vv / nat;
         amp = Math.min(1, Math.max(0.5, Math.sqrt(ratio)));
@@ -575,6 +622,29 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         blend(over.mask, e);
         if (over.t >= over.dur) { over.action.stop(); if (over.kind === 'attack') attacking = false; over = null; }
       } else attacking = false;
+
+      // --- long weapon: it goes where it aims, and the arms go to it ---
+      if (long) {
+        const usable = alive && !sitting && !riding;
+        longW = damp(longW, usable ? 1 : 0, Math.min(1, step * 14));
+        aimW = damp(aimW, this.aiming ? 1 : 0, Math.min(1, step * 14));
+        pitch = damp(pitch, this.aimPitch, Math.min(1, step * 18));
+        kick = Math.max(0, kick - step * 9 * Math.max(0.25, kick));
+        long.visible = usable && longW > 0.2;
+        if (long.visible && rig.chains.uarmR) {
+          model.getWorldQuaternion(modelQ);
+          const u = long.userData;
+          rig.chains.uarmR[0].updateWorldMatrix(true, false);
+          body.worldToLocal(_v.setFromMatrixPosition(rig.chains.uarmR[0].matrixWorld)); // the right shoulder
+          long.position.set(_v.x + u.low[0] + (u.rest[0] - u.low[0]) * aimW, _v.y + u.low[1] + (u.rest[1] - u.low[1]) * aimW, _v.z + u.low[2] + (u.rest[2] - u.low[2]) * aimW);
+          long.rotation.set(u.lowTurn[0] * (1 - aimW) - (pitch + body.rotation.x) * aimW, u.lowTurn[1] * (1 - aimW), 0, 'YXZ');
+          long.translateZ(-0.09 * kick);
+          long.rotateX(-0.07 * kick);
+          long.updateWorldMatrix(true, false);
+          reach('R', _grip3.copy(u.gripR).applyMatrix4(long.matrixWorld), longW);
+          reach('L', _grip3.copy(u.gripL).applyMatrix4(long.matrixWorld), longW);
+        }
+      }
 
       // --- drawn poses: sitting, typing, riding, jumping, pulling the case ---
       sitW = damp(sitW, sitting ? 1 : 0, k);

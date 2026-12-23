@@ -240,8 +240,8 @@ espacial, donde siempre es de noche.
 
 <table>
 <tr>
-<td width="50%"><img alt="Tu personaje delante de la puerta de la sede, en el modo juego." src="docs/assets/game-foot.webp" /></td>
-<td width="50%"><img alt="Un coche con torreta dispara el cañón en la ciudad." src="docs/assets/game-car.webp" /></td>
+<td width="50%"><img alt="Tu personaje dispara un AK-47 a la policía, con cuatro estrellas." src="docs/assets/game-foot.webp" /></td>
+<td width="50%"><img alt="Una patrulla robada baja por la avenida con las luces encendidas." src="docs/assets/game-car.webp" /></td>
 </tr>
 <tr>
 <td width="50%"><img alt="El Páramo: una fortaleza de chatarra en el desierto al atardecer." src="docs/assets/wasteland.webp" /></td>
@@ -251,14 +251,20 @@ espacial, donde siempre es de noche.
 
 Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a un agente, `Intro` abre su chat.
 
-- **Vehículos.** `F` te sube al más cercano. En la villa medieval, a un caballo. Llevan ametralladora y cañón, y disparan hacia
-  donde apunta el ratón.
-- **Puntos.** Atropellar a un peatón da 100 y más cuanto más rápido vas. Un corte de katana, 150. Reventar un vehículo, 200. Una
-  patrulla, 400. Encadenar en menos de 4 segundos multiplica hasta por 8. No hay sangre.
-- **Policía.** Cada fechoría suma estrellas, hasta cinco. No detiene: dispara a matar. Si caes, pierdes el 20 % de los puntos. Si
-  les das esquinazo, las estrellas bajan.
+- **Armas (`1` a `5`).** Puños, katana, pistola, AK-47 y bazooka, todas desde el primer minuto. Disparas a donde apunta el ratón. Con
+  el botón derecho pulsado apuntas por encima del hombro. Un tiro en la cabeza hace el triple de daño.
+- **Vehículos.** `F` coge cualquier vehículo y deja a su conductor en la acera. En la villa medieval, es un caballo. Llevan
+  ametralladora y cañón. El tráfico frena al verte, pita y se aparta si oye una sirena.
+- **Las patrullas se roban.** También con `F`, con sus dos agentes dentro. Son lo más rápido de la calle, y `H` enciende la sirena. La
+  policía no lo olvida.
+- **Policía.** Cada fechoría suma estrellas, hasta cinco. No detiene: dispara a matar. Te rodean, buscan un tiro limpio y desde tres
+  estrellas llevan fusil. Desde cuatro viene un helicóptero, menos en la villa medieval. Un cohete lo derriba. Sal de su vista y las
+  estrellas se apagan una a una.
+- **Lo que encuentras.** Munición, cohetes, vida y chalecos, en las aceras y en los agentes que caen. Al rato vuelven a salir.
+- **Puntos.** Atropellar a un peatón da 100 y más cuanto más rápido vas. Robar una patrulla, 500. El helicóptero, 1.000. Los derrapes
+  largos también cuentan. Encadenar en menos de 4 segundos multiplica hasta por 8. Si caes, pierdes el 20 %. No hay sangre.
 - **El Páramo (`N`).** Un desierto aparte donde tres bandas, Óxido, Hueso y Voltio, se matan entre ellas. Si las provocas, van a
-  por ti. Hay botín de vida, chapa y turbo. `N` te devuelve a tu ciudad.
+  por ti. Hay botín de vida, chapa, turbo y munición. `N` te devuelve a tu ciudad.
 - **Tu personaje (`C`).** Modelo, color de la ropa, gafas y maleta.
 
 > **Los agentes de la calle son los de verdad.** Si uno cae, el juego se para y sale la misma pregunta que con la pistola. Sin tu
@@ -290,15 +296,19 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 | `W` `A` `S` `D` o flechas | Andar | Conducir |
 | `Mayús` | Correr | Turbo |
 | `Espacio` | Saltar | Freno de mano, para derrapar |
-| `F` | Subir al más cercano | Bajar |
-| `Q` | Katana, pistola o nada | |
-| Clic | Cortar o disparar | Ametralladora (también `J`) |
-| Clic derecho | Arrastrar para girar la cámara | Cañón (también `K`) |
-| `E` | Atacar | |
+| `F` | Subir, o robarlo | Bajar |
+| `1` a `5` · `Q` | Elegir el arma · la siguiente | |
+| `R` | Recargar | |
+| Clic | Disparar al puntero, o golpear | Ametralladora (también `J`) |
+| Clic derecho | Apuntar por encima del hombro. Con puños o katana, girar la cámara | Cañón (también `K`) |
+| Ratón al borde | Girar la cámara, con un arma de fuego en la mano | Mirar hacia ese lado |
+| Rueda | Acercar o alejar la cámara | Lo mismo |
+| `E` | Golpear | |
 | `Intro` | Hablar con el agente, o abrir el tablón | |
 | `L` | Latigazo | |
-| `H` | | Claxon |
+| `H` | | Claxon. En una patrulla, sirena |
 | `C` | Personalizar | |
+| `Tab` | Enseñar o esconder las teclas | Lo mismo |
 | `N` · `M` · `G` o `Esc` | Páramo · sonido · salir | Páramo · sonido · salir |
 
 ## Ajustes
@@ -504,7 +514,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `themes/` | Los cuatro estilos y el Páramo |
 | `city.js`, `districts.js`, `life.js` | Calles, barrios y vecinos |
 | `person.js`, `people/` | Personas animadas |
-| `play.js`, `play/` | Modo juego: armas, policía y bandas |
+| `play.js`, `play/` | Modo juego: armas, conducción, policía, tráfico y bandas |
 | `world.js`, `world/` | Terreno sin fin. Lo usa el Páramo |
 | `whip.js`, `kill.js` | Látigo y pistola |
 | `gpu.js`, `merge.js`, `mem.js` | Memoria y rendimiento |

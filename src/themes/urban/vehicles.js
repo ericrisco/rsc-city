@@ -3,6 +3,7 @@
 // Faces +z, origin on the ground.
 import * as THREE from 'three';
 import { pick } from '../../kit.js';
+import { say } from '../../i18n.js';
 import { Baker, bakedMat, cylGeo, boxGeo, icoGeo, U } from './parts.js';
 
 const TYRE = 0x1d2025, RIM = 0xc9ced4, HUB = 0x6b7280, BUMPER = 0x2c3138, TRIM = 0x23272e, GLASS = 0x1c2b36, PLATE = 0xf3f1ea;
@@ -41,7 +42,7 @@ function plates(b, W, L, y) {
 
 // saloon, compact, SUV or taxi (same base, different proportions)
 function car(b, g, color, r, kind) {
-  const suv = kind === 'suv', hatch = kind === 'hatch', taxi = kind === 'taxi';
+  const suv = kind === 'suv', hatch = kind === 'hatch', taxi = kind === 'taxi', police = kind === 'police';
   const L = hatch ? 3.3 : suv ? 3.8 : 3.7, W = suv ? 1.78 : 1.66;
   const rad = suv ? 0.4 : 0.34, base = suv ? 0.72 : 0.6, bodyH = suv ? 0.5 : 0.42;
   const wz = L / 2 - (hatch ? 0.62 : 0.72);
@@ -74,12 +75,39 @@ function car(b, g, color, r, kind) {
   lights(g, W, L, base + 0.1, base + 0.12);
   driver(b, -0.38, y0 + 0.28, cabZ + 0.3, r);
   if (suv) { for (const s of [-1, 1]) b.box(0.05, 0.05, cabL - 0.4, 0x9ca3af, s * (W / 2 - 0.2), y0 + cabH + 0.1, cabZ - 0.05); }
+  if (police) {
+    // black and white: doors and roof in white, bull bar, and the word on both sides
+    b.box(W - 0.15, 0.03, cabL - 0.36, 0xf4f4f2, 0, y0 + cabH + 0.07, cabZ - 0.05);
+    for (const s of [-1, 1]) {
+      b.box(0.012, bodyH * 0.86, 1.62, 0xf4f4f2, s * (W / 2 + 0.002), base + 0.02, cabZ + 0.02);
+      b.box(0.05, 0.34, 0.05, BUMPER, s * 0.42, base + 0.02, L / 2 + 0.17);
+      const word = new THREE.Mesh(boxGeo(0.004, 0.26, 1.3), policeWord());
+      word.position.set(s * (W / 2 + 0.012), base + 0.05, cabZ + 0.02);
+      g.add(word);
+    }
+    b.box(1.0, 0.05, 0.05, BUMPER, 0, base + 0.18, L / 2 + 0.17);
+    b.box(1.0, 0.05, 0.05, BUMPER, 0, base - 0.06, L / 2 + 0.17);
+  }
   if (taxi) {
     const sign = new THREE.Mesh(boxGeo(0.7, 0.2, 0.3), signMat);
     sign.position.set(0, y0 + cabH + 0.16, cabZ);
     g.add(sign);
     for (let i = 0; i < 8; i++) for (const s of [-1, 1]) b.box(0.012, 0.09, 0.22, i % 2 ? 0x111111 : 0xffffff, s * (W / 2 + 0.006), base + 0.18, -L / 2 + 0.6 + i * 0.22);
   }
+}
+
+// the word on the doors, painted once
+let wordMat = null;
+function policeWord() {
+  if (wordMat) return wordMat;
+  const c = document.createElement('canvas'); c.width = 320; c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 320, 64);
+  x.fillStyle = '#1d3f9b'; x.fillRect(0, 0, 320, 7); x.fillRect(0, 57, 320, 7);
+  x.fillStyle = '#12151b'; x.font = '900 44px Inter, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(say('POLICE'), 160, 34, 300);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return (wordMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }));
 }
 
 function van(b, g, color, r) {
@@ -128,7 +156,7 @@ function bus(b, g, color, r) {
   driver(b, -0.5, 1.75, 2.6, r);
 }
 
-// kind: 'sedan' | 'hatch' | 'suv' | 'taxi' | 'van' | 'bus'; if not given, it is drawn at random
+// kind: 'sedan' | 'hatch' | 'suv' | 'taxi' | 'van' | 'bus' | 'police' (never by chance); if not given, it is drawn at random
 export function makeVehicle(r, kind) {
   if (!kind) {
     const k = r();
@@ -136,7 +164,8 @@ export function makeVehicle(r, kind) {
   }
   const b = new Baker();
   const g = new THREE.Group();
-  if (kind === 'taxi') car(b, g, 0xf2c14e, r, 'taxi');
+  if (kind === 'police') car(b, g, 0x14171d, r, 'police');
+  else if (kind === 'taxi') car(b, g, 0xf2c14e, r, 'taxi');
   else if (kind === 'van') van(b, g, pick([0xf4f1e8, 0xf4f1e8, 0xdfe3e6, 0x30638e, 0x81b29a], r), r);
   else if (kind === 'bus') bus(b, g, pick([0xd1495b, 0x2a9d8f, 0x30638e], r), r);
   else car(b, g, pick(U.cars, r), r, kind);

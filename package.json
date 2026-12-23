@@ -1,15 +1,19 @@
 {
   "name": "rsc-city",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café and a basketball court.",
   "news": {
     "en": [
-      "The city tells you when there is a new version, and updates itself with one button.",
-      "The notice can be turned off: press the version number, next to the name."
+      "In the street game (G): an AK-47, a bazooka and aiming over your shoulder.",
+      "Steal the police patrols, with their siren. They are the fastest cars.",
+      "The police surround you and, from four stars up, bring a helicopter.",
+      "The traffic brakes when it sees you, and the cars drive much better."
     ],
     "es": [
-      "La ciudad te avisa cuando hay una versión nueva, y se actualiza con un botón.",
-      "El aviso se puede apagar: pulsa el número de versión, junto al nombre."
+      "En el juego de la calle (G): un AK-47, un bazooka y apuntar por encima del hombro.",
+      "Roba las patrullas de la policía, con su sirena. Son los coches más rápidos.",
+      "La policía te rodea y, desde cuatro estrellas, trae un helicóptero.",
+      "El tráfico frena al verte, y los coches se conducen mucho mejor."
     ]
   },
   "type": "module",
