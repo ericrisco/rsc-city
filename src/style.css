@@ -537,6 +537,10 @@ body.playing .areas, body.inside .areas { display: none; }
 .alabel.mini i { width: 7px; height: 7px; }
 .alabel.mini em { font-weight: 700; }
 .labels .aanchor:has(.alabel:hover) { z-index: 9999 !important; }
+/* what an agent says to you at the table */
+.asay { position: absolute; left: 50%; bottom: 100%; width: max-content; max-width: 320px; margin: 0; padding: 9px 13px; text-wrap: balance; border-radius: 14px 14px 14px 4px; background: #fff; color: #141a2b; font: 600 16px/1.35 'Inter', system-ui, sans-serif; text-align: left; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); opacity: 0; transform: translate(-50%, calc(-1 * var(--lift, 0px))); transition: opacity .2s; }
+.asay.on { opacity: 1; transform: translate(-50%, calc(-1 * var(--lift, 0px) - 8px)); }
+.asay:empty { display: none; }
 .btag { backdrop-filter: none; }
 
 /* ---------- team and board ---------- */

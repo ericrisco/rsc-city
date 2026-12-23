@@ -1,19 +1,19 @@
 {
   "name": "rsc-city",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café and a basketball court.",
   "news": {
     "en": [
-      "In the street game (G): an AK-47, a bazooka and aiming over your shoulder.",
-      "Steal the police patrols, with their siren. They are the fastest cars.",
-      "The police surround you and, from four stars up, bring a helicopter.",
-      "The traffic brakes when it sees you, and the cars drive much better."
+      "In the street game (G): play basketball against the agents who are resting. Step on the court and press F.",
+      "Sit with them in the café: drink, toast, and they tell you what they are up to.",
+      "Win a match and your next rivals play better.",
+      "If an agent gets work, it leaves the game and runs to its desk."
     ],
     "es": [
-      "En el juego de la calle (G): un AK-47, un bazooka y apuntar por encima del hombro.",
-      "Roba las patrullas de la policía, con su sirena. Son los coches más rápidos.",
-      "La policía te rodea y, desde cuatro estrellas, trae un helicóptero.",
-      "El tráfico frena al verte, y los coches se conducen mucho mejor."
+      "En el juego de la calle (G): juega al baloncesto contra los agentes que descansan. Entra en la cancha y pulsa F.",
+      "Siéntate con ellos en el café: bebe, brinda, y te cuentan en qué andan.",
+      "Si ganas un partido, los siguientes rivales juegan mejor.",
+      "Si a un agente le entra trabajo, deja el partido y corre a su mesa."
     ]
   },
   "type": "module",

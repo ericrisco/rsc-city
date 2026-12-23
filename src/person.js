@@ -378,6 +378,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
   let heldKind = null, heldObj = null;
   let long = null, longW = 0, aimW = 0, pitch = 0, kick = 0; // two-handed weapon: rifle or launcher
   const _grip3 = new THREE.Vector3();
+  const handAt = { R: new THREE.Vector3(), L: new THREE.Vector3() }, handOn = { R: 0, L: 0 };
 
   const person = {
     id, provider, root, body, handR, look: L, model: L.model,
@@ -395,6 +396,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     moveYaw: null, // where it walks (world yaw) when that is not where it looks: it goes sideways or backwards
     aiming: false, // with a long weapon: at the shoulder (true) or across the chest
     aimPitch: 0, // and how far up it points (radians)
+    hands: null, // { R, L }: points of the world where each hand goes (null: that hand does as it likes)
     lookTarget: null, // THREE.Vector3 in the world: if you set it, the head follows it
     get attacking() { return attacking; },
     get dead() { return dead; },
@@ -518,7 +520,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         this.isSplit = false;
       }
       if (over) { over.action.stop(); over = null; }
-      attacking = false; dead = false; air = false;
+      attacking = false; dead = false; air = false; this.hands = null;
       root.visible = true;
       baseKey = '';
     },
@@ -673,6 +675,14 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
           foot.parent.worldToLocal(_v);
           foot.position.lerp(_v, Math.min(1, fw));
         }
+      }
+
+      // --- hands on something: a ball, a cup ---
+      for (const side of ['R', 'L']) {
+        const to = alive ? this.hands?.[side] : null;
+        if (to) handAt[side].copy(to);
+        handOn[side] = damp(handOn[side], to ? 1 : 0, Math.min(1, step * 16));
+        if (handOn[side] > 0.01) { model.getWorldQuaternion(modelQ); reach(side, handAt[side], handOn[side]); }
       }
 
       // looking around: a new target every few seconds (or whatever it is told to look at)

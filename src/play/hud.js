@@ -25,13 +25,16 @@ export function createHud({ best, onRealm }) {
     <div class="hgangs"><small>${icon('warn', { size: 14 })} ${say('Danger · your kills')}</small>${GANGS.map((g) => `<p style="--c:${g.css}"><i></i><b>${g.name}</b><u><s></s></u><em>0</em></p>`).join('')}<span class="hloot">${icon('tool', { size: 14 })} ${say('Loot <b>0</b>')}</span></div>
     <button class="hrealm"></button>
     <div class="hguns"><span>${icon('zap', { size: 16 })} ${say('Machine gun <kbd>Click</kbd>')}</span><span class="hcannon">${icon('rocket', { size: 16 })} ${say('Cannon <kbd>Right click</kbd>')}<i><u></u></i></span><span class="hsiren">${icon('siren', { size: 16 })} ${say('Siren <kbd>H</kbd>')}</span></div>
+    <div class="hmatch"><p><span class="hus"></span><b class="ha">0</b><i>–</i><b class="hb">0</b><span class="hthem"></span></p><small></small></div>
+    <div class="hmeter"><s></s><u></u></div>
+    <div class="hacts"></div>
     <div class="hbanner"></div>
     <div class="hhint"></div>
     <div class="harms">${ARMS.map((a) => `<span data-arm="${a.id}"><kbd>${a.key}</kbd>${icon(a.id, { size: 34, stroke: 1.7 })}<small>${a.name}</small></span>`).join('')}</div>
     <div class="hspeed"><b>0</b><small>km/h</small><i><u></u></i><em class="hnitro">${icon('zap', { size: 14 })}<i><u></u></i></em></div>
     <div class="hkeys"><b class="hkeyst">${say('<kbd>Tab</kbd> Keys')}</b><div>
       ${row(['W', 'A', 'S', 'D'], say('move'))}${row(['⇧'], say('run · turbo in a vehicle'))}${row([say('Space')], say('jump · handbrake'))}
-      ${row(['F'], say('get in, steal or get out'))}${row(['1', '–', '5'], say('weapons · <kbd>Q</kbd> the next one'))}${row(['R'], say('reload'))}
+      ${row(['F'], say('get in, steal or get out · sit down · play ball'))}${row(['1', '–', '5'], say('weapons · <kbd>Q</kbd> the next one'))}${row(['R'], say('reload'))}
       ${row([say('Click')], say('shoot at the pointer'))}${row([say('Right click')], say('aim · in a vehicle, cannon'))}${row(['E'], say('hit'))}
       ${row(['H'], say('horn · siren in a patrol'))}${row(['Enter'], say('talk to an agent · <kbd>L</kbd> whip'))}
       ${row(['C'], say('your character'))}${row(['M'], say('sound'))}${row(['N'], say('Wasteland / city'))}${row(['Esc'], say('leave'))}
@@ -87,6 +90,25 @@ export function createHud({ best, onRealm }) {
       put('kmh', kmh, (v) => { $('.hspeed b').textContent = v ?? 0; $('.hspeed').classList.toggle('on', v != null); });
       if (kmh == null) return;
       wide('.hspeed > i u', k); wide('.hnitro u', nitro); put('boost', !!boost, (v) => $('.hnitro').classList.toggle('on', v));
+    },
+    // --- the court and the café: what you can do changes, so the keys are always in sight ---
+    court(on) { el.classList.toggle('court', on); if (!on) { this.meter(null); this.actions([]); } },
+    seated(on) { el.classList.toggle('seated', on); if (!on) this.actions([]); },
+    actions(list) { put('acts', list.map(([k, t]) => `<span><kbd>${k}</kbd> ${t}</span>`).join(''), (v) => { $('.hacts').innerHTML = v; }); },
+    match({ us, them, a, b, note }) {
+      put('us', us, (v) => { $('.hus').innerHTML = v; }); put('them', them, (v) => { $('.hthem').innerHTML = v; });
+      put('ma', a, (v) => { $('.ha').textContent = v; again($('.ha'), 'pump'); });
+      put('mb', b, (v) => { $('.hb').textContent = v ?? ''; $('.hmatch').classList.toggle('solo', v == null); again($('.hb'), 'pump'); });
+      put('mnote', note, (v) => { $('.hmatch small').textContent = v; });
+    },
+    meter(m) { // m: { x, y, k: how full, from, to: the good part }, or null
+      put('meter', !!m, (v) => $('.hmeter').classList.toggle('on', v));
+      if (!m) return;
+      const h = $('.hmeter');
+      h.style.transform = `translate(${m.x}px, ${m.y}px) translate(-50%, -100%)`;
+      $('.hmeter u').style.width = Math.min(1, m.k) * 100 + '%';
+      $('.hmeter s').style.left = m.from * 100 + '%'; $('.hmeter s').style.width = (m.to - m.from) * 100 + '%';
+      put('good', m.k >= m.from && m.k <= m.to, (v) => h.classList.toggle('good', v));
     },
     // where the crosshair is and how open: the shots fall inside
     aim(x, y, gap) { const h = $('.hreticle'); h.style.transform = `translate(${x}px, ${y}px)`; put('gap', Math.round(gap * 2) / 2, (v) => h.style.setProperty('--gap', v + 'px')); },

@@ -45,6 +45,14 @@ export function createSound() {
   const crash = (v = 0.5, at = null) => { noise(0.35, v, 2600, { to: 260, type: 'lowpass', at }); noise(0.2, v * 0.5, 5200, { to: 2600, at, delay: 0.03 }); blip(130, 40, 0.18, 'triangle', v * 0.7, at); };
   const whizz = () => noise(0.09, 0.14, 3600, { to: 1400, q: 5 }); // a bullet that passes near
   const pickup = () => { blip(620, 930, 0.09, 'triangle', 0.2); blip(930, 1400, 0.14, 'triangle', 0.18, null, 0.08); };
+  // the court and the café
+  const bounce = (v, at = null) => { blip(150, 62, 0.09, 'sine', 0.42 * v, at); noise(0.04, 0.12 * v, 900, { to: 300, type: 'lowpass', at }); };
+  const swish = (at = null) => noise(0.28, 0.3, 5200, { to: 2400, q: 1.6, at });
+  const rim = (at = null) => { blip(415, 398, 0.3, 'triangle', 0.22, at); blip(1130, 1090, 0.16, 'sine', 0.09, at); };
+  const perfect = () => { blip(880, 880, 0.08, 'sine', 0.16); blip(1320, 1320, 0.16, 'sine', 0.16, null, 0.07); };
+  const cheer = (v = 1) => { for (const [f, q, d] of [[900, 1.2, 0], [1500, 1.6, 0.05], [2300, 2, 0.1]]) noise(1.3, 0.13 * v, f, { to: f * 1.25, q, delay: d }); };
+  const whistle = () => { for (const d of [0, 0.05, 0.1, 0.15, 0.2]) blip(2350, 2280, 0.07, 'square', 0.05, null, d); };
+  const clink = () => { blip(2600, 2560, 0.35, 'sine', 0.14); blip(3900, 3860, 0.25, 'sine', 0.08, null, 0.015); };
   const horn = () => { blip(392, 392, 0.35, 'square', 0.14); blip(494, 494, 0.35, 'square', 0.1); };
 
   // --- what sounds without a break: engine, tyres and rotor ---
@@ -68,7 +76,7 @@ export function createSound() {
   function rotor(at) { const v = at ? far(at) : 0; glide(blades.g.gain, v * 0.3, 0.15); glide(chopG.gain, v * 0.28, 0.15); }
 
   return {
-    ctx, master, blip, noise, shot, boom, launch, click, reload, draw, whoosh, thud, crash, whizz, pickup, horn, engine, skid, rotor,
+    ctx, master, blip, noise, shot, boom, launch, click, reload, draw, whoosh, thud, crash, whizz, pickup, horn, bounce, swish, rim, perfect, cheer, whistle, clink, engine, skid, rotor,
     listen(p) { ear = p; },
     quiet() { engine(0, 0, 1, false); skid(0); rotor(null); },
     mute() { const m = master.gain.value > 0; master.gain.value = m ? 0 : 0.5; localStorage.setItem('rsc-mute', m ? '1' : '0'); return m; },

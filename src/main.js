@@ -20,7 +20,7 @@ import { loadPeople } from './person.js';
 import { updateTweens, tween, ease, rng, hash } from './kit.js';
 import { ROAD, P as LOT_STEP } from './city.js';
 import { createUI, agentName } from './ui.js';
-import { startDemo } from './demo.js';
+import { startDemo, held as demoHeld } from './demo.js';
 import { createPlay } from './play.js';
 import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen, api } from './modals.js';
 import { gatherResources, disposeResources } from './gpu.js';
@@ -407,6 +407,14 @@ function playAgents() {
     out.push({ id: a.id, provider: a.provider || 'claude', name: agentName(a.id), prompt: a.prompt, title: a.title, status: a.status, person: rec.person });
   }
   return out;
+}
+
+// what it can tell you over a coffee: all of it is already on the screen somewhere
+function aboutAgent(id) {
+  const f = findAgent(id);
+  if (!f) return null;
+  const { agent: a, project: p } = f;
+  return { title: a.title || a.prompt || '', status: a.status, project: p.name, team: p.agents.length, todo: (p.tasks || []).filter((x) => x.state === 'todo').length };
 }
 
 // sends the message to its session, as if you had typed it; the answer is left running
@@ -816,7 +824,7 @@ function rotateCamera(dir) {
 addEventListener('keydown', (e) => {
   if (play?.active) {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.key !== 'Escape') return;
-    if (e.key === 'Escape') { if (!closeTagEditor() && !closeModal()) play.stop(); } else if ((e.key === 'g' || e.key === 'G') && !modalOpen()) play.stop();
+    if (e.key === 'Escape') { if (!closeTagEditor() && !closeModal() && !play.getUp()) play.stop(); } else if ((e.key === 'g' || e.key === 'G') && !modalOpen()) play.stop();
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return; // browser shortcuts
@@ -984,14 +992,14 @@ function connect() {
   es.onopen = () => ui.offline(false);
 }
 
-crew = createCrew({ scene, getHQ: () => hq, getCity: () => city, onAgent: (id) => openAgent(id), called: (id) => (summoned.get(id) || 0) > Date.now(), demo: DEMO });
+crew = createCrew({ scene, getHQ: () => hq, getCity: () => city, onAgent: (id) => openAgent(id), called: (id) => (summoned.get(id) || 0) > Date.now(), demo: DEMO, held: demoHeld });
 play = createPlay({
   scene, renderPass, labels: labels.domElement, backdrop, orthoCamera: camera, T,
   renderer, bloom, hemi, rim, sun, // the Wasteland changes exposure, bloom and lights (and gives them back on return)
   getCity: () => city, getHQ: () => hq, isBlocked: () => modalOpen() || !!document.querySelector('.tagpop'),
   onStart: () => { controls.enabled = false; city?.life?.setPlay(true); hq?.setCut(null); hq?.setRoof(false); if (lastState) updateTags(lastState.projects); },
   onStop: () => { controls.enabled = true; city?.life?.setPlay(false); hq?.setCut(azIndex); hq?.setRoof(true); placeCamera(); if (lastState) updateTags(lastState.projects); },
-  getAgents: playAgents,
+  getAgents: playAgents, getCrew: () => crew, aboutAgent,
   onTalk: (id) => openAgent(id),
   onBoard: (id) => openBoard(id),
   onWhipAgent: (id, hand) => whipAgent(id, { from: hand }),

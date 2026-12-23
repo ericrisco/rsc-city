@@ -245,6 +245,10 @@ Want to make one? The contract is in [src/themes/README.md](src/themes/README.md
 <td width="50%"><img alt="A stolen patrol goes down the avenue with its lights on." src="docs/assets/game-car.webp" /></td>
 </tr>
 <tr>
+<td width="50%"><img alt="A match on the court of the HQ: your team in blue against three agents in orange." src="docs/assets/game-court.webp" /></td>
+<td width="50%"><img alt="You and three of your agents raise your cups at a table of the café." src="docs/assets/game-cafe.webp" /></td>
+</tr>
+<tr>
 <td width="50%"><img alt="The Wasteland: a scrap fort in the desert at dusk." src="docs/assets/wasteland.webp" /></td>
 <td width="50%"><img alt="The customizer, with the character in 3D and the list of models." src="docs/assets/character.webp" /></td>
 </tr>
@@ -252,6 +256,12 @@ Want to make one? The contract is in [src/themes/README.md](src/themes/README.md
 
 Press `G` and you appear at the door. Walk in, go round the zones and, next to an agent, `Enter` opens its chat.
 
+- **Play basketball against your agents.** Step on the court and press `F`. The agents who are resting come and play, in two teams,
+  first to 15. Hold the click and let go in the green to shoot; from behind the line it is worth three. Run to the rim and it is a dunk.
+  Pass, steal and block. Win and the next match is harder.
+- **Sit with them in the café.** `F` next to a free chair. You drink (it gives you health), you toast, and they tell you what they are
+  up to: their last task, their project, what is waiting on the board. It comes from what the city already knows. Sitting, playing and
+  toasting send nothing to anybody and cost nothing. `Enter` opens the chat, and `B` takes the table to the court.
 - **Weapons (`1` to `5`).** Fists, katana, pistol, AK-47 and bazooka, all from the first minute. You shoot where the mouse points.
   Hold the right button to aim over your shoulder. A shot to the head does three times the damage.
 - **Vehicles.** `F` takes any vehicle and leaves its driver on the pavement. In the medieval town, it is a horse. They carry a machine
@@ -268,6 +278,8 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 - **The Wasteland (`N`).** A desert apart where three gangs, Rust, Bone and Volt, kill each other. Provoke them and they come for
   you. There is loot: health, armour, turbo and ammunition. `N` takes you back to your city.
 - **Your character (`C`).** Model, colour of the clothes, glasses and wheeled case.
+
+> **Work comes first.** If an agent gets a message while it plays or sits with you, it leaves and runs to its desk.
 
 > **The agents in the street are the real ones.** If one falls, the game stops and asks the same question as the gun. Without your
 > "yes", nobody is deleted.
@@ -298,7 +310,7 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 | `W` `A` `S` `D` or arrows | Walk | Drive |
 | `Shift` | Run | Turbo |
 | `Space` | Jump | Handbrake, to drift |
-| `F` | Get in, or steal it | Get out |
+| `F` | Get in, or steal it. Sit down, or join the match | Get out |
 | `1` to `5` · `Q` | Choose the weapon · the next one | |
 | `R` | Reload | |
 | Click | Shoot at the pointer, or hit | Machine gun (`J` too) |
@@ -312,6 +324,18 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 | `C` | Customize | |
 | `Tab` | Show or hide the keys | The same |
 | `N` · `M` · `G` or `Esc` | Wasteland · sound · leave | Wasteland · sound · leave |
+
+**On the court and at a table**
+
+| Key | On the court | At a table |
+| :--- | :--- | :--- |
+| Click or `Space` | With the ball, hold and let go to shoot | |
+| Click · `Space` | Without the ball, steal · jump to block | |
+| `E` | Pass, or ask for the ball (right click too) | Drink |
+| `Shift` | Run. Next to the rim, dunk | |
+| `R` · `B` | | Toast · take them to the court |
+| `Enter` | | Talk to the agent |
+| `F` or `Esc` | Leave the match | Stand up |
 
 ## Settings
 
