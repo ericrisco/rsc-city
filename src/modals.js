@@ -36,6 +36,7 @@ export async function api(path, body, retried = false) {
 // ---------- common frame ----------
 let current = null;
 export const modalOpen = () => !!current;
+export const chatOf = () => current?.agent?.() || null; // whose chat is open
 
 export function openShell(cls, html, onClose) {
   closeModal();
@@ -147,6 +148,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       </aside>
     </div>`, () => { reader?.cancel(); stopMic(); speechSynthesis?.cancel(); });
 
+  current.agent = () => sessionId;
   const $ = (s) => m.querySelector(s);
   const msgs = $('.msgs');
   const input = $('textarea');

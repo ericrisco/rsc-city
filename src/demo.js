@@ -14,7 +14,13 @@ const ACTS = [
   'Terminal: npm run build', 'Checking the result', 'Thinking…', 'Editing PricingPage.tsx', 'Reading docker-compose.yml',
 ];
 const TAGS = ['Frontend', 'Backend', 'Tests', say('Design'), 'Infra', 'Docs', say('Data'), say('Review'), ''];
-const ASK = [`Asked you a question: ${say('shall I delete the old table?')}`, 'Needs your permission', `Asked you a question: ${say('Stripe or Adyen?')}`];
+// [what it shows, what it says]
+const ASK = [
+  [`Asked you a question: ${say('shall I delete the old table?')}`, say('The new table has all 48,210 rows and the counts match. Shall I delete the old table?')],
+  ['Needs your permission', ''],
+  [`Asked you a question: ${say('Stripe or Adyen?')}`, say('Both cover what you need. Stripe is faster to set up; Adyen charges less from your volume on. Stripe or Adyen?')],
+];
+const DONE = [say('It is ready and the tests pass. I have left the change in a branch for you to look at.'), say('Done. It now takes 180 ms instead of 2.4 s, and I added a test so that it does not slow down again.'), say('I found the cause: two requests were writing at the same time. It is fixed, and I tried it with 500 at once.')];
 
 export const held = new Set(); // the agents who are with you, playing or having a coffee: nobody gives them work
 
@@ -76,8 +82,8 @@ export function startDemo(onState) {
         const roll = r();
         if (a.status === 'home') { if (roll < 0.35) { a.status = 'working'; a.title = pick(TASKS); } continue; }
         if (a.status === 'working') {
-          if (roll < 0.35) { a.status = 'done'; a.activity = 'Finished: ' + a.title; }
-          else if (roll < 0.5) { a.status = 'help'; a.activity = pick(ASK); }
+          if (roll < 0.35) { a.status = 'done'; a.activity = 'Finished: ' + a.title; a.said = pick(DONE); }
+          else if (roll < 0.5) { a.status = 'help'; [a.activity, a.said] = pick(ASK); }
           else if (roll < 0.62 && !a.subagents.length) a.subagents = Array.from({ length: 1 + Math.floor(r() * 5) }, () => ({ id: 'sub' + Math.floor(r() * 1e6), activity: pick(ACTS) }));
           else a.subagents = [];
         } else if (a.status === 'help' || a.status === 'idle') {

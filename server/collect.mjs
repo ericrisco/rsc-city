@@ -1,6 +1,7 @@
 // Reads the logs Claude Code and Codex write to disk and turns them
 // into the state of the city: projects (zones of the HQ) and agents (people).
 // Read-only. It touches nothing of the agents.
+import { gist } from './gist.mjs';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -198,7 +199,7 @@ function claudeState(entries) {
     if (e.gitBranch) branch = e.gitBranch;
     if (e.type === 'assistant' && e.message?.model) model = e.message.model;
   }
-  let status = 'idle', activity = 'Waiting for instructions', pending = false;
+  let status = 'idle', activity = 'Waiting for instructions', pending = false, said = ''; // said: its message, when it has finished or asks you something
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
     if (e.type !== 'assistant' && e.type !== 'user') continue;
@@ -208,13 +209,14 @@ function claudeState(entries) {
       const content = Array.isArray(m.content) ? m.content : [];
       const tool = [...content].reverse().find((c) => c.type === 'tool_use');
       if (m.stop_reason === 'tool_use' || (tool && !m.stop_reason)) {
-        if (tool && ASKS_USER.has(tool.name)) { status = 'help'; activity = describeTool(tool.name, tool.input); }
+        if (tool && ASKS_USER.has(tool.name)) { status = 'help'; activity = describeTool(tool.name, tool.input); said = gist(tool.input?.questions?.[0]?.question, true); }
         else { status = 'working'; activity = tool ? describeTool(tool.name, tool.input) : 'Thinking…'; pending = !!tool; }
       } else if (m.stop_reason === 'end_turn' || m.stop_reason === 'stop_sequence') {
         const text = lastText(content);
         if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; }
         else { status = 'done'; activity = 'Finished'; }
         if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
+        said = gist(text, status === 'help');
       } else if (m.stop_reason === 'max_tokens' || m.stop_reason === 'refusal') {
         status = 'help'; activity = 'Stopped halfway';
       } else {
@@ -230,7 +232,7 @@ function claudeState(entries) {
     }
     break;
   }
-  return { title, prompt, cwd, branch, model, status, activity, pending };
+  return { title, prompt, cwd, branch, model, status, activity, pending, said };
 }
 
 async function scanClaude(now, fileCache) {
@@ -279,7 +281,7 @@ async function scanClaude(now, fileCache) {
       }
       sessions.push({
         id: sessionId, provider: 'claude', cwd, title: s.title, prompt: clip(s.prompt, 120),
-        branch: s.branch, model: s.model, rawStatus, activity, pending: s.pending || subagents.length > 0,
+        branch: s.branch, model: s.model, rawStatus, activity, said: s.said, pending: s.pending || subagents.length > 0,
         startedAt: cached.firstTs, lastActivity: Math.max(st.mtimeMs, subLast), ownActivity: st.mtimeMs, subagents,
       });
     }
@@ -290,7 +292,7 @@ async function scanClaude(now, fileCache) {
 // ---------- Codex ----------
 
 function codexState(entries) {
-  let status = 'idle', activity = 'Waiting for instructions', cwd = '', model = '', title = '', pending = false;
+  let status = 'idle', activity = 'Waiting for instructions', cwd = '', model = '', title = '', pending = false, said = '';
   for (const e of entries) {
     const p = e.payload || {};
     if (e.type === 'session_meta' && p.cwd) cwd = p.cwd;
@@ -311,6 +313,7 @@ function codexState(entries) {
         if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; }
         else { status = 'done'; activity = 'Finished'; }
         if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
+        said = gist(text, status === 'help');
         break;
       }
       if (t === 'turn_aborted') { status = 'idle'; activity = 'Interrupted'; break; }
@@ -338,7 +341,7 @@ function codexState(entries) {
       if (t === 'reasoning') { status = 'working'; activity = 'Thinking…'; break; }
     }
   }
-  return { status, activity, cwd, model, title, pending };
+  return { status, activity, cwd, model, title, pending, said };
 }
 
 async function listCodexFiles(now) {
@@ -414,7 +417,7 @@ async function scanCodex(now, fileCache) {
     sessions.push({
       id, provider: 'codex', cwd: s.cwd || cached.cwd,
       title, prompt: title, branch: '', model: s.model, rawStatus: s.status, pending: s.pending,
-      activity: s.activity, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
+      activity: s.activity, said: s.said, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
     });
   }
   // if one of its subagents works, so does the agent

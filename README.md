@@ -46,7 +46,7 @@ And you don't know, because you are looking at the third one.
 
 | With terminals | With RSC City |
 | :--- | :--- |
-| You go from window to window to find out who has finished | You see it at a glance, and a notice pops up |
+| You go from window to window to find out who has finished | A notification tells you, with what it says |
 | An agent waits for your permission and nobody notices | It raises its hand, in red |
 | Claude Code on one side, Codex on the other | Both in the same HQ, each with its logo |
 | You forget what each session was for | Each agent wears its tag: Frontend, Tests, Payments… |
@@ -131,6 +131,14 @@ passes, rebounds and a scoreboard. As soon as you write to somebody, they run ba
 - **Go home** takes it out of the building. It comes back when it starts working or when you call it.
 - **The tag** says what it works on (up to 28 characters). You set it when you create the agent and change it with the pencil. It
   survives clearing the context.
+
+### What they tell you
+
+When an agent finishes or needs you, a notification slides in at the top right, like the ones on a Mac: **the project, the message and
+who says it**. If it asks something, you read the question. If it has finished, how its answer begins. Click it and its chat opens.
+
+The ones that need you stay until you see to them. The ones that have finished leave after a few seconds, but not while the page is
+hidden or the mouse is over them.
 
 ### The chat: talk to anyone
 
@@ -523,6 +531,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `index.mjs` | Starts up, serves the page and opens the browser |
 | `api.mjs` | The API: state, events and actions that need the key |
 | `collect.mjs` | Reads the logs and works out projects, agents and statuses |
+| `gist.mjs` | Shortens what an agent says for the notifications |
 | `agents.mjs` | Talks to an agent, stops it, deletes it; its skills and MCPs |
 | `tasks.mjs` | Boards, assignments and queues |
 | `code.mjs` | Counts the lines of code |

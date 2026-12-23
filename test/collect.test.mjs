@@ -23,6 +23,10 @@ const shell = { type: 'response_item', payload: { type: 'function_call', name: '
 claude('thinking', { content: [] });
 write(path.join(tmp, 'claude', 'p', 'thinking', 'subagents', 's.jsonl'), [{ type: 'assistant', cwd: project, timestamp, message: { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'Read', input: { file_path: '/x/a.js' } }] } }]);
 codex('asking', {}, { type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec', input: 'await tools.request_user_input({})' } });
+claude('finished', { stop_reason: 'end_turn', content: [{ type: 'text', text: '## Done\n\nThe **login** works again, see [auth.ts](src/auth.ts).\n\n```js\nsecret()\n```' }] });
+claude('question', { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I looked at both.\n\nShall I use `Stripe`?' }] });
+claude('form', { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'AskUserQuestion', input: { questions: [{ question: 'Which database?' }] } }] });
+codex('wrote', {}, { type: 'event_msg', payload: { type: 'task_complete', last_agent_message: 'All good' } });
 codex('parent', {}, { type: 'event_msg', payload: { type: 'task_complete', last_agent_message: 'All good' } });
 codex('child', { parent_thread_id: 'parent', agent_nickname: 'Nova' }, shell);
 fs.mkdirSync(path.join(tmp, 'home'));
@@ -38,6 +42,12 @@ test('an agent that thinks while its subagent works shows the subagent; a questi
   assert.equal(by.parent.status, 'working');
   assert.equal(by.parent.activity, 'Its subagent Nova: Terminal: npm test');
   assert.deepEqual([by.parent.subagents[0].nick, by.parent.subagents[0].activity], ['Nova', 'Terminal: npm test']);
+});
+
+test('each agent brings its message, clean, to be read in a notification', async () => {
+  const { projects } = await (await import('../server/collect.mjs')).collect();
+  const said = Object.fromEntries(projects.flatMap((p) => p.agents).map((a) => [a.id, a.said]));
+  assert.deepEqual([said.finished, said.question, said.form, said.wrote, said.thinking], ['Done. The login works again, see auth.ts.', 'Shall I use Stripe?', 'Which database?', 'All good', '']);
 });
 
 test('the neighbours chosen with an earlier version, or in an old address, still count', async () => {
