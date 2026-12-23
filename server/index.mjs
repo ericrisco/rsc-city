@@ -69,7 +69,7 @@ async function serve(req, res) {
   pipeline(fs.createReadStream(file), res, () => {}); // closes the file even if the download is cut
 }
 
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { stopAll(); process.exit(0); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { stopAll(); process.exit(0); });
 
 const url = `http://localhost:${PORT}`;
 function openBrowser() {

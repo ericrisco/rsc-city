@@ -18,5 +18,6 @@ jobs:
         with: { node-version: "18" }
       - name: starts with the oldest Node it promises, and twice
         run: |
-          node server/index.mjs --no-open & sleep 3
-          node server/index.mjs --no-open | grep "already open"
+          node server/index.mjs --no-open &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -sf -o /dev/null http://127.0.0.1:4317
+          timeout 20 node server/index.mjs --no-open | grep "already open"

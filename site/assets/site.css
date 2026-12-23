@@ -114,7 +114,7 @@ footer { background: var(--court); padding: 40px var(--m) 28px; min-height: 70sv
 .ft-top { display: grid; grid-template-columns: 4fr 5fr 3fr; gap: 24px; } .ft-top a:last-child { justify-self: end; align-self: start; }
 .big { font: 900 20vw/.9 Archivo, sans-serif; font-stretch: 74%; letter-spacing: -.035em; white-space: nowrap; margin-bottom: 4vw; }
 footer .btn:hover { background: #fff; }
-.ft-end { display: grid; grid-template-columns: 5fr 4fr 3fr; gap: 16px 24px; font-size: var(--small); } .ft-end p:first-child a { margin-right: 16px; }
+.ft-end { display: grid; grid-template-columns: 5fr 4fr 3fr; gap: 16px 24px; font-size: var(--small); } .ft-end p:first-child a { margin-right: 16px; white-space: nowrap; }
 
 /* entrances: only when the script is there to finish them */
 .js .in { opacity: 0; transform: translateY(26px); }
@@ -145,7 +145,7 @@ footer .btn:hover { background: #fff; }
   .switch { grid-template-columns: repeat(2, auto); justify-content: start; column-gap: 28px; } .switch button { font-size: 12vw; text-align: left; padding: 8px 0; }
   .slip { margin: 0 -4px; padding: 28px 20px 52px; }
   .plate { display: none; } .desk { display: block; }
-  .notes { gap: 28px; } .notes li { padding: 0; max-width: none; width: 100%; } .notes li.on { background: none; } .notes.l { margin-bottom: 28px; }
+  .notes.l, .notes.r { gap: 44px; } .notes li { padding: 0; max-width: none; width: 100%; } .notes li.on { background: none; } .notes.l { margin-bottom: 44px; }
   .notes li::before { content: ''; display: block; margin-bottom: 12px; aspect-ratio: calc(72000 / (1928 * var(--h))); background: url(panel.webp) 0 calc(var(--y) / (100 - var(--h)) * 100%) / 100% auto; }
   :lang(es) .notes li::before { background-image: url(panel-es.webp); }
   .rooms li div { padding: 12px; } .rooms span { line-height: 1.35; display: block; }

@@ -541,7 +541,7 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 - The queue's 8-second pause and its stop after a failure stay: they keep one error from spending through the rest.
 
 **To release a version:** in the pull request, `npm version X.Y.Z --no-git-tag-version` and its section in
-[CHANGELOG.md](CHANGELOG.md); the tests check that they match. Once merged, from `main`: `npm publish`, and then a `vX.Y.Z` tag with a
+[CHANGELOG.md](CHANGELOG.md); the tests check that they match. With the checks green, `npm publish` from the branch; then merge, and a `vX.Y.Z` tag on `main` with a
 GitHub release and that section. The release publishes the [website](https://ericrisco.github.io/rsc-city/) with its demo.
 
 ## The rsc family

@@ -539,8 +539,8 @@ Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
 - La pausa de 8 segundos de la cola y su freno tras un fallo se quedan: evitan gastar en cadena.
 
 **Para publicar una versión:** en la pull request, `npm version X.Y.Z --no-git-tag-version` y su sección en
-[CHANGELOG.md](CHANGELOG.md), en inglés; las pruebas comprueban que coinciden. Una vez fusionada, desde `main`: `npm publish`, y después
-etiqueta `vX.Y.Z` y versión en GitHub con esa sección. Al publicarla se actualiza la [web](https://ericrisco.github.io/rsc-city/es/) con su demo.
+[CHANGELOG.md](CHANGELOG.md), en inglés; las pruebas comprueban que coinciden. Con las pruebas en verde, `npm publish` desde la rama; después se fusiona, y
+etiqueta `vX.Y.Z` en `main` con versión en GitHub y esa sección. Al publicarla se actualiza la [web](https://ericrisco.github.io/rsc-city/es/) con su demo.
 
 ## La familia rsc
 

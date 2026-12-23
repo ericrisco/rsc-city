@@ -39,7 +39,7 @@ test('what the pages and llms.txt tell an agent to run is what this version unde
     const ours = runs.filter((c) => c.startsWith('npx') || c.startsWith('--'));
     assert.ok(ours.includes(`npx -y ${name}@latest --no-open`));
     for (const c of ours) {
-      if (c.startsWith('npx')) assert.match(c, new RegExp(`^npx (-y )?${name}(@latest)?( --[a-z-]+)*$`));
+      if (c.startsWith('npx')) assert.match(c, new RegExp(`^npx (-y )?${name}(@latest)?( --[a-z-]+( [\\w.]+)?)*$`));
       for (const flag of c.match(/--[a-z-]+/g) || []) assert.ok(flag === '--help' || help.includes(`  ${flag} `), flag);
     }
     assert.match(text, node);

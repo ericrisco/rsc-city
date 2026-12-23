@@ -23,8 +23,8 @@ It starts with one command, and an agent can start it for you.
 
 - Starting it twice showed an error. Now it says the city is already open and shows it. If another program has the port, it says so.
 - When an agent or npx started the city, the agents launched from it inherited the internals of that session. Now they get
-  your own settings and nothing else of it.
-- Closing the city always stops the agents launched from it, also when another program closes it.
+  your own settings, not those.
+- Closing the city stops the agents launched from it also when another program closes it, not only with `Ctrl+C`.
 
 ## v0.2.0 (2026-12-23)
 

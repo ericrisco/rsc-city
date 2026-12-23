@@ -28,7 +28,7 @@ so ask first. Nothing is installed globally.
 
 ## What it touches
 
-- Reads: `~/.claude/projects`, `~/.codex/sessions`, and in the projects found there, the files needed
+- Reads: `~/.claude/projects`, `~/.codex/sessions`, the list of models Codex keeps in `~/.codex`, and in the projects found there, the files needed
   to count lines and, if they use rsc-harness, to draw the wiki in `02-DOCS/`. When a chat is opened, also the
   names and descriptions of the skills, plugins and MCP servers, from `~/.claude`, `~/.claude.json`, `~/.codex` and
   `.mcp.json`. It never shows or sends the keys those files may hold.

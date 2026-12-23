@@ -42,6 +42,7 @@ let child, port, token;
 const says = path.join(tmp, 'says.jsonl'); // what the fake `claude` answers
 const later = path.join(tmp, 'says-later.jsonl'); // and what it adds a moment later
 const sibling = fs.mkdtempSync(path.join(path.dirname(ENTRY), '..', 'dist-test-'));
+const realPath = process.env.PATH; // where npm is
 Object.assign(process.env, env); // what is imported here does not look at your folders either
 
 before(async () => {
@@ -174,7 +175,7 @@ test('if the program is not installed, it says so and goes on', async () => {
 
 test('the city can be started by an agent: the ones it launches do not believe they are inside that session', async () => {
   const seen = path.join(tmp, 'seen-env');
-  const inner = { CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_MESSAGING_TOKEN: 'x', CLAUDE_PID: '1', AI_AGENT: 'x', CODEX_SANDBOX: 'seatbelt', CODEX_SANDBOX_NETWORK_DISABLED: '1', CODEX_THREAD_ID: 'x', npm_config_local_prefix: '/x', npm_config_prefix: '/x', npm_config_yes: 'true', npm_lifecycle_event: 'npx', npm_command: 'exec', INIT_CWD: '/x' };
+  const inner = { CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_MESSAGING_TOKEN: 'x', CLAUDE_PID: '1', CLAUDE_JOB_DIR: '/x', CLAUDE_CODE_BRIDGE_SESSION_ID: 'x', AI_AGENT: 'x', CODEX_SANDBOX: 'seatbelt', CODEX_SANDBOX_NETWORK_DISABLED: '1', CODEX_THREAD_ID: 'x', npm_config_local_prefix: '/x', npm_config_prefix: '/x', npm_config_yes: 'true', npm_lifecycle_event: 'npx', npm_command: 'exec', INIT_CWD: '/x' };
   const yours = { CLAUDE_CONFIG_DIR: '/mine', CLAUDE_CODE_RESTRICTED: '1', CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1', CLAUDE_CODE_CLIENT_CERT: '/mine', CLAUDE_CODE_EFFORT_LEVEL: 'high', CLAUDE_CODE_SHELL_PREFIX: 'mine', NPM_CONFIG_PREFIX: '/mine', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_OAUTH_TOKEN: 'mine', CODEX_HOME: '/mine', ANTHROPIC_API_KEY: 'mine', npm_config_registry: 'https://mine' };
   const bin = dir('bin-env');
   fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\n/usr/bin/env > '${seen}'\n`, { mode: 0o755 });
@@ -192,8 +193,8 @@ test('the city can be started by an agent: the ones it launches do not believe t
   } finally { other.kill(); }
 });
 
-test('closing the city stops the agents it launched, also with a plain kill', async () => {
-  const bin = dir('bin-slow'), pid = path.join(tmp, 'slow-pid'), p = await freePort();
+for (const signal of ['SIGTERM', 'SIGHUP']) test(`closing the city stops the agents it launched: ${signal}`, async () => {
+  const bin = dir('bin-' + signal), pid = path.join(tmp, 'pid-' + signal), p = await freePort();
   fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\necho $$ > '${pid}'\nexec /bin/sleep 30\n`, { mode: 0o755 });
   const other = spawn(process.execPath, [ENTRY, '--port', String(p), '--no-open'], { env: { ...env, PATH: bin }, stdio: ['ignore', 'pipe', 'inherit'] });
   const running = () => { try { process.kill(Number(fs.readFileSync(pid, 'utf8')), 0); return true; } catch { return false; } };
@@ -204,7 +205,7 @@ test('closing the city stops the agents it launched, also with a plain kill', as
     const known = JSON.parse((await ask(p, '/api/state')).text).projects[0].path;
     ask(p, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': key }, body: JSON.stringify({ provider: 'claude', project: known, text: 'hello' }) }).catch(() => {}); // cut when it closes
     assert.ok(await until(running), 'the agent is working');
-    other.kill('SIGTERM');
+    other.kill(signal);
     assert.ok(await until(() => !running()), 'and it stops with the city');
   } finally { other.kill('SIGKILL'); }
 });
@@ -311,4 +312,19 @@ test('in development (npm run dev) the same protections apply', async () => {
     assert.equal(await live('127.0.0.1'), 'open');
     if (ip) assert.equal(await live(ip), 'refused');
   } finally { await dev.close(); }
+});
+
+// What gets published to npm: `npx rsc-city` has to work with only this. Here and not in its own file: files run at the same
+// time, and a test above leaves an unreadable file in dist/ for a moment.
+const root = path.join(path.dirname(ENTRY), '..');
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+test('the package carries the server and the built page, and installs nothing else', () => {
+  const r = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: root, encoding: 'utf8', env: { ...env, PATH: realPath }, shell: process.platform === 'win32' });
+  const files = JSON.parse(r.stdout)[0].files.map((f) => f.path);
+  const needed = [...fs.readdirSync(`${root}/server`).map((f) => `server/${f}`), 'dist/index.html', 'dist/licenses.md', 'LICENSE', pkg.bin['rsc-city']];
+  assert.deepEqual(needed.filter((f) => !files.includes(f)), []);
+  assert.ok(files.some((f) => /^dist\/models\/humans\/.+\.glb$/.test(f)));
+  assert.deepEqual(files.filter((f) => /^(site|test|src|docs|\.)/.test(f)), [], 'nothing more');
+  assert.deepEqual([pkg.dependencies, pkg.optionalDependencies, pkg.peerDependencies], [undefined, undefined, undefined]);
+  assert.match(pkg.scripts.prepack, /vite build/); // publishing never carries an old page
 });
