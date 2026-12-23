@@ -17,14 +17,32 @@ try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; 
 
 // it also saves while an agent is answering: if the disk fails, warn and go on (it is still in memory
 // and the next save tries again), but do not close the city
+let left = false; // a new version has taken over: from then on the file is its own
+export function leaveState() { left = true; }
 function save() {
+  if (left) return;
   try {
     fs.mkdirSync(HOME_DIR, { recursive: true });
-    fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+    fs.writeFileSync(`${STATE_FILE}.new`, JSON.stringify(state, null, 2), { mode: 0o600 }); // it has the text of your cards: only for you
+    fs.renameSync(`${STATE_FILE}.new`, STATE_FILE); // whole or not at all: another city may be reading it
   } catch (err) { console.error(`[rsc-city] could not save ${STATE_FILE}: ${err.message}`); }
 }
 
 export const saveState = save;
+// does the city ask npm whether there is a new version? Yes, until you turn it off. In a file of its own, read each time:
+// another city open at the same time cannot undo it
+const NO_UPDATES = path.join(HOME_DIR, 'no-updates');
+let off = false; // also here, in case the disk fails
+export const asksForUpdates = () => !off && !fs.existsSync(NO_UPDATES);
+export function askForUpdates(yes) {
+  off = !yes;
+  if (yes) { fs.rmSync(NO_UPDATES, { force: true }); return; }
+  try {
+    fs.mkdirSync(HOME_DIR, { recursive: true });
+    fs.writeFileSync(NO_UPDATES, 'The city does not ask npm whether there is a new version. Delete this file to turn it on again.\n');
+  } catch (err) { console.error(`[rsc-city] could not save ${NO_UPDATES}: ${err.message}`); }
+}
+
 // boards: project folder → cards (tasks.mjs manages them)
 export const boards = () => state.boards;
 

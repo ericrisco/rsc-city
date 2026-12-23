@@ -79,8 +79,10 @@ your agents.
 
 **In Spanish?** Press **ES** at the top left. It remembers your choice.
 
-**To update:** close it and run `npx rsc-city@latest`. The version you have open is next to the name of the
-city, at the top left. What each one brings is in the [changelog](CHANGELOG.md).
+**To update:** when there is a new version, a card in the corner says what it brings. Press **Update**: the city downloads it,
+waits for the agents you launched from it to finish, and opens again at the same address. If the new version does not start, the
+one you had comes back. Press the version number, next to the name of the city, to see that card or to turn the notice off.
+By hand: close the city and run `npx rsc-city@latest`. What each version brings is in the [changelog](CHANGELOG.md).
 
 > If your agent started it, it may close when that session ends. To keep it open, ask your agent to stop it and run it in a terminal of your own.
 
@@ -308,6 +310,7 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 | :--- | :--- |
 | `--port N` | Changes the port. 4317 by default |
 | `--no-open` | Does not open the browser |
+| `--no-updates` | Never asks npm whether there is a new version |
 | `--version` | Says which version it is |
 | `--help` | Shows the help |
 
@@ -320,6 +323,7 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 | `RSC_CITY_CODEX_DIR` | `~/.codex/sessions` | Where the Codex ones are |
 | `RSC_CITY_HOME` | `~/.rsc-city` | Where the city keeps its own things |
 | `RSC_CITY_INTERVAL_MS` | `2000` | How often it reads the logs, in milliseconds |
+| `RSC_CITY_REGISTRY` | `https://registry.npmjs.org` | Where it looks for new versions, if you use a mirror of npm |
 
 **In the address**, and you can combine them: `http://localhost:4317/?demo&style=mars&hour=22`
 
@@ -381,6 +385,7 @@ see it in the chat.
 | :--- | :--- |
 | `~/.rsc-city/state.json` | Tags, boards, hidden agents and data from the last 300 sessions you talked to from the city |
 | `~/.rsc-city/trash/` | The sessions of deleted agents. Those deleted with an earlier version are still in `~/.rsc-city/papelera/` |
+| `~/.rsc-city/no-updates` | Only if you turned off the notice of new versions |
 | Your browser | Your preferences |
 
 It writes nothing in your projects. The agents do, when you send them something.
@@ -407,6 +412,12 @@ From the city you give orders to agents that can touch your code. That is why it
   open in your browser cannot read it.
 - **An agent is only launched inside a project the city already knows** from the logs, never in just any folder.
 - **The text of agents and notes cannot run anything** in the page. There is a test with crafted texts.
+- **It asks npm one thing: which is the latest version of `rsc-city`.** It does so each time you start it and
+  then once a day, or every hour while npm does not answer. npm sees your address, and nothing about you, your projects or your
+  agents. Turn it off in the page, or start with `--no-updates`.
+- **It only updates when you press the button,** to the version npm says is the latest, and without running install scripts.
+  It runs `npx` for you, so npm sees the same as when you type it: your address, your versions of npm, Node and system, and your npm
+  account if you are logged in.
 
 Worth knowing:
 
@@ -436,6 +447,7 @@ Then open http://localhost:4317 there.
 | "Could not start claude" or "codex" | It is not in the `PATH` of the terminal you started from. Try `claude --version` right there |
 | An agent waits for your permission and shows as working | Sometimes the log does not say so. Look at its terminal |
 | What it does from the city does not show in its terminal or editor | A window that is already open never finds out. Open that conversation again to see it, and follow it in one place only |
+| The card gives you a command instead of the button | You did not start this copy with `npx`: it may be a clone with changes of yours, so the city does not touch it |
 | You updated and nothing changed | Close the old one, start it with `npx rsc-city@latest` and reload the page |
 | It is slow or takes a lot of memory | Neighbours: Few, and hide projects |
 | Dictation does not work | Use Chrome or Edge and allow the microphone |
@@ -481,6 +493,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `code.mjs` | Counts the lines of code |
 | `brain.mjs` | Reads the wiki and builds the graph |
 | `state.mjs` | The key of each start and `~/.rsc-city` |
+| `update.mjs` | Asks npm for the latest version and changes to it |
 | **`src/`** | |
 | `main.js` | The scene, the camera and the step from statuses to animations |
 | `hq/` | The HQ: plan, furniture, court, screens and colours |
@@ -528,6 +541,8 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 | `POST /api/task` | Yes | Cards: `add`, `edit`, `move`, `delete`, `start` |
 | `POST /api/open` | Yes | Opens the folder in VS Code, the terminal or the Finder |
 | `GET /api/mem` | Yes | Memory of the server and the computer |
+| `GET /api/update` | Yes | This version, the latest one and what it brings |
+| `POST /api/update` | Yes | `start`, `now`, `cancel`, `on`, `off` |
 
 </details>
 
@@ -540,8 +555,8 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 - Look at a visual change in all four styles.
 - The queue's 8-second pause and its stop after a failure stay: they keep one error from spending through the rest.
 
-**To release a version:** in the pull request, `npm version X.Y.Z --no-git-tag-version` and its section in
-[CHANGELOG.md](CHANGELOG.md); the tests check that they match. With the checks green, merge it and cut
+**To release a version:** in the pull request, `npm version X.Y.Z --no-git-tag-version`, its section in
+[CHANGELOG.md](CHANGELOG.md) and, in `package.json`, its `news` in English and Spanish: what the card of the city says. The tests check the numbers match. With the checks green, merge it and cut
 a GitHub release with a `vX.Y.Z` tag on `main` and that section. The [release workflow](.github/workflows/release.yml) then publishes that
 version on npm, with no key and signed with its origin, and the [website](https://ericrisco.github.io/rsc-city/) with its demo. For the website alone: `gh workflow run release`.
 

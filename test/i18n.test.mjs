@@ -178,7 +178,7 @@ test('every text of the server is in the catalog, and none is left over', () => 
     if (n?.type === 'CallExpression' && n.callee.name === 'clean') text(n.arguments[0]);
   };
   const FIELDS = ['activity', 'error', 'label', 'source', 'held'];
-  for (const f of ['agents', 'api', 'brain', 'collect', 'tasks']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
+  for (const f of ['agents', 'api', 'brain', 'collect', 'tasks', 'update']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
     if (n.type === 'Property' && FIELDS.includes(n.key.name)) text(n.value);
     if (n.type === 'AssignmentExpression' && FIELDS.includes(n.left.property?.name || n.left.name)) text(n.right);
     if (n.type === 'VariableDeclarator' && FIELDS.includes(n.id.name)) text(n.init);
@@ -192,7 +192,7 @@ test('every text of the server is in the catalog, and none is left over', () => 
   const shape = (k) => k.replace(/\{\w*\}/g, '{}');
   const known = new Set(Object.keys(es.server).map(shape));
   // the same in both languages, or never on screen (the browser shows them when the page itself does not load)
-  const OUT = ['Auto', 'Auto (workspace-write)', 'Terminal: {}', 'Terminal: ', 'Error', 'Malformed address', /^(Fable|Opus|Sonnet|Haiku) [\d.]+$/];
+  const OUT = ['Auto', 'Auto (workspace-write)', 'Terminal: {}', 'Terminal: ', 'Error', 'Malformed address', /^(Fable|Opus|Sonnet|Haiku) [\d.]+$/, /^npx /];
   const mine = [...said].filter((s) => /\p{L}/u.test(s) && !OUT.some((o) => (o instanceof RegExp ? o.test(s) : o === s)));
   assert.ok(mine.length > 50, `only ${mine.length} texts found`);
   assert.deepEqual(mine.filter((s) => !known.has(shape(s))), [], 'missing');
@@ -211,6 +211,6 @@ test('Spanish only lives in its catalog and in its README', () => {
   const ALLOWED = [/id: 'es', name: 'Español'/, /hreflang="es" lang="es">Español</, /README\.es\.md/, /\.rsc-city\/papelera|'papelera'|'borrado'/]; // its own name, its README and the trash of earlier versions
   for (const f of files) {
     if (/i18n\/\w+\.js$|i18n\.test\.mjs$/.test(f)) continue;
-    assert.deepEqual(spanish(read(f)).filter((l) => !ALLOWED.some((a) => a.test(l)) && !(f.endsWith('server.test.mjs') && /mañana|the ñ/.test(l))), [], f);
+    assert.deepEqual(spanish(f === 'package.json' ? read(f).replace(/"es": \[[^\]]*\]/, '') : read(f)).filter((l) => !ALLOWED.some((a) => a.test(l)) && !(f.endsWith('server.test.mjs') && /mañana|the ñ/.test(l))), [], f);
   }
 });

@@ -206,6 +206,9 @@ const running = new Map(); // session → process
 // did the city launch it, and is it still running? (even if you closed the window)
 export function isRunning(id) { return !!id && running.has(id); }
 
+// how many of the agents launched from here are working
+export const workingNow = () => new Set(running.values()).size;
+
 // if it fails or you stop it, its log stays at "working": this is where we know it ended
 const endedAt = new Map(); // session → when its process closed
 export function markStopped(a) {

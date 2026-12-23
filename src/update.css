@@ -1,0 +1,30 @@
+/* ---- new version: the card in the corner, over the café and court buttons ---- */
+.card.updcard { position: fixed; right: 18px; bottom: 122px; z-index: 6; width: 380px; max-width: calc(100vw - 36px); max-height: calc(100vh - 150px); overflow: auto; padding: 18px 20px; background: #0d1328; border-color: rgba(56, 225, 255, .35); color: var(--ink); font-size: 16px; line-height: 1.45; transition: right .55s; animation: updin .4s ease-out; }
+.card.updcard[hidden] { display: none; }
+@keyframes updin { from { opacity: 0; transform: translateY(12px); } }
+.updcard header { display: flex; align-items: center; gap: 10px; }
+.updcard header > .ico { flex: none; color: var(--cyan); }
+.updcard h2 { flex: 1; margin: 0; font-size: 19px; line-height: 1.25; letter-spacing: -.02em; }
+.updcard .x { display: grid; place-items: center; width: 36px; height: 36px; margin: -8px -10px -8px 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
+.updcard .x:hover { background: rgba(127, 127, 127, .16); color: var(--ink); }
+.updcard p { margin: 10px 0 0; }
+.updcard .updmine { margin-top: 2px; padding-left: 30px; color: #aeb9d6; font-size: 15px; }
+.updcard ul { margin: 12px 0 0; padding-left: 20px; }
+.updcard li + li { margin-top: 5px; }
+.updcard .updnote { padding: 9px 12px; border-radius: 10px; background: rgba(255, 180, 90, .13); font-size: 15px; }
+.updbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+.updcard .btn { min-height: 42px; padding: 9px 16px; font: 600 16px/1.3 'Inter', system-ui, sans-serif; }
+.updcard .btn.main { background: var(--cyan); border-color: var(--cyan); color: #04121c; }
+.updcard .btn.main:hover { background: #7cecff; }
+.updcard :is(.btn, .x, a, input):focus-visible, .brand .ver:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.updcmd { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.updcmd code { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, .4); font: 14px/1.45 var(--mono); overflow-wrap: anywhere; user-select: all; }
+.updcard a { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; color: #8fdcf0; font-size: 15px; }
+.updask { display: flex; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; cursor: pointer; }
+.updask input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--cyan); cursor: pointer; }
+.updask small { display: block; margin-top: 2px; color: #aeb9d6; font-size: 14px; }
+body.inside .card.updcard { right: 396px; }
+body.playing .card.updcard { display: none; }
+@media (max-width: 900px) { body.inside .card.updcard { right: 18px; } }
+@media (prefers-reduced-motion: reduce) { .card.updcard { animation: none; transition: none; } }
+.updcard .ico.spin { animation: spin 1s linear infinite; }

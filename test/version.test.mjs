@@ -16,6 +16,14 @@ test('the newest section of the changelog is this version, and says something', 
   assert.doesNotMatch(text, /\]\((?!https:)/, 'whole addresses: the same text goes in the GitHub release');
 });
 
+test('its news, for the card that says there is a new version: the same in both languages, short and without marks', () => {
+  const { news } = JSON.parse(read('package.json'));
+  assert.deepEqual(Object.keys(news), ['en', 'es']);
+  assert.ok(news.en.length >= 1 && news.en.length <= 6);
+  assert.equal(news.es.length, news.en.length);
+  for (const t of [...news.en, ...news.es]) { assert.ok(t.length > 10 && t.length <= 200, t); assert.doesNotMatch(t, /[`*<\[]/); }
+});
+
 test('the lock file has the same version', () => {
   const lock = JSON.parse(read('package-lock.json'));
   assert.deepEqual([lock.version, lock.packages[''].version], [version, version]);
@@ -30,6 +38,6 @@ test('--version says it, and starts nothing', () => {
 
 test('the built page shows it', () => {
   const js = fs.readdirSync(at('dist/assets')).filter((f) => f.endsWith('.js')).map((f) => read(`dist/assets/${f}`)).join('\n');
-  assert.match(js, /<a class="ver"[^>]*>v\$\{[\w$]+\.version\}<\/a>/);
+  assert.match(js, /<button class="ver"[^>]*>v\$\{[\w$]+\.version\}<\/button>/);
   assert.match(js, new RegExp(`\\bversion:["'\`]${version.replaceAll('.', '\\.')}["'\`]`));
 });

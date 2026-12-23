@@ -25,7 +25,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
         <svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><ellipse cx="16" cy="16" rx="14" ry="5" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-20 16 16)"/><circle cx="27" cy="11" r="1.8" fill="currentColor"/></svg>
       </div>
       <div>
-        <h1>RSC City <a class="ver" href="https://github.com/ericrisco/rsc-city/releases" target="_blank" rel="noopener noreferrer" title="${say('What each version brings')}">v${pkg.version}</a></h1>
+        <h1>RSC City <button class="ver" aria-expanded="false" title="${say('City version')}">v${pkg.version}</button></h1>
         <p><span class="live"></span><span class="livetxt">${demo ? say('Demo mode') : say('Live')}</span></p>
       </div>
       <div class="langs" role="group" aria-label="${say('Language')}">${LANGS.map((l) => `<button data-l="${l.id}" lang="${l.id}" class="${l.id === lang ? 'on' : ''}" aria-pressed="${l.id === lang}" title="${l.name}" aria-label="${l.name}">${l.id.toUpperCase()}</button>`).join('')}</div>
@@ -94,6 +94,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
 
   return {
     ready() { $('.loading').remove(); },
+    version: $('.ver'),
     offline(off) {
       root.querySelector('.live').classList.toggle('off', off);
       root.querySelector('.livetxt').textContent = off ? say('No connection to the server…') : say('Live from your computer');

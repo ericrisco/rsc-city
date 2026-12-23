@@ -100,3 +100,10 @@ test('a release publishes the version and then the site; by hand, only the site'
   assert.doesNotMatch(y, /continue-on-error|\bsecrets\b|NODE_AUTH_TOKEN/);
   assert.deepEqual(all(y, /uses: (\S+)/g).filter((u) => !/@[0-9a-f]{40}$/.test(u)), [], 'actions by their exact commit');
 });
+
+test('nobody says any more that the city connects to nothing: it asks npm for its latest version, and how to turn it off', () => {
+  for (const [f, text] of Object.entries({ en, es, agents, readme: read('README.md'), readmeEs: read('README.es.md') })) {
+    assert.match(text, /--no-updates/, f);
+    assert.doesNotMatch(text, /sends nothing anywhere|no manda nada a ning|Sends: nothing\./, f);
+  }
+});

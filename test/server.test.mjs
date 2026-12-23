@@ -242,6 +242,12 @@ test('an agent that exits without reading the message does not bring the server 
   await alive();
 });
 
+test('no other site can put the page inside its own, to steal a click', async () => {
+  const page = await fetch(`http://127.0.0.1:${port}/`);
+  assert.equal(page.headers.get('x-frame-options'), 'DENY');
+  assert.equal(page.headers.get('content-security-policy'), "frame-ancestors 'none'");
+});
+
 test('with another Host neither the page nor the API is served', async () => {
   for (const host of ['evil.example', 'localhost.evil.example', 'x-localhost', '127.0.0.1.evil.example:4317']) {
     const page = await ask(port, '/', { headers: { host } });

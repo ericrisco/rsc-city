@@ -79,8 +79,10 @@ Se abre sola en **http://localhost:4317**. Para cerrarla, `Ctrl+C` en la termina
 **¿Solo quieres verla?** Abre http://localhost:4317/?demo. Es una sede inventada que cambia sola, sin leer ni tocar tus
 agentes.
 
-**Para actualizar:** ciérrala y ejecuta `npx rsc-city@latest`. La versión que tienes abierta sale junto al
-nombre de la ciudad, arriba a la izquierda. Lo que trae cada una está en el [registro de cambios](CHANGELOG.md), en inglés.
+**Para actualizar:** cuando hay una versión nueva, una tarjeta en la esquina dice qué trae. Pulsa **Actualizar**: la ciudad la
+descarga, espera a que acaben los agentes que lanzaste desde ella y se abre otra vez en la misma dirección. Si la nueva no
+arranca, vuelve la que tenías. Pulsa el número de versión, junto al nombre de la ciudad, para ver esa tarjeta o apagar el aviso.
+A mano: cierra la ciudad y ejecuta `npx rsc-city@latest`. Lo que trae cada una está en el [registro de cambios](CHANGELOG.md), en inglés.
 
 > Si la ha arrancado tu agente, puede cerrarse al acabar esa sesión. Para dejarla abierta, pídele que la pare y arráncala en una terminal tuya.
 
@@ -307,6 +309,7 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 | :--- | :--- |
 | `--port N` | Cambia el puerto. Por defecto, 4317 |
 | `--no-open` | No abre el navegador |
+| `--no-updates` | Nunca pregunta a npm si hay una versión nueva |
 | `--version` | Dice qué versión es |
 | `--help` | Muestra la ayuda |
 
@@ -319,6 +322,7 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 | `RSC_CITY_CODEX_DIR` | `~/.codex/sessions` | Dónde están las de Codex |
 | `RSC_CITY_HOME` | `~/.rsc-city` | Dónde guarda la ciudad lo suyo |
 | `RSC_CITY_INTERVAL_MS` | `2000` | Cada cuántos milisegundos lee los registros |
+| `RSC_CITY_REGISTRY` | `https://registry.npmjs.org` | Dónde busca versiones nuevas, si usas una copia de npm |
 
 **En la dirección**, y se pueden combinar: `http://localhost:4317/?demo&style=mars&hour=22`
 
@@ -380,6 +384,7 @@ el chat.
 | :--- | :--- |
 | `~/.rsc-city/state.json` | Etiquetas, tablones, agentes escondidos y datos de las últimas 300 sesiones con las que hablaste desde la ciudad |
 | `~/.rsc-city/trash/` | Las sesiones de los agentes borrados. Las que borraste con una versión anterior siguen en `~/.rsc-city/papelera/` |
+| `~/.rsc-city/no-updates` | Solo si apagaste el aviso de versiones nuevas |
 | Tu navegador | Tus preferencias |
 
 En tus proyectos no escribe nada. Escriben los agentes, cuando tú les mandas algo.
@@ -405,6 +410,12 @@ Desde la ciudad se dan órdenes a agentes que pueden tocar tu código. Por eso n
   navegador no puede leerla.
 - **Un agente solo se lanza dentro de un proyecto que la ciudad ya conoce** por los registros, nunca en una carpeta cualquiera.
 - **El texto de los agentes y de las notas no puede ejecutar nada** en la página. Hay una prueba con textos trucados.
+- **A npm le pregunta una sola cosa: cuál es la última versión de `rsc-city`.** Lo hace cada vez que la arrancas y
+  luego una vez al día, o cada hora mientras npm no conteste. npm ve tu dirección, y nada sobre ti, tus proyectos o tus agentes. Se
+  apaga en la página, o arrancando con `--no-updates`.
+- **Solo se actualiza cuando pulsas el botón,** a la versión que npm da como última, y sin ejecutar scripts de instalación.
+  Ejecuta `npx` por ti, así que npm ve lo mismo que cuando lo escribes tú: tu dirección, tus versiones de npm, Node y sistema, y tu
+  cuenta de npm si has iniciado sesión.
 
 Lo que conviene saber:
 
@@ -434,6 +445,7 @@ Y abre http://localhost:4317 allí.
 | «No se pudo lanzar claude» o «codex» | No está en el `PATH` de la terminal desde la que arrancaste. Prueba `claude --version` ahí mismo |
 | Un agente espera tu permiso y sale trabajando | A veces el registro no lo dice. Míralo en su terminal |
 | Lo que hace desde la ciudad no sale en su terminal o editor | La ventana que ya está abierta no se entera. Vuelve a abrir esa conversación para verlo, y síguelo en un solo sitio |
+| La tarjeta te da un comando en vez del botón | Esta copia no la arrancaste con `npx`: puede ser un clon con cambios tuyos, así que la ciudad no la toca |
 | Has actualizado y sigue igual | Cierra la antigua, arráncala con `npx rsc-city@latest` y recarga la página |
 | Va lento o gasta mucha memoria | Vecinos: Pocos, y oculta proyectos |
 | No deja dictar | Usa Chrome o Edge y dale permiso al micrófono |
@@ -479,6 +491,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `code.mjs` | Cuenta las líneas de código |
 | `brain.mjs` | Lee la wiki y monta el grafo |
 | `state.mjs` | La clave de cada arranque y `~/.rsc-city` |
+| `update.mjs` | Pregunta a npm por la última versión y cambia a ella |
 | **`src/`** | |
 | `main.js` | La escena, la cámara y el paso de estados a animaciones |
 | `hq/` | La sede: plano, muebles, cancha, pantallas y colores |
@@ -526,6 +539,8 @@ Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
 | `POST /api/task` | Sí | Tarjetas: `add`, `edit`, `move`, `delete`, `start` |
 | `POST /api/open` | Sí | Abre la carpeta en VS Code, la terminal o el Finder |
 | `GET /api/mem` | Sí | Memoria del servidor y del ordenador |
+| `GET /api/update` | Sí | Esta versión, la última y lo que trae |
+| `POST /api/update` | Sí | `start`, `now`, `cancel`, `on`, `off` |
 
 </details>
 
@@ -538,8 +553,8 @@ Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
 - Un cambio visual se mira en los cuatro estilos.
 - La pausa de 8 segundos de la cola y su freno tras un fallo se quedan: evitan gastar en cadena.
 
-**Para publicar una versión:** en la pull request, `npm version X.Y.Z --no-git-tag-version` y su sección en
-[CHANGELOG.md](CHANGELOG.md), en inglés; las pruebas comprueban que coinciden. Con las pruebas en verde, se fusiona y
+**Para publicar una versión:** en la pull request, `npm version X.Y.Z --no-git-tag-version`, su sección en
+[CHANGELOG.md](CHANGELOG.md), en inglés, y sus `news` en `package.json`, en inglés y en español: lo que dice la tarjeta de la ciudad. Las pruebas comprueban que los números coinciden. Con las pruebas en verde, se fusiona y
 se crea en GitHub una versión con etiqueta `vX.Y.Z` en `main` y esa sección. El [flujo de publicación](.github/workflows/release.yml) publica entonces
 esa versión en npm, sin clave y firmada con su origen, y la [web](https://ericrisco.github.io/rsc-city/es/) con su demo. Para la web sola: `gh workflow run release`.
 
