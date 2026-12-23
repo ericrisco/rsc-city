@@ -76,7 +76,6 @@ export async function updateAction(action) {
   if (action === 'start' || action === 'now') {
     if (!available()) throw new Error('There is no newer version');
     if (kind !== 'npx' || !handOver) throw new Error('This copy is not updated from here');
-    if (!fs.existsSync(process.execPath)) throw new Error('Node.js is no longer where it was. Close the city and open it again.');
     now = action === 'now';
     if (phase === 'idle') change(latest.version);
   }
@@ -98,6 +97,8 @@ async function change(to) {
   const go = () => {
     if (workingNow() && !now) return;
     clearInterval(timer);
+    // updated with the city open: from here nothing could be started, neither the new one nor this one
+    if (!fs.existsSync(process.execPath)) { phase = 'idle'; error = 'Node.js is no longer where it was. Close the city and open it again.'; return; }
     handOver(entry);
   };
   timer = setInterval(go, 500);

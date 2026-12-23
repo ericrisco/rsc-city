@@ -123,7 +123,12 @@ test('without the token of the page nobody updates anything', posix, async () =>
 test('turned off, or with --no-updates, it asks npm nothing', posix, async () => {
   const city = await open(copy('8.0.0'), { name: 'off' });
   asked = [];
+  fs.chmodSync(city.home, 0o500); // it cannot be written: it is off all the same
   let i = await city.act('off');
+  assert.equal(i.on, false);
+  assert.ok(!fs.existsSync(path.join(city.home, 'no-updates')));
+  fs.chmodSync(city.home, 0o700);
+  i = await city.act('off');
   assert.deepEqual([i.on, i.newer], [false, false]);
   await city.info();
   city.child.kill(); await until('it closes', async () => city.child.exitCode !== null);
@@ -218,7 +223,9 @@ test('without its Node.js it says so and stays open', posix, async () => {
   fs.writeFileSync(gone, "process.execPath = '/not/here/node';");
   const city = await open(copy('8.0.0'), { env: { NODE_OPTIONS: `--require ${gone}` }, npx: where(copy('9.0.0')) });
   await city.info();
-  assert.match((await city.act('start')).error, /no longer where it was/);
+  await city.act('start');
+  await until('it says so', async () => /no longer where it was/.test((await city.info()).error));
+  assert.equal((await city.info()).phase, 'idle');
   assert.equal((await city.info()).version, '8.0.0');
 });
 
@@ -282,7 +289,9 @@ test('the process that stays does not write over what the new version saves', po
   await city.api('/api/agent/tag', { provider: 'claude', id: projects[0].agents[0].id, tag: 'new tag' });
   await until('the agent ends', async () => fs.existsSync(path.join(tmp, 'ended')));
   await sleep(300);
-  assert.match(fs.readFileSync(path.join(city.home, 'state.json'), 'utf8'), /new tag/);
+  const saved = path.join(city.home, 'state.json');
+  assert.match(fs.readFileSync(saved, 'utf8'), /new tag/);
+  assert.equal(fs.statSync(saved).mode & 0o777, 0o600, 'only for you');
 });
 
 test('npm does not answer: no notice and no error', posix, async () => {
