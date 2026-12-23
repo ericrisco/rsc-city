@@ -172,6 +172,43 @@ test('if the program is not installed, it says so and goes on', async () => {
   await alive();
 });
 
+test('the city can be started by an agent: the ones it launches do not believe they are inside that session', async () => {
+  const seen = path.join(tmp, 'seen-env');
+  const inner = { CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_MESSAGING_TOKEN: 'x', CLAUDE_PID: '1', AI_AGENT: 'x', CODEX_SANDBOX: 'seatbelt', CODEX_THREAD_ID: 'x', npm_config_local_prefix: '/x', npm_lifecycle_event: 'npx', INIT_CWD: '/x' };
+  const yours = { CLAUDE_CONFIG_DIR: '/mine', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_OAUTH_TOKEN: 'mine', CODEX_HOME: '/mine', ANTHROPIC_API_KEY: 'mine', npm_config_registry: 'https://mine' };
+  const bin = dir('bin-env');
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\n/usr/bin/env > '${seen}'\n`, { mode: 0o755 });
+  const p = await freePort();
+  const other = spawn(process.execPath, [ENTRY, '--port', String(p), '--no-open'], { env: { ...env, PATH: bin, ...inner, ...yours }, stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    await new Promise((ok) => other.stdout.once('data', ok));
+    const key = (await ask(p, '/')).text.match(/RSC_TOKEN="(\w+)"/)[1];
+    const known = JSON.parse((await ask(p, '/api/state')).text).projects[0].path;
+    await ask(p, '/api/agent/send', { method: 'POST', headers: { 'x-rsc-token': key }, body: JSON.stringify({ provider: 'claude', project: known, text: 'hello' }) });
+    const got = Object.fromEntries(fs.readFileSync(seen, 'utf8').split('\n').map((l) => l.split(/=(.*)/s).slice(0, 2)));
+    assert.deepEqual(Object.keys(inner).filter((k) => k in got), []);
+    assert.deepEqual(Object.fromEntries(Object.keys(yours).map((k) => [k, got[k]])), yours);
+  } finally { other.kill(); }
+});
+
+test('started twice: it says the city is already open, and does not break', () => {
+  const r = spawnSync(process.execPath, [ENTRY, '--port', String(port), '--no-open'], { env, encoding: 'utf8', timeout: 8000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, new RegExp(`already open at http://localhost:${port}`));
+});
+
+test('with another program on the port, it says how to choose another one', async () => {
+  const s = http.createServer((q, a) => a.end('hello, I am something else')).listen(0, '127.0.0.1');
+  await new Promise((ok) => s.once('listening', ok));
+  const taken = String(s.address().port);
+  try {
+    const run = spawn(process.execPath, [ENTRY, '--port', taken, '--no-open'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = ''; run.stderr.on('data', (c) => { err += c; });
+    assert.equal(await new Promise((ok) => run.once('close', ok)), 1);
+    assert.match(err, new RegExp(`Port ${taken} is taken`)); assert.match(err, /--port/); assert.doesNotMatch(err, /at .*node:/);
+  } finally { s.close(); }
+});
+
 test('a letter split between two chunks arrives whole', async () => {
   const bytes = Buffer.from(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'mañana' }] } }) + '\n');
   const cut = bytes.indexOf(0xc3) + 1; // in the middle of the ñ

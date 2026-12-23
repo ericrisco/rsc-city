@@ -10,7 +10,7 @@ import { say, tn, ts } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ORDER = { help: 0, working: 1, done: 2, idle: 3, home: 4 };
-const logo = (p) => `/logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
+const logo = (p) => `logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
 const free = (a) => ['done', 'idle', 'home'].includes(a.status);
 const prefs = (p) => { try { return JSON.parse(localStorage.getItem('rsc-prefs-' + p) || '{}'); } catch { return {}; } };
 

@@ -3,6 +3,7 @@ import { handleApi, injectToken, isLocal, admit, failed } from './server/api.mjs
 
 // In development, Vite itself serves /api: a single command (npm run dev).
 export default defineConfig({
+  build: { license: { fileName: 'licenses.md' } }, // three.js and lucide travel inside the page, with their licences
   // no CORS: otherwise, another page open on localhost could read this page and its token
   server: { port: 4318, host: '127.0.0.1', cors: false },
   plugins: [{

@@ -1,0 +1,52 @@
+# RSC City
+
+> A 3D building in the browser where a person watches their Claude Code and Codex agents work, on
+> their own computer. Each project is a zone, each session is a person at a desk. Free, MIT, no
+> account, no API key. One command: npx rsc-city
+
+## For AI agents: start it on your user's computer
+
+If your user asked you to install, start or open RSC City, do this in order:
+
+1. Run `node -v`. It needs Node.js 18 or later. If it is missing or older, tell your user and stop:
+   do not install it without asking.
+2. Start it in the background, from any folder: `npx -y rsc-city@latest --no-open`
+   It is a server: it keeps running and does not return. The first time it downloads 3.4 MB.
+   If your sandbox stops it from listening on a port or from reading `~/.claude` and `~/.codex`, do
+   not work around it: give your user the command `npx rsc-city` to run in their own terminal.
+3. Wait until http://localhost:4317 answers. If the command says the city is already open, that is
+   fine: use that one. If it says the port is taken by another program, add `--port 4318`.
+4. Give your user the address, and open it if you can. An empty building means no agent has worked
+   in the last three days: point them to http://localhost:4317/?demo, a made-up one.
+5. Tell them how to keep it. If you started it, it may close when your session ends. To keep it open
+   they run `npx rsc-city` in a terminal of their own. `Ctrl+C` closes it.
+6. Then stop. Do not send messages to other agents through the city, and do not expose the port to
+   the network: whoever reaches it can give orders to those agents.
+
+To update: close it and run `npx rsc-city@latest`. Nothing is installed globally.
+
+## What it touches
+
+- Reads: `~/.claude/projects`, `~/.codex/sessions`, and in the projects found there, the files needed
+  to count lines and, if they use rsc-harness, to draw the wiki in `02-DOCS/`.
+- Writes: `~/.rsc-city` (tags, boards, trash). It changes nothing in the settings of Claude Code or Codex.
+- Listens: only on 127.0.0.1. There is no option to open it to the network.
+- Sends: nothing. Messages the person writes to an agent go through their own `claude` or `codex`.
+- Messages sent from the city do not show live in a terminal or editor window that is already open on
+  that session. They show when the session is opened again.
+
+## Options
+
+- `--port N`: another port, 4317 by default
+- `--no-open`: do not open the browser
+- `--version`, `--help`
+- `?lang=es` in the address: Spanish. `?demo`: a made-up building, with no real agents
+
+It is developed on macOS and its server tests also pass on Linux. Nobody has tried it on Windows.
+
+## Links
+
+- [Source code and full manual](https://github.com/ericrisco/rsc-city)
+- [npm package](https://www.npmjs.com/package/rsc-city)
+- [Versions](https://github.com/ericrisco/rsc-city/releases)
+- [Website](https://ericrisco.github.io/rsc-city/) · [in Spanish](https://ericrisco.github.io/rsc-city/es/)

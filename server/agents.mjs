@@ -220,6 +220,11 @@ export function stop(id) {
   return true;
 }
 
+// The city may have been started by an agent, or by npx: what those left in the environment is about them, not about the
+// agents launched from here, which would believe they are inside that session. Your own settings do go through.
+const OF_THE_SESSION = /^(CLAUDECODE|CLAUDE_(?!CONFIG_DIR|CODE_(USE|SKIP|OAUTH|API|MAX|GIT_BASH|DISABLE)_).*|AI_AGENT|CODEX_(SANDBOX.*|THREAD_ID|INTERNAL_.*|MANAGED_.*)|npm_(lifecycle|package)_.*|npm_(command|execpath|node_execpath|config_local_prefix)|INIT_CWD)$/;
+export const cleanEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !OF_THE_SESSION.test(k)));
+
 export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, tag }, write, end) {
   if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: "I can't find the agent's folder." }); return end(); }
   let cmd, args;
@@ -240,7 +245,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
     if (!fresh && id) args.push('resume', id);
     args.push('-');
   }
-  const child = spawn(cmd, args, { cwd, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(cmd, args, { cwd, env: cleanEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
   const key = id || 'new:' + Date.now();
   running.set(key, child);
   if (rid) running.set('rid:' + rid, child);

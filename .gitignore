@@ -6,3 +6,4 @@ node_modules
 .worktrees/
 .test-project-*/
 dist-test-*/
+site/demo

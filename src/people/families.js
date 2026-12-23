@@ -72,7 +72,7 @@ const adapter = {
 };
 
 const base = {
-  base: '/models/humans/', file: (id) => `${id}.glb`, height: 1.78, bones, chains, ikFeet, clips, adapter,
+  base: 'models/humans/', file: (id) => `${id}.glb`, height: 1.78, bones, chains, ikFeet, clips, adapter,
   subclips: { Wave_Loop: ['Wave', 0.57, 1.63] }, // the wave with the hand already up (left hand)
   seatBack: 0.13, // the hips go a bit behind the centre of the chair
   hideNodes: /^(Pistol|Sword)$/, // loose weapons of the pack: used as separate objects
@@ -131,7 +131,7 @@ export const AGENT_POOLS = {
 };
 // loose objects from other packs (in person units)
 export const PROPS = {
-  glasses: { file: '/models/props/aid-glasses.glb' },
-  sun: { file: '/models/props/aid-sunglasses.glb' },
-  bag: { file: '/models/props/item-luggage.glb' },
+  glasses: { file: 'models/props/aid-glasses.glb' },
+  sun: { file: 'models/props/aid-sunglasses.glb' },
+  bag: { file: 'models/props/item-luggage.glb' },
 };
