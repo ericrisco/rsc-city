@@ -14,6 +14,7 @@ import { openClaude, openCodex } from './live.mjs';
 import { send, isRunning, history, sessionFile, stampOf } from './agents.mjs';
 
 const BOX = path.join(HOME_DIR, 'windows');
+const SPEED = Number(process.env.RSC_CITY_SPEED || 1); // the tests do not wait as long
 const ALIVE_MS = 20_000; // each window says it is listening every 5 s
 const ID = /^[\w-]{8,80}$/; // it goes in the name of a file
 const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
@@ -43,7 +44,7 @@ export async function wayTo(provider, id, maxAge = 1000) {
 // Each one is followed until it is known what became of it: it is in the session's log, the window says it has read it, the
 // window refused it, or the window closed.
 const letters = new Map(); // session → [{ id, provider, text, at, win, error, errorAt, settled, finish, done }]
-const KEEP_ERROR_MS = 10 * 60_000, LOOK_MS = 500, GONE_EVERY = 5000;
+const KEEP_ERROR_MS = 10 * 60_000, LOOK_MS = 500 / SPEED, GONE_EVERY = 5000 / SPEED;
 const used = new Set(); // entries of a log that already belong to a letter: two equal messages need two entries
 const same = (a, b) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
 const isIt = (l, m) => m.role === 'user' && Date.parse(m.ts) >= l.at - 2000 && same(m.text, l.text);
@@ -52,7 +53,7 @@ const forget = (id, gone) => { const rest = (letters.get(id) || []).filter((l) =
 
 export const onItsWay = (id) => pending(id).length > 0;
 // what the chat shows; those that did not get in stay for a while, so that you see it even if you had closed the chat
-export const lettersOf = (id, messages = []) => (letters.get(id) || []).filter((l) => l.error || !messages.some((m) => isIt(l, m))).map(({ text, at, error }) => ({ text, at, error }));
+export const lettersOf = (id, messages = []) => (letters.get(id) || []).filter((l) => !messages.some((m) => isIt(l, m))).map(({ text, at, error }) => ({ text, at, error }));
 
 function settle(id, l, error = '') {
   if (l.settled) return;
@@ -66,13 +67,15 @@ function follow() { timer ||= setInterval(() => { if (looking) return; looking =
 async function look() {
   for (const id of [...letters.keys()]) {
     forget(id, (l) => l.error && Date.now() - l.errorAt > KEEP_ERROR_MS);
-    const list = pending(id);
+    const list = letters.get(id) || [];
     if (!list.length) continue;
     const { provider } = list[0], stamp = await stampOf(provider, id);
     if (list.some((l) => l.stamp !== stamp)) {
       const { messages } = await history(provider, id, Infinity);
+      forget(id, (l) => l.error && messages.some((m) => isIt(l, m))); // it did get there in the end, or you sent it again
       for (const l of list) {
         l.stamp = stamp;
+        if (l.settled) continue;
         const m = messages.find((x) => isIt(l, x) && !used.has(`${id} ${x.ts}`));
         if (!m) continue;
         used.add(`${id} ${m.ts}`);
@@ -88,8 +91,9 @@ async function look() {
       else if (Date.now() - l.seenOpen > GONE_EVERY) {
         l.seenOpen = Date.now();
         let open = true;
-        if (provider === 'codex') open = !!await openCodex(await sessionFile(provider, id), 1000);
-        else { const c = await openClaude(1000); open = !c.ok || c.open.has(id); }
+        if (provider === 'codex') open = await openCodex(await sessionFile(provider, id), 1000) !== null; // not knowing is not that it closed
+        else if (Date.now() - (readJson(boxOf(id, l.win) + '.out')?.at || 0) > ALIVE_MS) open = false; // the session may be open in another one
+        else { const c = await openClaude(1000 / SPEED); open = !c.ok || c.open.has(id); }
         l.misses = open ? 0 : (l.misses || 0) + 1;
         if (l.misses > 1) settle(id, l, 'Its window closed before reading it'); // twice in a row: once can be a hiccup
       }
@@ -108,14 +112,14 @@ const queued = (id, text) => new Promise((ok) => {
 
 async function inbox(id, l) {
   for (const { win } of listening(id).slice(0, 3)) {
-    const file = boxOf(id, win) + '.in', said = async (ms) => { for (const until = Date.now() + ms; Date.now() < until; await wait(200)) if (stateIn(id, l)) return true; return false; };
+    const file = boxOf(id, win) + '.in', said = async (ms) => { for (const until = Date.now() + ms; Date.now() < until; await wait(200 / SPEED)) if (stateIn(id, l)) return true; return false; };
     l.win = win;
     try {
       fs.writeFileSync(file + '.new', JSON.stringify({ id: l.id, text: l.text, at: Date.now() }), { mode: 0o600 });
       fs.renameSync(file + '.new', file); // whole or not at all: the window may be reading it
-      if (await said(6000)) return 'left';
+      if (await said(6000 / SPEED)) { fs.rmSync(file, { force: true }); return 'left'; }
       fs.rmSync(file, { force: true }); // nobody took it: it must not come in by surprise another day
-      if (await said(1500)) return 'left'; // it was just reading it
+      if (await said(1500 / SPEED)) return 'left'; // it was just reading it
     } catch { /* the disk */ }
   }
   l.win = '';
@@ -135,11 +139,11 @@ export function post(o, write, end) {
   return deliver(o, write, end).catch((err) => { write({ type: 'error', text: err.message }); write({ type: 'end', code: 1, sessionId: null }); end(); });
 }
 async function deliver(o, write, end) {
+  if (!o.lost) forget(o.id, (l) => l.error); // you are writing again: you have seen it. A card is not you
   let way = '';
   try { if (!o.fresh) way = await wayTo(o.provider, o.id); } catch { /* as always, then */ }
   if (way === 'deaf') { const s = (await openClaude(5000)).open.get(o.id)?.status; if (s && s !== 'idle') return send({ ...o, fork: true }, write, end); } // it is in the middle of something: to a copy
   if (way !== 'inbox' && way !== 'queue') return send(o, write, end);
-  forget(o.id, (x) => x.error); // you are writing again: you have seen it
   const l = { id: crypto.randomUUID(), provider: o.provider, text: o.text, at: Date.now(), win: '', error: '', settled: false, left: false, seenOpen: Date.now() };
   l.done = new Promise((ok) => { l.finish = ok; });
   letters.set(o.id, [...(letters.get(o.id) || []), l]);

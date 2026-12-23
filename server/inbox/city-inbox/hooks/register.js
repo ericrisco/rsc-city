@@ -5,6 +5,7 @@ const BOX = '__BOX__' // the city writes its folder here when it installs this
 const BEAT = 5000
 
 export function register(on) {
+  const took = new Set() // what this window has already taken, whichever session it was in
   const me = Math.random().toString(36).slice(2, 10) // the same session can be open in two windows: each one has its own files
   on('session.start', async ($, e, next) => {
     if (await $.env.get('RSC_CITY_LAUNCHED')) return next(e) // this one is not a window: the city launched it
@@ -20,7 +21,8 @@ export function register(on) {
         const file = `${BOX}/${id}.${me}.in`
         if (!(await $.fs.exists(file))) return
         const m = JSON.parse(await $.fs.read(file)), sid = id, mine = states
-        if (!m?.id || !m.text || mine[m.id] || Date.now() - m.at > 60_000) return // an old one is not for now
+        if (!m?.id || !m.text || took.has(m.id) || Date.now() - m.at > 60_000) return // an old one is not for now
+        took.add(m.id)
         mine[m.id] = 'taken'
         for (const old of Object.keys(mine).slice(0, -20)) delete mine[old]
         await tell(sid, mine)

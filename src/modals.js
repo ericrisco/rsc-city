@@ -361,13 +361,14 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
         }
       }
     } catch (e) {
-      if (current) bubble('sys', `<span class="err">${icon('alert', { size: 13 })} ${esc(e.message)}</span>`);
+      if (current) keep(`<span class="err">${icon('alert', { size: 13 })} ${esc(e.message)}</span>`);
+      if (!inWindow) failed = true; // if it was already on its way to the window, it goes on
     }
     thinking.remove();
     reader = null;
     sending = false;
     setBusy(false);
-    if (inWindow && failed && !input.value) input.value = text; // so you do not write it again
+    if (failed && (inWindow || !sessionId) && !input.value) input.value = text; // so you do not write it again
     if (inWindow && !failed) { shown = ''; owed = true; } // the next look draws what its window says
     else if (!demo && !inWindow && sessionId) settle(failed && text);
     read(lastText);
@@ -381,7 +382,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       Object.assign(info, next); stamp = next.stamp; shown = seen();
       if (unsent && !input.value && !info.messages?.some((x) => x.role === 'user' && x.text.trim() === unsent)) input.value = unsent; // it did not get to the agent
       warn();
-    } catch { /* the next look will do it */ }
+    } catch { if (unsent && !input.value) input.value = unsent; } // the next look will do the rest
   }
 
   function read(text) {

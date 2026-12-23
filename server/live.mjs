@@ -11,7 +11,7 @@ const run = (cmd, args) => new Promise((ok) => {
 let claude = { at: 0, asked: 0, took: 0, ok: true, open: new Map() }; // the last answer
 let asking = null;
 export function openClaude(maxAge = 0) {
-  if (claude.at && Date.now() - claude.at <= maxAge) return Promise.resolve(claude);
+  if (claude.at && Date.now() - claude.at < maxAge) return Promise.resolve(claude);
   return (asking ||= (async () => {
     const asked = Date.now();
     let list = null;
@@ -24,12 +24,15 @@ export function openClaude(maxAge = 0) {
 }
 
 // ---------- Codex ----------
-// which process has this log open; null if none does. `codex exec` does its task and leaves: it is not a window
+// which process has this log open; null if none does, undefined if it could not be known. `codex exec` does its task and leaves: it is not a window
 async function holder(file) {
-  const pid = (await run('lsof', ['-Fpc', '--', file]))?.match(/^p(\d+)\nccodex/m)?.[1];
+  // lsof ends with 1 when nobody has it; if it does not answer, or is not there, it is not known
+  const out = await new Promise((ok) => { execFile('lsof', ['-Fpc', '--', file], { timeout: 8000, env: cleanEnv() }, (err, text) => ok(err && (err.killed || typeof err.code !== 'number') ? undefined : String(text))).stdin?.end(); });
+  if (out === undefined) return undefined;
+  const pid = out.match(/^p(\d+)\nccodex/m)?.[1];
   if (!pid) return null;
   const args = await run('ps', ['-o', 'args=', '-p', pid]);
-  return !args || isExec(args) ? null : pid;
+  return !args ? undefined : isExec(args) ? null : pid;
 }
 // its first word that is not an option (nor the value of one): `codex fix the exec path` is a window
 export function isExec(args) {
@@ -44,7 +47,7 @@ export function isExec(args) {
 const held = new Map(); // log → { at, pid }
 export async function openCodex(file, maxAge = 0) {
   const was = held.get(file);
-  if (was && Date.now() - was.at <= maxAge) return was.pid;
+  if (was && Date.now() - was.at < maxAge) return was.pid;
   const pid = file ? await holder(file) : null;
   held.set(file, { at: Date.now(), pid });
   return pid;
@@ -113,10 +116,10 @@ async function lookClaude(list) {
   }
 }
 async function lookCodex(list) {
-  const asked = Date.now(), table = await run('ps', ['-axo', 'ppid=,etime=,args=']);
+  const asked = Date.now(), table = await run('ps', ['-axo', 'ppid=,etime=,args=']), then = Date.now(); // the ages are from when it answers
   for (const s of list) {
     const pid = table && await openCodex(s.file, 10_000);
-    if (pid && !isRunningUnder(table, pid, s.asks, asked)) waits.set(s.id, { asked, what: 'permission' }); else waits.delete(s.id);
+    if (pid && !isRunningUnder(table, pid, s.asks, then)) waits.set(s.id, { asked, what: 'permission' }); else waits.delete(s.id);
   }
   last.codex = Date.now();
 }

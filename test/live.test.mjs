@@ -10,7 +10,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rsc-city-live-'));
 const project = fs.mkdtempSync(fileURLToPath(new URL('../.test-live-', import.meta.url)));
 const dir = (n) => { const d = path.join(tmp, n); fs.mkdirSync(d, { recursive: true }); return d; };
 const bin = dir('bin'), box = dir('home/windows'), says = path.join(tmp, 'agents.json'), ran = path.join(tmp, 'ran.txt');
-Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: dir('claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'), CLAUDE_CONFIG_DIR: dir('config'), PATH: bin });
+Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: dir('claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'), CLAUDE_CONFIG_DIR: dir('config'), PATH: bin, RSC_CITY_SPEED: '5' });
 const program = (name, text) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
 const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const until = async (f, ms = 6000) => { for (const t = Date.now() + ms; Date.now() < t; await wait(50)) if (await f()) return true; return false; };
@@ -77,12 +77,12 @@ async function send(o) { const evs = []; await new Promise((end) => { windows.po
 const errorOf = (evs) => evs.find((e) => e.type === 'error')?.text;
 // a window of Claude Code with the real plugin in it, ten times faster. submit(text) → what Claude Code answers
 let modules = 0;
-async function openWindow(id, submit, { env = {} } = {}) {
+async function openWindow(id, submit, { env = {}, now = () => id } = {}) {
   const file = path.join(tmp, `plugin-${modules++}.mjs`);
   fs.writeFileSync(file, fs.readFileSync(new URL('../server/inbox/city-inbox/hooks/register.js', import.meta.url), 'utf8').replace("'__BOX__'", JSON.stringify(box)));
   let t = null;
   const got = [], $ = {
-    env: { get: async (k) => env[k] }, session: { id: async () => id }, clock: { every: (ms, f) => { t = setInterval(f, ms / 10).unref(); } },
+    env: { get: async (k) => env[k] }, session: { id: async () => now() }, clock: { every: (ms, f) => { t = setInterval(f, ms / 10).unref(); } },
     fs: { read: async (p) => fs.readFileSync(p, 'utf8'), write: async (p, text) => fs.writeFileSync(p, text), exists: async (p) => fs.existsSync(p) },
     prompt: { submit: async ({ text }) => { got.push(text); return submit(text); } },
   };
@@ -160,6 +160,42 @@ test('if its window closes with the message halfway, it is known, and the card g
   assert.equal(card.error, 'Its window closed before reading it');
 });
 
+test('its window closes but the session is open in another one: it is known all the same', async () => {
+  const id = 'session-moved', w = await session(id, never);
+  send({ id, text: 'Hello' });
+  assert.ok(await until(() => w.got.length));
+  w.close();
+  await wait(400);
+  const out = path.join(box, fs.readdirSync(box).find((f) => f.startsWith(id) && f.endsWith('.out')));
+  fs.writeFileSync(out, JSON.stringify({ ...JSON.parse(fs.readFileSync(out)), at: Date.now() - 60_000 })); // a minute later
+  assert.ok(await until(() => windows.lettersOf(id)[0]?.error === 'Its window closed before reading it'));
+});
+
+test('an error stays until you write again or the message gets there; a card does not wipe it', async () => {
+  const id = 'session-errors', w = await session(id, () => ({ drop: 'the session was stopped' })), fail = () => send({ id, text: 'Hello' }), errors = () => windows.lettersOf(id).filter((l) => l.error).length;
+  await fail();
+  await send({ id, text: 'A card', lost: () => {} });
+  assert.equal(errors(), 2);
+  await fail();
+  assert.equal(errors(), 1);
+  fs.appendFileSync(claudeLog(id), line('user', 'Hello'));
+  assert.ok(await until(() => errors() === 0));
+  w.close();
+});
+
+test('a window that goes to another session and comes back does not take the same message again', async () => {
+  let now = 'session-back';
+  const id = now, w = await (async () => { await session(id); return openWindow(id, () => ({}), { now: () => now }); })();
+  await send({ id, text: 'Deploy' });
+  const file = path.join(box, fs.readdirSync(box).find((f) => f.startsWith(id) && f.endsWith('.out')).replace(/out$/, 'in'));
+  assert.ok(!fs.existsSync(file), 'once taken, it is not left there');
+  fs.writeFileSync(file, JSON.stringify({ id: 'again', text: 'Once', at: Date.now() }));
+  assert.ok(await until(() => w.got.length === 2));
+  now = 'session-other'; await wait(300); now = id; await wait(400);
+  assert.deepEqual(w.got, ['Deploy', 'Once']);
+  w.close();
+});
+
 test('a window that takes nothing: it is said, and the message does not come in another day', async () => {
   const id = 'session-silent', w = await session(id, () => ({}));
   w.close();
@@ -212,6 +248,12 @@ test('Codex: its window is recognised by its log, and the message goes with its 
   program('codex', `if [ "$1" = queue ]; then echo "error: unexpected argument '--thread' found" >&2; exit 2; fi; echo "$1" >> '${ran}'; /bin/cat > /dev/null`);
   await send({ provider: 'codex', id, text: 'Deploy' });
   assert.equal(fs.readFileSync(ran, 'utf8'), 'queue\nexec\n');
+  // nobody has it open, or it is not known
+  program('lsof', 'exit 1');
+  assert.equal(await live.openCodex(log), null);
+  program('lsof', 'kill -9 $$');
+  assert.equal(await live.openCodex(log), undefined);
+  program('lsof', 'printf "p77\\nccodex\\nf41\\n"');
   program('ps', 'echo "codex exec --json resume"');
   assert.equal(await windows.wayTo('codex', id, 0), '', 'a `codex exec` is not a window');
 });
