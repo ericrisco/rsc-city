@@ -14,6 +14,7 @@ const DIST = path.join(here, '..', 'dist');
 const args = process.argv.slice(2);
 const argVal = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const PORT = Number(argVal('--port', process.env.RSC_CITY_PORT || 4317));
+const { version } = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
 const HOST = '127.0.0.1'; // no option to change it: whoever reaches the city can give orders to your agents
 
 if (args.includes('--help') || args.includes('-h')) {
@@ -23,10 +24,16 @@ Usage: node server/index.mjs [--port 4317] [--no-open]
 
   --port N     local port (4317 by default)
   --no-open    do not open the browser
+  --version    say which version this is
 
 Reads ~/.claude/projects and ~/.codex/sessions. It only writes when you ask it to
 (sending a message to an agent, deleting it to the trash in ~/.rsc-city/trash).
 Demo mode without agents: open http://localhost:${PORT}/?demo`);
+  process.exit(0);
+}
+
+if (args.includes('--version') || args.includes('-v')) {
+  console.log(version);
   process.exit(0);
 }
 
@@ -63,7 +70,7 @@ async function serve(req, res) {
 
 server.listen(PORT, HOST, () => {
   const url = `http://localhost:${PORT}`;
-  console.log(`\n  🏙️  RSC City at ${url}\n     (Ctrl+C to close)\n`);
+  console.log(`\n  🏙️  RSC City ${version} at ${url}\n     (Ctrl+C to close)\n`);
   if (!args.includes('--no-open')) {
     const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start ""' : 'xdg-open';
     exec(`${cmd} ${url}`);
