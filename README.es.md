@@ -74,7 +74,8 @@ Se abre sola en **http://localhost:4317**. Para cerrarla, `Ctrl+C` en la termina
 **¿Solo quieres verla?** Abre http://localhost:4317/?demo. Es una sede inventada que cambia sola, sin leer ni tocar tus
 agentes.
 
-**Para actualizar:** `git pull`, `npm install`, `npm run build`, y vuelve a arrancar.
+**Para actualizar:** `git pull`, `npm install`, `npm run build`, y vuelve a arrancar. La versión que tienes abierta sale junto al
+nombre de la ciudad, arriba a la izquierda. Lo que trae cada una está en el [registro de cambios](CHANGELOG.md), en inglés.
 
 > Todavía no está publicada en npm, así que `npx rsc-city` no funciona. Hay que clonar el repo.
 
@@ -301,6 +302,7 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 | :--- | :--- |
 | `--port N` | Cambia el puerto. Por defecto, 4317 |
 | `--no-open` | No abre el navegador |
+| `--version` | Dice qué versión es |
 | `--help` | Muestra la ayuda |
 
 **Variables de entorno**
@@ -522,6 +524,10 @@ Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
 - En la interfaz, iconos dibujados con `icon()`, nunca emojis.
 - Un cambio visual se mira en los cuatro estilos.
 - La pausa de 8 segundos de la cola y su freno tras un fallo se quedan: evitan gastar en cadena.
+
+**Para publicar una versión:** en la pull request, `npm version X.Y.Z --no-git-tag-version` y su sección en
+[CHANGELOG.md](CHANGELOG.md), en inglés; las pruebas comprueban que coinciden. Una vez fusionada, etiqueta `vX.Y.Z` en `main` y
+versión en GitHub con esa sección.
 
 ## La familia rsc
 

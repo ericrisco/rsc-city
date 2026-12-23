@@ -74,7 +74,8 @@ your agents.
 
 **In Spanish?** Press **ES** at the top left. It remembers your choice.
 
-**To update:** `git pull`, `npm install`, `npm run build`, and start it again.
+**To update:** `git pull`, `npm install`, `npm run build`, and start it again. The version you have open is next to the name of the
+city, at the top left. What each one brings is in the [changelog](CHANGELOG.md).
 
 > It is not on npm yet, so `npx rsc-city` does not work. You have to clone the repo.
 
@@ -302,6 +303,7 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 | :--- | :--- |
 | `--port N` | Changes the port. 4317 by default |
 | `--no-open` | Does not open the browser |
+| `--version` | Says which version it is |
 | `--help` | Shows the help |
 
 **Environment variables**
@@ -524,6 +526,10 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 - In the interface, icons are drawn with `icon()`, never emojis.
 - Look at a visual change in all four styles.
 - The queue's 8-second pause and its stop after a failure stay: they keep one error from spending through the rest.
+
+**To release a version:** in the pull request, `npm version X.Y.Z --no-git-tag-version` and its section in
+[CHANGELOG.md](CHANGELOG.md); the tests check that they match. Once merged, a `vX.Y.Z` tag on `main` and a GitHub release with that
+section.
 
 ## The rsc family
 

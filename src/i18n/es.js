@@ -19,6 +19,7 @@ export default {
     'Live': 'En directo',
     'Walk into the HQ yourself and move around the city (G key)': 'Entrar tú en la sede y moverte por la ciudad (tecla G)',
     'Language': 'Idioma',
+    'What each version brings': 'Qué trae cada versión',
     'Play': 'Jugar',
     'Projects': 'Proyectos',
     'See every project and choose which ones show (P)': 'Ver todos los proyectos y elegir cuáles salen (P)',

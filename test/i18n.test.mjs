@@ -207,7 +207,7 @@ const spanish = (text) => text.split('\n').filter((l) => SPANISH.test(l));
 test('Spanish only lives in its catalog and in its README', () => {
   assert.ok(spanish(read('src/i18n/es.js')).length > 100, 'the check sees Spanish');
   assert.deepEqual(spanish('Off to the café, by the façade · 3 lines … “quoted” — naïve'), [], 'and lets English through');
-  const files = [...inside('src', /\.(js|css|md)$/), ...inside('server', /\.mjs$/), ...inside('test', /\.mjs$/), 'index.html', 'lineup.html', 'world.html', 'package.json', 'vite.config.js', '.github/workflows/ci.yml', 'README.md'];
+  const files = [...inside('src', /\.(js|css|md)$/), ...inside('server', /\.mjs$/), ...inside('test', /\.mjs$/), 'index.html', 'lineup.html', 'world.html', 'package.json', 'vite.config.js', '.github/workflows/ci.yml', 'README.md', 'CHANGELOG.md'];
   const ALLOWED = [/id: 'es', name: 'Español'/, /README\.es\.md/, /\.rsc-city\/papelera|'papelera'|'borrado'/]; // its own name, its README and the trash of earlier versions
   for (const f of files) {
     if (/i18n\/\w+\.js$|i18n\.test\.mjs$/.test(f)) continue;
