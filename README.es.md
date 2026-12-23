@@ -244,6 +244,10 @@ espacial, donde siempre es de noche.
 <td width="50%"><img alt="Una patrulla robada baja por la avenida con las luces encendidas." src="docs/assets/game-car.webp" /></td>
 </tr>
 <tr>
+<td width="50%"><img alt="Un partido en la cancha de la sede: tu equipo, de azul, contra tres agentes de naranja." src="docs/assets/game-court.webp" /></td>
+<td width="50%"><img alt="Tú y tres de tus agentes levantáis la taza en una mesa del café." src="docs/assets/game-cafe.webp" /></td>
+</tr>
+<tr>
 <td width="50%"><img alt="El Páramo: una fortaleza de chatarra en el desierto al atardecer." src="docs/assets/wasteland.webp" /></td>
 <td width="50%"><img alt="El personalizador, con el personaje en 3D y la lista de modelos." src="docs/assets/character.webp" /></td>
 </tr>
@@ -251,6 +255,12 @@ espacial, donde siempre es de noche.
 
 Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a un agente, `Intro` abre su chat.
 
+- **Juega al baloncesto contra tus agentes.** Entra en la cancha y pulsa `F`. Los que están descansando vienen a jugar, en dos equipos,
+  a 15 puntos. Para tirar, mantén el clic y suelta en el verde; desde detrás de la línea vale tres. Si corres hasta el aro, es un mate.
+  Pasa, roba y tapona. Si ganas, el siguiente partido es más difícil.
+- **Siéntate con ellos en el café.** `F` junto a una silla libre. Bebes (te da vida), brindas, y te cuentan en qué andan: su último
+  encargo, su proyecto, lo que espera en el tablón. Sale de lo que la ciudad ya sabe. Sentarse, jugar y brindar no manda nada a nadie y
+  no cuesta nada. `Intro` abre el chat, y `B` se lleva la mesa a la cancha.
 - **Armas (`1` a `5`).** Puños, katana, pistola, AK-47 y bazooka, todas desde el primer minuto. Disparas a donde apunta el ratón. Con
   el botón derecho pulsado apuntas por encima del hombro. Un tiro en la cabeza hace el triple de daño.
 - **Vehículos.** `F` coge cualquier vehículo y deja a su conductor en la acera. En la villa medieval, es un caballo. Llevan
@@ -267,6 +277,8 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 - **El Páramo (`N`).** Un desierto aparte donde tres bandas, Óxido, Hueso y Voltio, se matan entre ellas. Si las provocas, van a
   por ti. Hay botín de vida, chapa, turbo y munición. `N` te devuelve a tu ciudad.
 - **Tu personaje (`C`).** Modelo, color de la ropa, gafas y maleta.
+
+> **El trabajo va primero.** Si a un agente le llega un mensaje mientras juega o está sentado contigo, lo deja y corre a su mesa.
 
 > **Los agentes de la calle son los de verdad.** Si uno cae, el juego se para y sale la misma pregunta que con la pistola. Sin tu
 > «sí» no se elimina a nadie.
@@ -297,7 +309,7 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 | `W` `A` `S` `D` o flechas | Andar | Conducir |
 | `Mayús` | Correr | Turbo |
 | `Espacio` | Saltar | Freno de mano, para derrapar |
-| `F` | Subir, o robarlo | Bajar |
+| `F` | Subir, o robarlo. Sentarte, o entrar en el partido | Bajar |
 | `1` a `5` · `Q` | Elegir el arma · la siguiente | |
 | `R` | Recargar | |
 | Clic | Disparar al puntero, o golpear | Ametralladora (también `J`) |
@@ -311,6 +323,18 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 | `C` | Personalizar | |
 | `Tab` | Enseñar o esconder las teclas | Lo mismo |
 | `N` · `M` · `G` o `Esc` | Páramo · sonido · salir | Páramo · sonido · salir |
+
+**En la cancha y en la mesa**
+
+| Tecla | En la cancha | En la mesa |
+| :--- | :--- | :--- |
+| Clic o `Espacio` | Con el balón, mantén y suelta para tirar | |
+| Clic · `Espacio` | Sin el balón, robar · saltar para taponar | |
+| `E` | Pasar, o pedir el balón (también clic derecho) | Beber |
+| `Mayús` | Correr. Junto al aro, mate | |
+| `R` · `B` | | Brindar · llevártelos a la cancha |
+| `Intro` | | Hablar con el agente |
+| `F` o `Esc` | Dejar el partido | Levantarte |
 
 ## Ajustes
 

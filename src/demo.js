@@ -16,6 +16,8 @@ const ACTS = [
 const TAGS = ['Frontend', 'Backend', 'Tests', say('Design'), 'Infra', 'Docs', say('Data'), say('Review'), ''];
 const ASK = [`Asked you a question: ${say('shall I delete the old table?')}`, 'Needs your permission', `Asked you a question: ${say('Stripe or Adyen?')}`];
 
+export const held = new Set(); // the agents who are with you, playing or having a coffee: nobody gives them work
+
 export function startDemo(onState) {
   let seed = 42;
   const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -67,6 +69,7 @@ export function startDemo(onState) {
     const now = Date.now();
     for (const p of projects) {
       for (const a of p.agents) {
+        if (held.has(a.id)) { a.nextChange = now + 8000; continue; }
         if (a.status === 'working' && r() < 0.5) a.activity = pick(ACTS);
         if (now < a.nextChange) continue;
         a.nextChange = now + 6000 + r() * 16000;

@@ -5,6 +5,23 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.6.0 (2026-12-23)
+
+You can spend time with your agents: a match on the court, a coffee at their table.
+
+**New**
+
+- **Play basketball against your agents.** In the street game, step on the court and press `F`. The ones who are resting come and
+  play, first to 15: shots with a meter, threes, dunks, passes, steals and blocks. Your record is kept, and your rivals follow your level.
+- **Sit with them in the café**, with `F` next to a free chair. Drink, toast, hear what they are up to, open their chat, or take the
+  whole table to the court. If the table is empty, somebody comes over.
+- Whoever gets work leaves the match or the table and runs to their desk.
+- The agents in the café drink their coffee, also when you look from above. Now and then, on the court, somebody dunks.
+
+**Fixed**
+
+- On the court, the ball could stop in a corner where nobody could reach it.
+
 ## v0.5.0 (2026-12-23)
 
 The street game, made again from the ground up: an AK-47, a bazooka, patrols you can steal and a police that knows what it is doing.

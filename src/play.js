@@ -13,9 +13,11 @@ import { createPlayAgents } from './play/agents.js';
 import { createArsenal } from './play/arsenal.js';
 import { ARMS } from './play/ammo.js';
 import { bodyDist, dims, overlap, pushOut, rayBody } from './play/bodies.js';
+import { createCafe } from './play/cafe.js';
 import { createCamera, LOW } from './play/camera.js';
 import { rideSpec, stepDrive } from './play/driving.js';
 import { createEffects } from './play/effects.js';
+import { createHoops } from './play/hoops.js';
 import { createHud } from './play/hud.js';
 import { makeKatana, slashTrail, cutPerson } from './play/katana.js';
 import { drawMinimap } from './play/minimap.js';
@@ -40,7 +42,7 @@ const escHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': 
 // wasteland gangs: only in the "wasteland" style (there is no police there). ?raiders=1 forces them in any style (tests)
 const RAIDERS_FLAG = typeof location !== 'undefined' && new URLSearchParams(location.search).get('raiders') === '1';
 
-export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getHQ, T, onStart, onStop, isBlocked = () => false, getAgents = () => [], onKillAgent = null, onTalk = null, onBoard = null, onWhipAgent = null, renderer = null, bloom = null, hemi = null, rim = null, sun: sunLight = null }) {
+export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, getCity, getHQ, T, onStart, onStop, isBlocked = () => false, getAgents = () => [], getCrew = () => null, aboutAgent = () => null, onKillAgent = null, onTalk = null, onBoard = null, onWhipAgent = null, renderer = null, bloom = null, hemi = null, rim = null, sun: sunLight = null }) {
   const cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 9000);
   scene.add(cam);
   const view = createCamera(cam);
@@ -56,6 +58,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let nitro = 1, sirenOn = false, slide = 0;
   // made once per game (they travel with you)…
   let hud = null, sound = null, effects = null, arsenal = null, katana = null;
+  let hoops = null, cafe = null; // you on the court · you at a table of the café
   // …and once per world
   let solids = null, weapons = null, police = null, raiders = null, people = null, traffic = null, pickups = null, skids = null;
   const wrecks = [], parked = []; // vehicles that have blown up · the ones you have left somewhere
@@ -79,12 +82,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const blocked = (x, z) => !!world && /^(water|void)$/.test(world.surfaceAt(x, z));
   // the people standing still in the city (benches, terraces, groups, stops): they can be run over too
   const lifeTargets = () => (!realm && city?.life ? city.life.targets.filter((tg) => tg.state === 'ok' && tg.person.root.visible) : []);
-  const ranged = () => !!arsenal?.ammo.now.mag;
+  const busy = () => !!(hoops?.on || cafe?.on); // playing ball or sitting: your weapons are put away
+  const ranged = () => !busy() && !!arsenal?.ammo.now.mag;
   const sfx = { blip: (...a) => sound.blip(...a), noise: (...a) => sound.noise(...a), shot: (...a) => sound.shot(...a), boom: (...a) => sound.boom(...a), launch: () => sound.launch() };
 
   // ---------- points and notices ----------
-  let hintUntil = 0, nearHint = false;
-  function hint(html, seconds = 0) { hud?.hint(html); hintUntil = seconds ? time + seconds : 0; nearHint = false; }
+  let hintUntil = 0, nearHint = false, firm = false;
+  // still: what is next to you does not take its place until its time is over
+  function hint(html, seconds = 0, still = false) { hud?.hint(html); hintUntil = seconds ? time + seconds : 0; nearHint = false; firm = still; }
   let bannerUntil = 0;
   function banner(html, seconds = 2.6) { hud.banner(html); bannerUntil = time + seconds; }
   function addScore(pts, pos, label) {
@@ -134,9 +139,11 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       onHeat: (n) => { police?.addHeat(n); raiders?.alarm(player.pos, 1.5); people?.scare(player.pos, 15); if (!realm) city.life?.scare(player.pos, 14); shotAt = time; },
       onKick: (k) => { view.pitch = Math.max(LOW, view.pitch - k * (view.aim > 0.5 ? 0.6 : 0.15)); },
     });
+    hoops = createHoops({ scene, cam, hud, sound, effects, addScore, banner, onShake: shake, getPerson: () => player.person, getCrew });
+    cafe = createCafe({ hud, sound, view, getPerson: () => player.person, getCrew, about: aboutAgent, onDrink: () => { if (hp >= 99.5) return; hp = Math.min(100, hp + 20); effects.text(player.pos.clone().setY(player.pos.y + 2), `+20<small>${goodsName.health}</small>`, 'loot'); } });
     setupSession();
     raise('pistol');
-    hint(gangsOn() ? say('Three gangs are killing each other and, if you come close or shoot them, they will come for you. Pick up the loot they drop.') : say('Go into the HQ through the door ahead: <kbd>Enter</kbd> talks to your agents. Or take any vehicle with <kbd>F</kbd>, also the patrols.'), 7);
+    hint(gangsOn() ? say('Three gangs are killing each other and, if you come close or shoot them, they will come for you. Pick up the loot they drop.') : say('Go into the HQ through the door ahead: <kbd>Enter</kbd> talks to your agents, and with <kbd>F</kbd> you sit with them or join their game. Or take any vehicle.'), 8);
     if (opts.world === 'wasteland') travel(); // for the interface button that plays in the Wasteland
   }
 
@@ -176,6 +183,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       city.lookAhead(traffic.ahead);
     }
     lastGang = -1; gangsAt = -1; hp = 100; dead = false; lastHurt = -10;
+    { const c = hqNow()?.court; if (c) c.listener = (what, d) => hoops?.heard(c, what, d); }
     hud.el.classList.toggle('gangs', gangsOn());
     hud.el.classList.toggle('wasteland', !!realm);
     document.body.classList.toggle('wasteland', !!realm); // hides the city labels (main.js shows them again every frame)
@@ -195,6 +203,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   }
   // takes down what depends on the world (you, your weapons and the score stay)
   function teardownSession() {
+    getUp();
+    { const c = getHQ()?.court; if (c) { c.listener = null; c.paused = false; } }
     if (car) leaveCar();
     letGo();
     sound?.quiet();
@@ -301,6 +311,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     active = false; roofOpen = false; talkTo = null; boardBy = null; paused = false;
     if (realm) leaveWasteland();
     sun = null; sunHome = null; shadowHome = null;
+    hoops.dispose(); hoops = null; cafe = null;
     arsenal.dispose(); arsenal = null;
     effects.dispose(); effects = null;
     katana = null;
@@ -340,6 +351,52 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     let a = null, bd = 2.6;
     for (const x of agents.targets) { const p = x.person.root.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d < bd) { bd = d; a = x; } }
     return a;
+  }
+
+  // ---------- with them: a match on the court, a coffee at their table ----------
+  let place = null; // what you can join from here: { court } or { seat, names }
+  function findPlace() {
+    const q = hqNow();
+    if (!q || !getCrew()) return null;
+    const { x, z } = player.pos, a = q.courtArea;
+    if (x > a.minX - 0.6 && x < a.maxX + 0.6 && z > a.minZ - 0.6 && z < a.maxZ + 0.6) return { court: q.court, n: q.court.count };
+    const seat = cafe.seatNear(player.pos, q.seats);
+    return seat ? { seat, names: cafe.company(seat).map((id) => getAgents().find((g) => g.id === id)?.name).filter(Boolean) } : null;
+  }
+  function joinIn(p) {
+    if (p.court && police?.stars > 0) { hint(say('Not with the police after you: lose them first'), 3, true); return; }
+    letGo(); player.vel.set(0, 0, 0); player.onGround = true;
+    player.person.moveYaw = null; player.person.aiming = false; player.person.setAir?.(false);
+    grab(false);
+    if (p.court ? hoops.enter(p.court) : cafe.sit(p.seat)) { hint(''); talkTo = boardBy = null; } else { grab(); hint(p.court ? say('The court is full: try again in a moment') : say('Somebody has just sat there'), 3, true); }
+  }
+  // you leave the court or stand up; the rest goes on without you
+  function getUp() {
+    if (!busy()) return false;
+    const pr = player.person.root;
+    if (hoops.on) { hoops.leave(); view.yaw = Math.PI / 2; view.pitch = 0.5; }
+    if (cafe.on) {
+      const s = cafe.seat;
+      cafe.stand();
+      // a step back from the table
+      pr.position.set(s.pos.x - Math.sin(s.yaw) * 0.55, s.pos.y, s.pos.z - Math.cos(s.yaw) * 0.55);
+    }
+    Object.assign(view, { dist: 8.5 });
+    letGo();
+    player.pos.copy(pr.position); solids?.collide(player.pos, PLAYER_R); player.pos.y = groundY(player.pos.x, player.pos.z);
+    player.vel.set(0, 0, 0); player.onGround = true;
+    player.person.setPose('stand');
+    if (!dead) grab();
+    return true;
+  }
+  // what the keys do while you play or sit
+  function busyKey(e) {
+    if (e.code === 'KeyF') { getUp(); return; }
+    if (hoops.on) { hoops.key(e.code); return; }
+    if (e.code === 'KeyE') cafe.drink();
+    if (e.code === 'KeyR') cafe.toast();
+    if (e.code === 'KeyB' && cafe.mates.length) { const n = cafe.challenge(); if (!n) { hint(say('Nobody at the table can play now: they have work'), 4); return; } getUp(); hint(n > 1 ? say('{n} of them are on their way to the court. Go there and press <kbd>F</kbd>', { n }) : say('It is on its way to the court. Go there and press <kbd>F</kbd>'), 6, true); }
+    if (e.code === 'Enter') { const m = cafe.partner(); if (m) { e.preventDefault(); letGo(); onTalk?.(m.id); } }
   }
 
   // ---------- your character: customize it in the middle of the game ----------
@@ -576,6 +633,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const sideOf = (from) => (from ? -wrap(Math.atan2(from.x - me().x, from.z - me().z) - (view.yaw + Math.PI)) : null);
   function hurt(n, from = null) {
     if (dead || !active) return;
+    getUp(); // the match and the coffee are over
     const vest = Math.min(armour, n * 0.7);
     armour -= vest;
     hp = Math.max(0, hp - (n - vest));
@@ -906,16 +964,28 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (!gun && moving && time - view.touched > 1) view.yaw = wrap(view.yaw - sideIn * dt * 0.9);
     nearby();
   }
-  // an agent to talk to, a board or a vehicle within reach
+  // on the court the match moves you (hq/court.js); at the table you stay where you are
+  function withThem(dt, t, fwdIn, sideIn) {
+    if (hoops.on) { hoops.update(dt, { fwd: fwdIn, side: sideIn, sprint: k('ShiftLeft', 'ShiftRight') }); player.person.update(dt, t); } else cafe.update(dt, t, (id) => escHtml(getAgents().find((a) => a.id === id)?.name || ''));
+    if (busy()) player.pos.copy(player.person.root.position);
+  }
+  // an agent to talk to, a board, a seat, the court or a vehicle within reach
   function nearby() {
     talkTo = dead ? null : agentNear();
+    place = dead ? null : findPlace();
     boardBy = talkTo || !hqNow() || dead ? null : [...hqNow().zones.values()].find((z) => Math.hypot(z.board.at.x - player.pos.x, z.board.at.z - player.pos.z) < 2.4) || null;
-    const c = talkTo || boardBy || dead ? null : nearestCar();
+    const c = talkTo || boardBy || dead || place ? null : nearestCar();
     let html = '';
     if (talkTo) html = say('<kbd>Enter</kbd> talk to <b>{name}</b> · <kbd>L</kbd> whip', { name: escHtml(talkTo.name) });
     else if (boardBy) html = say('<kbd>Enter</kbd> see the board of <b>{p}</b>', { p: escHtml(boardBy.project.name) });
     else if (c) html = c.police && (c.unit || c.car.crew > 0) ? say('<kbd>F</kbd> steal the patrol') : c.car?.mine || c.car?.parked ? say('<kbd>F</kbd> get in') : say('<kbd>F</kbd> steal this vehicle');
+    if (place) {
+      const list = place.names || [], who = list.length > 1 ? `${list.slice(0, -1).join(', ')} ${say('and')} ${list.at(-1)}` : list[0];
+      const text = place.court ? (place.n ? say('<kbd>F</kbd> join the game') : say('<kbd>F</kbd> play basketball')) : who ? say('<kbd>F</kbd> sit with <b>{names}</b>', { names: escHtml(who) }) : say('<kbd>F</kbd> sit down');
+      html = html ? `${html} · ${text}` : text;
+    }
     // what is next to you goes before any other notice
+    if (firm && hintUntil) return;
     if (html || nearHint) { hud.hint(html); hintUntil = 0; nearHint = !!html; }
   }
 
@@ -923,7 +993,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const mouse = new THREE.Vector2(), centre = new THREE.Vector2(0, 0), aimAt = new THREE.Vector3(), caster = new THREE.Raycaster();
   let mouseIn = false, aimOk = false, aimFoe = false, aimHeld = false;
   function updateAim() {
-    const armed = !dead && (!!car || arsenal.ammo.now.id !== 'hands');
+    const armed = !dead && !busy() && (!!car || arsenal.ammo.now.id !== 'hands');
     document.body.classList.toggle('aiming', armed && (mouseIn || aimHeld));
     aimOk = false; aimFoe = false;
     if (!mouseIn && !aimHeld) return;
@@ -951,7 +1021,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   }
   // near the edge of the window, the pointer pulls the camera
   function edgeLook(dt) {
-    if (car || aimHeld || drag || !mouseIn || !ranged() || dead) return;
+    if (car || aimHeld || drag || !mouseIn || !ranged() || dead || busy()) return;
     const pull = (v, from) => Math.sign(v) * Math.max(0, (Math.abs(v) - from) / (1 - from)) ** 1.5;
     const x = pull(mouse.x, 0.72), y = pull(mouse.y, 0.8);
     if (x || y) view.turn(x * dt * 2.6, -y * dt * 1.5, time);
@@ -963,7 +1033,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const held = { ...NO_KEYS };
   let drag = null;
   // lets go of everything (a window opens, you die, you change window…)
-  function letGo() { keys.clear(); Object.assign(held, NO_KEYS); drag = null; aimHeld = false; unlock(); }
+  function letGo() { keys.clear(); hoops?.up(); Object.assign(held, NO_KEYS); drag = null; aimHeld = false; unlock(); }
   const unlock = () => { if (document.pointerLockElement === labels) document.exitPointerLock?.(); };
   const playing = () => active && !paused && !isBlocked() && !custom;
 
@@ -978,7 +1048,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (e.code === 'KeyM') sound.mute();
     if (e.code === 'KeyN') travel(); // to the Wasteland / back to the city
     if (dead) return;
-    if (e.code === 'KeyF') { if (car) leaveCar(); else { const c = nearestCar(); if (c) takeCar(c); } }
+    if (busy()) { busyKey(e); return; }
+    if (e.code === 'KeyF') { if (car) leaveCar(); else { const p = findPlace(), c = p ? null : nearestCar(); if (p) joinIn(p); else if (c) takeCar(c); } }
     if (e.code === 'KeyH') { if (car?.police) sirenOn = !sirenOn; else if (car) horn(); }
     if (car) return;
     const n = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
@@ -991,7 +1062,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (e.code === 'Enter' && (talkTo || boardBy)) { e.preventDefault(); letGo(); if (talkTo) onTalk?.(talkTo.id); else onBoard?.(boardBy.id); return; }
     if (e.code === 'Space' && player.onGround) { player.vel.y = JUMP; player.onGround = false; sound.blip(300, 600, 0.12, 'sine', 0.08); }
   });
-  addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyJ') held.mg = false; if (e.code === 'KeyK') held.cannon = false; });
+  addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Space') hoops?.up(); if (e.code === 'KeyJ') held.mg = false; if (e.code === 'KeyK') held.cannon = false; });
   addEventListener('blur', () => { if (active) letGo(); });
   function horn() {
     sound.horn();
@@ -1003,6 +1074,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   labels.addEventListener('mousedown', (e) => {
     if (!playing() || dead || e.target.closest?.('.aanchor')) return;
     if (!aimHeld) setMouse(e);
+    if (hoops.on) { if (e.button === 0) hoops.act(); else if (e.button === 2) hoops.key('KeyE'); return; }
+    if (cafe.on) { drag = [e.clientX, e.clientY]; return; }
     if (e.button === 2) {
       if (car) held.cannon = true;
       else if (ranged()) { aimHeld = true; try { labels.requestPointerLock?.()?.catch?.(() => {}); } catch { /* without the lock, dragging also works */ } } else drag = [e.clientX, e.clientY];
@@ -1020,6 +1093,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   labels.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });
   addEventListener('mouseup', (e) => {
     if (!active) return;
+    if (e.button === 0) hoops.up();
     if (e.button === 2) { held.cannon = false; if (aimHeld) { aimHeld = false; unlock(); } } else { held.mg = false; held.fire = false; }
     drag = null;
   });
@@ -1031,13 +1105,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     view.turn((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.004, time);
     drag = [e.clientX, e.clientY];
   });
-  labels.addEventListener('wheel', (e) => { if (active) { view.zoom(e.deltaY > 0 ? 1.1 : 0.9); e.preventDefault(); } }, { passive: false });
+  labels.addEventListener('wheel', (e) => { if (active) { if (hoops.on) hoops.zoom(e.deltaY > 0 ? 1.1 : 0.9); else view.zoom(e.deltaY > 0 ? 1.1 : 0.9); e.preventDefault(); } }, { passive: false });
 
   // ---------- loop ----------
   let roofOpen = false, crowd = [];
   const _eye = new THREE.Vector3(), _at = new THREE.Vector3();
   function update(real, t) {
     if (!active) return;
+    { const c = hqNow()?.court; if (c) c.paused = paused || isBlocked(); }
     if (paused || isBlocked()) { if (keys.size || held.fire || held.mg || held.cannon || aimHeld) letGo(); document.body.classList.remove('aiming'); sound.engine(0, 0, 1, false); sound.skid(0); return; }
     agents.update(real);
     if (paused) return;
@@ -1063,7 +1138,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
 
     const fwdIn = dead ? 0 : (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     const sideIn = dead ? 0 : (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
-    if (car) driving(dt, t, fwdIn, sideIn); else walking(dt, t, fwdIn, sideIn);
+    if (car) driving(dt, t, fwdIn, sideIn); else if (busy()) withThem(dt, t, fwdIn, sideIn); else walking(dt, t, fwdIn, sideIn);
     scrap(dt);
 
     // your shots: from your chest to the crosshair
@@ -1072,11 +1147,11 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (aimOk) _at.copy(aimAt); else _at.copy(_eye).add(_v.set(Math.sin(yaw) * 60, 0, Math.cos(yaw) * 60));
     const speed = Math.hypot(player.vel.x, player.vel.z);
     const steady = (view.aim > 0.5 ? 0.35 : 1) * (player.onGround ? 1 : 2.2) * (1 + speed / 9);
-    arsenal.update(dt, { trigger: held.fire && !car && !dead, eye: _eye, at: _at, steady });
+    arsenal.update(dt, { trigger: held.fire && !car && !dead && !busy(), eye: _eye, at: _at, steady });
     weapons.update(dt, { mg: !!car && held.mg, cannon: !!car && held.cannon, aimYaw: view.yaw + Math.PI, aimAt: car && aimOk ? aimAt : null });
 
     // everyone else
-    const fast = drive && drive.vel.length() > 11 ? drive : null, scary = !car && (arsenal.ammo.now.id !== 'hands');
+    const fast = drive && drive.vel.length() > 11 ? drive : null, scary = !car && !busy() && (arsenal.ammo.now.id !== 'hands');
     people.update(dt, t, { danger: (p) => {
       if (fast) { const dx = p.x - me().x, dz = p.z - me().z, d = Math.hypot(dx, dz); if (d < 11 && (dx * fast.vel.x + dz * fast.vel.z) > 0) return me(); }
       if (scary && !dead && Math.hypot(p.x - player.pos.x, p.z - player.pos.z) < 5) return player.pos;
@@ -1105,7 +1180,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
 
     const v = drive ? drive.vel.length() : 0;
     _at.copy(p).setY(p.y + (car ? 1.4 : 1.75));
-    view.update(real, { at: _at, aiming: aimHeld && !car && !dead, fov: 58 + (car ? Math.min(26, v * 0.55) : 0), far: car ? 1.3 : 1, indoors: indoors(), hq: hqNow(), solids, floorAt: (x, z) => (world ? world.heightAt(x, z) + 1 : groundY(x, z)), r });
+    if (cafe.on) { _at.copy(cafe.table); }
+    if (!hoops.on) view.update(real, { at: _at, aiming: aimHeld && !car && !dead, fov: 58 + (car ? Math.min(26, v * 0.55) : 0), far: car ? 1.3 : 1, indoors: indoors(), hq: hqNow(), solids, floorAt: (x, z) => (world ? world.heightAt(x, z) + 1 : groundY(x, z)), r });
     if (backdrop) backdrop.update(dt, 1, wide);
     screen(dt, hunt, v, steady);
   }
@@ -1135,6 +1211,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     get position() { return player ? me() : null; },
     get score() { return score; },
     toggle() { if (active) stop(); else start(); },
+    getUp() { return active && getUp(); }, // Esc: first you leave the table or the court
     start, stop, update,
     resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); },
     // for tests: get into the first vehicle there is
@@ -1143,6 +1220,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       get car() { return car; }, get drive() { return drive; }, get spec() { return spec; }, get world() { return world; }, get realm() { return realm; }, get player() { return player; }, get peds() { return people?.list; },
       get hp() { return hp; }, set hp(v) { hp = v; }, get armour() { return armour; }, set armour(v) { armour = v; }, get dead() { return dead; },
       get police() { return police; }, get raiders() { return raiders; }, get arsenal() { return arsenal; }, get weapons() { return weapons; }, get pickups() { return pickups; }, get solids() { return solids; }, get wrecks() { return wrecks; }, get parked() { return parked; },
+      get hoops() { return hoops; }, get cafe() { return cafe; }, get place() { return place; }, joinIn, getUp,
       get agents() { return agents; }, get talkTo() { return talkTo; }, get aim() { return { ok: aimOk, foe: aimFoe, held: aimHeld, at: aimAt.toArray() }; }, get siren() { return sirenOn; },
       view, cam, travel, raise, attack, hitRay, lashAgent, indoors, takeCar, nearestCar, leaveCar, hurt, hurtCar, blast,
     },

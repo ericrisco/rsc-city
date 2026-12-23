@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { agentName } from './ui.js';
 import { tagChip } from './tags.js';
 import { say, ts } from './i18n.js';
+import { createTable } from './hq/table.js';
 
 const SCALE = 1.25;
 const DONE_AT_DESK_MS = 3 * 60_000; // when done, it waits at its desk with its hand up; then, a break
@@ -17,9 +18,12 @@ const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, 
 const PLACE = { desk: say('At its desk'), cafe: say('At the café'), court: say('On the court'), home: say('At home') };
 
 // getHQ(), getCity(): the current HQ and city · called(id): you called it a moment ago
-export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
+// held: ids of the agents who are with you (in the demo, nobody gives them work meanwhile)
+export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held = new Set() }) {
   const people = new Map(); // agentId → record { id, person, agent, goal, spot, moving, … }
   let barista = null;
+  const table = createTable(); // sips and toasts
+  let match = false, yourSeat = null, yourPlace = null; // you are playing · where you are sitting, and where your head is
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   // ---------- floating label: name (click = its chat), what it does and what it is doing ----------
@@ -58,8 +62,9 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
   // ---------- places ----------
   function release(rec) {
     const s = rec.spot;
-    if (s) { s.takenBy = null; if (s.cup) s.cup.visible = false; if (s.setStatus) { s.setStatus('idle'); s.setSubs([]); } }
+    if (s) { if (s.cup) table.end(s); s.takenBy = null; if (s.cup) s.cup.visible = false; if (s.setStatus) { s.setStatus('idle'); s.setSubs([]); } }
     rec.spot = null;
+    speak(rec.id, ''); // what it was saying stays at the table
     getHQ().court.leave(rec.id);
   }
   function freeDesk(rec) {
@@ -94,7 +99,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
   function pickBreak(not) {
     const c = getHQ().court;
     const going = [...people.values()].filter((p) => p.goal === 'court').length;
-    if (not !== 'court' && going < 6 && !c.full && (going === 1 || Math.random() < 0.6)) return 'court';
+    if (not !== 'court' && going + (match ? 1 : 0) < 6 && !c.full && (going === 1 || Math.random() < 0.6)) return 'court';
     return 'cafe';
   }
 
@@ -102,14 +107,16 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
 
   // ---------- moving ----------
   // leaves from where it is (or turns back if it was on its way) and goes to `goal`
-  function go(rec, goal, { instant = false } = {}) {
+  // seat: that one and no other · hurry: running
+  function go(rec, goal, { instant = false, seat = null, hurry = false } = {}) {
     const hq = getHQ();
     const from = rec.moving ? null : rec.at;
     const wasHome = rec.goal === 'home' && !rec.moving;
     release(rec);
-    let spot = null;
+    rec.hurry = hurry;
+    let spot = seat;
     if (goal === 'desk') { spot = freeDesk(rec); if (!spot) goal = 'cafe'; }
-    if (goal === 'cafe') { spot = freeSeat(); if (!spot) goal = hq.court.full ? 'cafe' : 'court'; }
+    if (goal === 'cafe' && !spot) { spot = freeSeat(); if (!spot) goal = hq.court.full ? 'cafe' : 'court'; }
     if (spot) spot.takenBy = rec.id;
     rec.goal = goal; rec.spot = spot; rec.until = 0;
     const place = goal === 'court' ? hq.courtPlace : goal === 'home' ? hq.exit : spot?.place || hq.exit;
@@ -127,7 +134,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
       pts = [...street, ...hq.route(hq.exit, place, rec.jit)];
     } else pts = legs(rec, from, place);
     // to the café, almost always passing by the bar first
-    const order = goal === 'cafe' && spot && !wasHome && Math.random() < 0.6 ? hq.orders.find((o) => !o.takenBy) : null;
+    const order = goal === 'cafe' && spot && !seat && !wasHome && Math.random() < 0.6 ? hq.orders.find((o) => !o.takenBy) : null;
     if (order) {
       order.takenBy = rec.id;
       walk(rec, [...legs(rec, from, order.place), order.pos], () => {
@@ -157,7 +164,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     if (!rec.moving) { rec.origin = rec.at || getHQ().exit; rec.done = []; }
     rec.moving = true; rec.wait = null;
     rec.route = pts;
-    const urgent = rec.goal === 'desk' && (rec.agent.status === 'working' || called(rec.id));
+    const urgent = rec.hurry || (rec.goal === 'desk' && (rec.agent.status === 'working' || called(rec.id)));
     p.walkSpeed = (urgent ? RUN : WALK) * rec.pace;
     p.walkTo(pts, then);
     p.setPose(urgent ? 'run' : 'walk');
@@ -177,7 +184,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
       if (!p.root.parent) getCity().group.add(p.root);
       const o = place.out[0];
       if (Math.abs(p.root.position.x - o.x) + Math.abs(p.root.position.z - o.z) > 3) p.root.position.set(o.x + rnd(0, 6), o.y, o.z + rnd(-6, 6));
-      hq.court.join(rec.id, agentName(rec.id), p);
+      if (!hq.court.join(rec.id, agentName(rec.id), p)) { go(rec, 'cafe'); return; } // there is no room for one more
       rec.until = rnd(60, 130);
     } else if (rec.goal === 'cafe') {
       if (s) {
@@ -185,7 +192,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
         p.setPose('sit', 'idle'); s.cup.visible = true;
         p.lookTarget = null;
       }
-      rec.until = rnd(45, 110);
+      rec.until = rnd(45, 110); rec.sipIn = rnd(3, 12);
     } else if (s) {
       p.root.position.copy(s.seat); p.root.rotation.y = s.yaw;
       p.setPose('sit', poseFor(rec.agent));
@@ -250,7 +257,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
 
   // the HQ (or the city) was rebuilt: everyone to a new place, without walking
   function resettle() {
-    barista = null;
+    barista = null; table.clear();
     for (const rec of people.values()) {
       const p = rec.person;
       p.root.parent?.remove(p.root);
@@ -262,6 +269,51 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
       go(rec, want, { instant: true });
     }
   }
+
+  // ---------- you, among them ----------
+  const near = (a, b) => a.distanceTo(b) < 0.6;
+  const free = (rec) => !rec.person.dead && rec.agent.status !== 'home' && wants(rec) === 'break';
+  // who plays with you: the ones on the court and, if they are few, the ones resting in the café
+  function callPlayers({ even = true } = {}) {
+    const on = [...people.values()].filter((p) => p.goal === 'court' && !p.person.dead);
+    const rest = [...people.values()].filter((p) => p.goal === 'cafe' && free(p));
+    for (const p of on.sort((a, b) => b.moving - a.moving).splice(0, Math.max(0, on.length - 5))) go(p, 'cafe'); // six and you do not fit: first the ones still on their way
+    let n = on.length;
+    while ((n < 3 || (even && n < 5 && n % 2 === 0)) && rest.length) { go(rest.shift(), 'court', { hurry: true }); n++; }
+    return n;
+  }
+  const mates = (seat) => [...people.values()].filter((p) => p.goal === 'cafe' && !p.moving && p.spot && near(p.spot.look, seat.look));
+  let callT = 0;
+  const you = {
+    // the match: from here until stopMatch nobody gets tired of playing; whoever gets work does leave
+    startMatch() { match = true; callT = 0; return callPlayers(); },
+    stopMatch() { match = false; },
+    get coming() { return [...people.values()].filter((p) => p.goal === 'court' && p.moving).length; },
+    // the table: `at` is your head, which they look at
+    sit(seat, at) { seat.takenBy = 'you'; seat.cup.visible = true; yourSeat = seat; yourPlace = at; },
+    stand() { if (!yourSeat) return; table.end(yourSeat); yourSeat.cup.visible = false; yourSeat.takenBy = null; yourSeat = null; yourPlace = null; for (const p of people.values()) speak(p.id, ''); },
+    mates: (seat = yourSeat) => (seat ? mates(seat).filter((p) => !p.person.dead) : []), // the ones already sitting there
+    // somebody who was sitting elsewhere comes to your table
+    company() {
+      const seat = yourSeat && getHQ().seats.find((s) => !s.takenBy && near(s.look, yourSeat.look));
+      const rec = seat && [...people.values()].find((p) => p.goal === 'cafe' && !p.moving && p.spot && !near(p.spot.look, yourSeat.look) && free(p));
+      if (rec) go(rec, 'cafe', { seat });
+      return rec ? rec.id : null;
+    },
+    gesture: (kind, person, seat) => table.start(kind, person, seat),
+    // whoever is free goes to the court; returns how many
+    toCourt(ids) { const list = ids.map((id) => people.get(id)).filter((rec) => rec && free(rec) && rec.goal !== 'court'); for (const rec of list) go(rec, 'court', { hurry: true }); return list.length; },
+  };
+  // what somebody says, over their head
+  function speak(id, text) {
+    const rec = people.get(id);
+    if (!rec || (rec.said || '') === text) return;
+    rec.said = text;
+    rec.bubble ||= rec.label.element.insertBefore(Object.assign(document.createElement('p'), { className: 'asay' }), rec.pill);
+    rec.bubble.textContent = text;
+    rec.bubble.classList.toggle('on', !!text);
+  }
+  let onClink = null;
 
   // ---------- every frame ----------
   const _w = new THREE.Vector3();
@@ -281,6 +333,9 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
     chatT -= dt;
     const chat = chatT <= 0;
     if (chat) chatT = 3.5;
+    if (match && (callT += dt) > 4) { callT = 0; callPlayers({ even: false }); }
+    held.clear();
+    table.update(dt, (seat) => onClink?.(seat));
     for (const rec of people.values()) {
       const p = rec.person;
       if (rec.goal === 'home' && !rec.moving) continue;
@@ -293,7 +348,12 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
         rec.passed = { route: rec.route, n: gone };
       }
       if (rec.wait && (rec.wait.t -= dt) <= 0) { const f = rec.wait.then; rec.wait = null; f(); }
-      if (!rec.moving && (rec.goal === 'cafe' || rec.goal === 'court')) {
+      // it fell and got up again: back to the game
+      if (rec.goal === 'court' && !rec.moving && !p.dead && !hq.court.game.has(rec.id) && !hq.court.join(rec.id, agentName(rec.id), p)) go(rec, 'cafe');
+      const withYou = (match && rec.goal === 'court') || (yourSeat && rec.goal === 'cafe' && rec.spot && near(rec.spot.look, yourSeat.look));
+      if (withYou) held.add(rec.id);
+      if (rec.goal === 'cafe' && !rec.moving && rec.spot && !p.dead && (rec.sipIn -= dt) <= 0) { rec.sipIn = rnd(9, 26); table.start('sip', p, rec.spot); }
+      if (withYou) { if (rec.goal === 'cafe') p.lookTarget = yourPlace; } else if (!rec.moving && (rec.goal === 'cafe' || rec.goal === 'court')) {
         // it rests for a while in each place
         if ((rec.until -= dt) <= 0) { if (wants(rec) === 'break') go(rec, pickBreak(Math.random() < 0.8 ? rec.goal : null)); else rec.until = 20; }
         else if (rec.goal === 'cafe' && rec.spot && chat) {
@@ -352,7 +412,8 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo }) {
   }
 
   return {
-    people, sync, resettle, update, updateLabels, remove,
+    people, sync, resettle, update, updateLabels, remove, you, speak,
+    set onClink(fn) { onClink = fn; },
     where: (id) => { const r = people.get(id); return r ? placeText(r) : ''; },
     // positions of those who are in the building (for the doors)
     get spots() { return [...people.values()].filter((r) => r.moving).map((r) => r.person.root.position); },
