@@ -5,6 +5,16 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.3.1 (2026-12-23)
+
+**Fixed**
+
+- To keep the city open when your agent started it, the README now says to stop that one first: it still has the port.
+
+**New**
+
+- GitHub publishes each version on npm by itself, with no key. The npm page shows from which commit it was built.
+
 ## v0.3.0 (2026-12-23)
 
 It starts with one command, and an agent can start it for you.

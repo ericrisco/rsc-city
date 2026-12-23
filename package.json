@@ -1,6 +1,6 @@
 {
   "name": "rsc-city",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café and a basketball court.",
   "type": "module",
   "homepage": "https://ericrisco.github.io/rsc-city/",
