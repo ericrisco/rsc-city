@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createPerson } from './person.js';
 import { STATUS_LABEL } from './kit.js';
+import { groupsOf, movers, seatPlan, nameOf } from './copies.js';
 import { icon } from './icons.js';
 import { agentName } from './ui.js';
 import { tagChip } from './tags.js';
@@ -51,7 +52,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
     const mark = { help: '<b>!</b>', done: '<b>✓</b>' }[a.status] || '<i></i>';
     const subs = a.subagents?.length || 0;
     const doing = a.status === 'working' ? short(ts(a.activity), 30) : a.status === 'help' || a.status === 'done' ? STATUS_LABEL[a.status] : placeText(rec);
-    const html = `${mark}<em>${esc(agentName(a.id))}</em>${tags ? tagChip(a.tag) : ''}${full ? `<span>${esc(doing)}</span>` : ''}${subs ? `<u title="${say('Subagents: one more screen each')}">${icon('screen', { size: 11 })} ${subs}</u>` : ''}`;
+    const html = `${mark}<em>${esc(agentName(a.id))}</em>${tags ? tagChip(a.tag) : ''}${a.copy ? `<s class="cpy" style="--k:${rec.color || '#fff'}" title="${esc(nameOf(a.copy))}">${icon('branch', { size: 13 })}</s>` : ''}${full ? `<span>${esc(doing)}</span>` : ''}${subs ? `<u title="${say('Subagents: one more screen each')}">${icon('screen', { size: 11 })} ${subs}</u>` : ''}`;
     if (rec.html !== html) { rec.html = html; rec.pill.innerHTML = html; rec.size = null; rec.pill.title = `${agentName(a.id)}${a.tag ? ' · ' + a.tag : ''}: ${doing}. ${say('Click to open its chat')}`; }
     const cls = `alabel ${a.status}${full ? ' full' : ''}${tags ? '' : ' mini'}`;
     if (rec.cls !== cls) { rec.cls = cls; rec.pill.className = cls; rec.size = null; }
@@ -89,11 +90,31 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
     const at = rec.person.root.position, y = getHQ().skate.height(at.x, at.z);
     if (y != null) at.y = y; // it may have been in the air
   }
+  // the working copies: in a zone with more than one, everybody has their desk, next to those of their copy
+  const plans = new Map(); // project → Map agent → { desk, copy }
+  function arrange(projects, frozen) {
+    for (const pr of projects) {
+      const zone = getHQ().zones.get(pr.id), here = pr.agents.filter((a) => a.status !== 'home'), groups = groupsOf(here);
+      if (!zone) continue;
+      if (!groups.some((g) => g.copy)) { plans.delete(pr.id); zone.showCopies([]); continue; }
+      const was = plans.get(pr.id) || new Map(here.flatMap((a) => { const r = people.get(a.id); return r?.goal === 'desk' && r.spot ? [[a.id, { desk: zone.desks.indexOf(r.spot), copy: a.copy?.id || '' }]] : []; }));
+      const plan = seatPlan(zone.desks.length, here, was);
+      plans.set(pr.id, plan);
+      zone.showCopies(groups.filter((g) => g.copy).map((g) => ({ ...g, desks: g.agents.flatMap((a) => (plan.has(a.id) ? [plan.get(a.id).desk] : [])) })));
+      for (const g of groups) for (const a of g.agents) { const r = people.get(a.id); if (r) r.color = g.color; }
+      // whoever changes desk leaves theirs first: another one may be waiting for it
+      const moves = movers(here.flatMap((a) => {
+        const rec = people.get(a.id), to = plan.get(a.id)?.desk;
+        return !rec || to == null || frozen.has(a.id) || rec.goal !== 'desk' || !rec.spot || zone.desks[to] === rec.spot ? [] : [[a.id, zone.desks[to].takenBy]];
+      }));
+      for (const id of moves) { const rec = people.get(id); release(rec); rec.reseat = true; }
+    }
+  }
   function freeDesk(rec) {
     const zone = getHQ().zones.get(rec.projectId);
     if (!zone) return null;
     // its usual desk if still free; otherwise, the first free one in the zone
-    const mine = zone.desks[rec.deskNo];
+    const mine = zone.desks[plans.get(rec.projectId)?.get(rec.id)?.desk ?? rec.deskNo];
     if (mine && !mine.takenBy) return mine;
     return zone.desks.find((d) => !d.takenBy && !d.reserved) || zone.desks.find((d) => !d.takenBy) || null;
   }
@@ -240,6 +261,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
   // ---------- the data says how each one is ----------
   function sync(projects, { first = false, frozen = new Set() } = {}) {
     const seen = new Set();
+    arrange(projects, frozen);
     for (const pr of projects) for (const a of pr.agents) {
       seen.add(a.id);
       let rec = people.get(a.id);
@@ -262,7 +284,8 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
       if (isNew) {
         if (first || want === 'home') go(rec, want === 'break' ? pickBreak() : want, { instant: true });
         else { rec.person.root.position.copy(getHQ().exit.out[0]); go(rec, want === 'break' ? pickBreak() : want); } // a new one comes in through the door
-      } else if (want === 'break' ? !onBreak : rec.goal !== want && !(want === 'desk' && rec.noDesk)) go(rec, want === 'break' ? pickBreak() : want);
+      } else if (want === 'break' ? !onBreak : (rec.goal !== want || rec.reseat) && !(want === 'desk' && rec.noDesk)) go(rec, want === 'break' ? pickBreak() : want);
+      rec.reseat = false;
       rec.noDesk = want === 'desk' && rec.goal !== 'desk'; // no desks left: it works from the café
       if (rec.goal === 'desk' && !rec.moving && rec.spot) {
         rec.person.setPose('sit', poseFor(a));
@@ -284,7 +307,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
 
   // the HQ (or the city) was rebuilt: everyone to a new place, without walking
   function resettle() {
-    barista = null; table.clear();
+    barista = null; table.clear(); plans.clear();
     for (const rec of people.values()) {
       const p = rec.person;
       p.root.parent?.remove(p.root);

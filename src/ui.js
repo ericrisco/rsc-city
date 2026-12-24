@@ -4,6 +4,7 @@ import { T } from './theme.js';
 import { padName } from './fly/names.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { tagChip } from './tags.js';
+import { groupsOf, nameOf } from './copies.js';
 import { COLUMNS, boardOf } from './tasks.js';
 import { say, tn, ts, num, lang, LANGS, setLang } from './i18n.js';
 import pkg from '../package.json' with { type: 'json' };
@@ -111,6 +112,12 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
   const crewRow = (a) => (leaving.has(a.id) ? `<div class="who leaving">${say('Deleting {name}…', { name: esc(agentName(a.id)) })}</div>` : asking === a.id
     ? `<div class="who bye-ask" role="alertdialog" aria-label="${say('Delete {name}?', { name: esc(agentName(a.id)) })}"><span>${say('Delete {name}?', { name: `<b>${esc(agentName(a.id))}</b>` })}</span><button data-bye="yes" data-id="${esc(a.id)}">${say('Yes')}</button><button data-bye="no" data-id="${esc(a.id)}">${say('No')}</button></div>`
     : `<div class="who"><button data-agent="${esc(a.id)}" title="${say('Open its chat · {a}', { a: esc(a.title || ts(a.activity)) })}"><i class="dot ${a.status}"></i><b>${esc(agentName(a.id))}</b>${tagChip(a.tag)}</button><button class="bin" data-bye="ask" data-id="${esc(a.id)}" title="${say('Delete {name}: its session goes to the trash', { name: esc(agentName(a.id)) })}" aria-label="${say('Delete {name}?', { name: esc(agentName(a.id)) })}">${icon('trash', { size: 15 })}</button></div>`);
+  // the agents of a project, with a line per working copy when there is more than one
+  const copyLine = (g) => (g.copy ? `<span class="cpy" style="--k:${g.color}" title="${esc(g.copy.id)}">${icon('branch', { size: 14 })} ${esc(nameOf(g.copy))}</span>` : `<span class="cpy main">${icon('folder', { size: 14 })} ${say('Main copy')}</span>`);
+  const inCopies = (agents, order, row, tag = 'div') => {
+    const groups = groupsOf([...agents].sort(order));
+    return groups.some((g) => g.copy) ? groups.map((g) => `<${tag} class="cpg"${g.copy ? ` style="--k:${g.color}"` : ''}>${copyLine(g)}</${tag}>${g.agents.map(row).join('')}`).join('') : agents.length ? groups[0].agents.map(row).join('') : '';
+  };
   const painted = new WeakMap();
   // what: what is being painted there; if it is still the same, it stays scrolled as it was
   function paint(el, html, what = '') {
@@ -158,14 +165,13 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
           .map(([s, v]) => `<span class="chip ${s}">${v}</span>`).join('');
         return `<li data-id="${esc(p.id)}" class="${p.id === openId ? 'on' : ''}">
           <span class="tier">${'▮'.repeat(p.tier)}</span><span class="pname">${esc(p.name)}</span><span class="chips">${dots}</span><button class="hide" title="${say('Remove from the HQ')}">${icon('eyeOff', { size: 13 })}</button>
-          ${p.agents.length ? `<div class="crew">${[...p.agents].sort((a, b) => ORDER[a.status] - ORDER[b.status]).map(crewRow).join('')}</div>` : ''}</li>`;
+          ${p.agents.length ? `<div class="crew">${inCopies(p.agents, (a, b) => ORDER[a.status] - ORDER[b.status], crewRow)}</div>` : ''}</li>`;
       }).join(''));
       $('.hiddenp').textContent = state.hiddenCount ? say('{n} out of the HQ · manage', { n: state.hiddenCount }) : '';
     },
     renderPanel(project, now) {
       if (!project) { panel.classList.remove('show'); return; }
       panel.classList.add('show');
-      const agents = [...project.agents].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.lastActivity - a.lastActivity);
       paint(panel, `
         <button class="back">${icon('back', { size: 14 })} ${say('See the whole HQ')} <kbd>Esc</kbd></button>
         <h2>${esc(project.name)}</h2>
@@ -179,7 +185,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
         ${project.brain ? `<button class="brain-btn"><span>${icon('brain', { size: 22, stroke: 1.6 })}</span><div><b>${say('Go down to the brain')}</b><small>${say('{n} notes · Obsidian graph', { n: fmt(project.brain.notes) })}</small></div><kbd>${icon('down', { size: 12 })}</kbd></button>` : ''}
         <div class="aheader"><h4>${say('Agents')}</h4><button class="mini" data-act="new">＋ ${say('New agent')}</button></div>
         <ul class="agents">
-          ${agents.map((a) => `
+          ${inCopies(project.agents, (a, b) => ORDER[a.status] - ORDER[b.status] || b.lastActivity - a.lastActivity, (a) => `
             <li data-agent="${esc(a.id)}" class="${a.status}">
               <img src="${logo(a.provider)}" alt="">
               <div class="ainfo">
@@ -195,7 +201,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
                 <div class="afoot">${esc(timeAgo(now - a.lastActivity))}${a.branch ? ` · ${esc(a.branch)}` : ''}${a.model ? ` · ${esc(a.model)}` : ''}${a.subagents?.length ? ` · ${tn(a.subagents.length, '{n} subagent', '{n} subagents')}` : ''}</div>
                 ${(a.subagents || []).map((s) => `<div class="sub" data-agent="${esc(a.id + '/' + s.id)}">${icon('screen', { size: 12 })} ${s.nick ? `${esc(s.nick)}: ` : ''}${esc(ts(s.activity))}</div>`).join('')}
               </div>
-            </li>`).join('') || `<li class="none">${say('Nobody around these days. Create an agent and it will sit at its desk.')}</li>`}
+            </li>`, 'li') || `<li class="none">${say('Nobody around these days. Create an agent and it will sit at its desk.')}</li>`}
         </ul>`, 'zone ' + project.id);
     },
     renderBrain(project, stats, note) {

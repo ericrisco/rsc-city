@@ -1,17 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "Antigravity works in the city: tried with the real program, from the first message to the last.",
-      "Stopping one of its agents no longer shows an error.",
-      "New since 0.13: a helipad with something to fly in each style, and a dragon in the medieval city."
+      "You see which agents work in another copy of the project: their desks are together, with a colour and the name of the branch.",
+      "If an agent changes copy, it gets up and goes to the other group.",
+      "The button to change city has its names back, and is always there: also inside a project and while you play."
     ],
     "es": [
-      "Antigravity funciona en la ciudad: probado con el programa de verdad, del primer mensaje al último.",
-      "Parar a uno de sus agentes ya no enseña un error.",
-      "Nuevo desde la 0.13: un helipuerto con algo que pilotar en cada estilo, y un dragón en la ciudad medieval."
+      "Ves qué agentes trabajan en otra copia del proyecto: tienen sus mesas juntas, con un color y el nombre de la rama.",
+      "Si un agente cambia de copia, se levanta y se va con el otro grupo.",
+      "El botón para cambiar de ciudad vuelve a tener nombres y está siempre a mano: también dentro de un proyecto y mientras juegas."
     ]
   },
   "type": "module",

@@ -660,3 +660,29 @@ body.playing .areas, body.inside .areas { display: none; }
 .bpick { max-height: 420px; overflow: auto; } .bpick button { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--ink); font: 13px inherit; font-family: inherit; text-align: left; padding: 7px 8px; border-radius: 9px; cursor: pointer; } .bpick button:hover, .bpick button:focus-visible { background: rgba(56, 225, 255, .14); outline: none; }
 .bpick img { width: 22px; height: 22px; border-radius: 6px; background: #fff; padding: 2px; } .bpick small { margin-left: auto; color: var(--muted); font-size: 11px; } .bpick p { margin: 8px 8px 0; font-size: 11px; color: var(--muted); }
 @media (max-width: 900px) { .bbody { grid-template-columns: 1fr; overflow: auto; } .team { border-right: 0; } }
+
+/* ---------- working copies (worktrees) ---------- */
+.cpy { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--k, var(--muted)); font-weight: 700; text-decoration: none; }
+.cpy.main { color: var(--muted); }
+.crew .cpg { display: flex; margin: 6px 0 1px; padding: 3px 8px; font-size: 13px; border-left: 3px solid var(--k, transparent); overflow: hidden; white-space: nowrap; }
+.crew .cpg .cpy { overflow: hidden; text-overflow: ellipsis; }
+.panel .agents li.cpg { display: flex; padding: 7px 10px; font-size: 14px; background: none; border: 0; border-left: 4px solid var(--k, var(--line)); border-radius: 0; cursor: default; box-shadow: none; overflow-wrap: anywhere; }
+.alabel .cpy { gap: 3px; font-size: 11px; }
+.bcopies { display: inline-flex; align-items: center; gap: 2px; font: 700 12px var(--mono); color: #d8f3ff; }
+
+/* the style of the city: with its name, and always at hand */
+.styles button { color: var(--ink); font-size: 14px; }
+.styles button span { opacity: .9; }
+.styles button em, .styles button.on em, .styles button:hover em { max-width: 130px; }
+body.inside .styles { transform: none; opacity: 1; pointer-events: auto; right: 396px; }
+body.inside .styles button:not(.on) em { max-width: 0; }
+body.inside .styles button:not(.on):hover em { max-width: 130px; }
+body.inside .totals { left: 440px; transform: none; }
+body.underground .styles { opacity: 0; pointer-events: none; }
+body.playing.balling #ui > .styles { display: none; }
+body.playing #ui > .styles { opacity: 1; pointer-events: auto; top: 70px; right: auto; left: 18px; }
+@media (max-width: 1420px) { .styles button:not(.on) em { max-width: 0; } .styles button:not(.on):hover em { max-width: 130px; } }
+@media (max-width: 1240px) { .totals { left: 440px; transform: none; padding: 6px 4px; gap: 0; } .tot { min-width: 0; padding: 4px 8px; } .tot b { font-size: 18px; } .tot span { font-size: 10px; } }
+@media (max-width: 1280px) { body.inside .totals { display: none; } }
+@media (max-width: 1080px) { .tot span { display: none; } .tot { min-width: 40px; } }
+@media (max-width: 900px) { body.inside .styles { right: 18px; } }

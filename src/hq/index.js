@@ -15,6 +15,7 @@ import { createPark, PARK } from '../skate/park.js';
 import { drawPark } from '../skate/draw.js';
 import { createCraft, RESTING } from '../fly/craft.js';
 import { specOf } from '../fly/flight.js';
+import { nameOf } from '../copies.js';
 import { drawPad, TOP as PAD_TOP } from '../fly/pad.js';
 
 export const FLOOR_Y = 0.34;
@@ -25,6 +26,7 @@ export const FRONT = [['+x', '+z'], ['+x', '-z'], ['-x', '-z'], ['-x', '+z']];
 
 const css = (n) => '#' + new THREE.Color(n).getHexString();
 
+const islandMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false }), islandEdge = new THREE.MeshBasicMaterial({ vertexColors: true });
 export function createHQ(projects, city) {
   const L = layoutHQ(planOf(projects));
   const S = hqStyle();
@@ -299,7 +301,7 @@ export function createHQ(projects, city) {
       const aisle = V(vc) + f * 2.1;
       const aisleV = (aisle - zn.edge) * dir;
       desks.push({
-        projectId: zn.id, seat: w(seatX, seatZ), yaw, takenBy: null, subs: [],
+        projectId: zn.id, x, z, yaw, side: P, seat: w(seatX, seatZ), takenBy: null, subs: [],
         place: { s: zn.spine, out: [w(seatX, aisle), w(zn.laneX, V(Math.max(0.7, aisleV))), sp(zn.laneX, zn.spine)] },
         setStatus(st) { screen.material = screenMaterial(st); },
         setSubs(list) { syncSubScreens(this, g, list, accent); },
@@ -362,10 +364,48 @@ export function createHQ(projects, city) {
     halo.visible = false;
     group.add(halo);
     zones.set(zn.id, {
-      id: zn.id, project, accent, desks, halo, board: workboard,
+      id: zn.id, project, accent, desks, halo, board: workboard, showCopies: copyIslands(desks),
       x: ox + mx, z: oz + mz, w: zw, d: zn.depth, 
       minX: ox + zn.x0, maxX: ox + zn.x1, minZ: oz + zn.z0, maxZ: oz + zn.z1,
     });
+  }
+
+  // the working copies: a mat of its colour under the desks of each one, with its edge, and a sign with its branch
+  function copyIslands(desks) {
+    let drawn = '', now = null;
+    return (groups) => {
+      const key = groups.map((g) => `${g.color}${nameOf(g.copy)}:${[...g.desks].sort((a, c) => a - c)}`).join('|');
+      if (key === drawn) return;
+      drawn = key;
+      if (now) { group.remove(now); now.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); now = null; }
+      if (!groups.length) return;
+      now = new THREE.Group();
+      const mats = new Baker(), edges = new Baker(), owner = new Map(groups.flatMap((g) => g.desks.map((d) => [d, g])));
+      for (const g of groups) {
+        const cells = g.desks.map((d) => { const k = desks[d], [cx, cz] = k.side(0, -0.62); return { x: cx, z: cz, d }; }), HW = COL / 2, HD = 1.04;
+        for (const c of cells) {
+          mats.box(COL, 0.03, HD * 2, g.color, c.x, F + 0.03, c.z);
+          // an edge only where the next desk is not of the same copy
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = c.x + dx * COL, nz = c.z + dz * HD * 2;
+            if (cells.some((o) => Math.abs(o.x - nx) < 0.5 && Math.abs(o.z - nz) < 0.7)) continue;
+            edges.box(dx ? 0.09 : COL + 0.09, 0.09, dx ? HD * 2 + 0.09 : 0.09, g.color, c.x + dx * HW, F + 0.06, c.z + dz * HD);
+          }
+        }
+        if (!cells.length) continue;
+        // the sign, over the desk in the middle: it always faces you
+        const mx = cells.reduce((s, c) => s + c.x, 0) / cells.length, mz = cells.reduce((s, c) => s + c.z, 0) / cells.length;
+        const at = desks[cells.reduce((m, c) => (Math.hypot(c.x - mx, c.z - mz) < Math.hypot(m.x - mx, m.z - mz) ? c : m)).d], [px, pz] = at.side(0.8, 0.36);
+        const full = nameOf(g.copy), t = textMaterial(full.length > 30 ? full.slice(0, 29) + '…' : full, { bg: '#141924', bar: g.color, px: 80, max: 1100 }), h = 0.46;
+        const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.mat.map, toneMapped: false }));
+        t.mat.dispose();
+        sign.scale.set(h * t.ratio, h, 1); sign.position.set(px, F + 2.62, pz);
+        edges.box(0.05, 2.4, 0.05, g.color, px, F + 1.2, pz);
+        now.add(sign);
+      }
+      if (owner.size) now.add(mats.mesh(islandMat, false), edges.mesh(islandEdge, false));
+      group.add(now);
+    };
   }
 
   // the end of a row no project fills: common room with a long table, sofas and plants

@@ -32,7 +32,7 @@ import { createMemPanel } from './mem.js';
 import { createUpdate } from './update.js';
 import { createNotices, noticeOf } from './notices.js';
 import './style.css';
-import { say } from './i18n.js';
+import { say, tn } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
@@ -190,7 +190,7 @@ const ui = createUI({
   onSendHome: (id) => sendHome(id),
   onNewAgent: () => { const p = currentProject(); if (p) newAgent(p); },
   onHide: (id) => { const p = lastState?.projects.find((x) => x.id === id); setProjectHidden(id, true); if (p) ui.toast(say('{p} is out of the HQ · “Filter” brings it back', { p: p.name }), 'done'); },
-  onStyle: (id) => { fader.classList.add('on'); setTimeout(() => setTheme(id), 380); },
+  onStyle: (id) => { fader.classList.add('on'); if (play?.active) sessionStorage.setItem('rsc-back-to-play', '1'); setTimeout(() => setTheme(id), 380); },
   onPlay: () => togglePlay(),
   themes: THEMES,
   style: T.id,
@@ -601,8 +601,9 @@ function updateTags(projects) {
     e.zone.project = p;
     const c = { working: 0, help: 0, done: 0, idle: 0 };
     for (const a of p.agents) if (a.status in c) c[a.status]++;
+    const copies = new Set(p.agents.flatMap((a) => (a.copy ? [a.copy.id] : []))).size;
     const chips = ['help', 'working', 'done', 'idle'].filter((s) => c[s]).map((s) => `<span class="chip ${s}">${c[s]}</span>`).join('');
-    const html = `${p.brain ? `<span class="bbrain" title="${say('It has an RSC brain')}">${ico('brain', { size: 12 })}</span>` : ''}<span class="bname">${escapeHtml(p.name)}</span>${p.loc ? `<span class="bloc">${fmtLoc(p.loc)}</span>` : ''}${chips}`;
+    const html = `${p.brain ? `<span class="bbrain" title="${say('It has an RSC brain')}">${ico('brain', { size: 12 })}</span>` : ''}<span class="bname">${escapeHtml(p.name)}</span>${p.loc ? `<span class="bloc">${fmtLoc(p.loc)}</span>` : ''}${copies > 0 ? `<span class="bcopies" title="${tn(copies, '{n} working copy besides the main one', '{n} working copies besides the main one')}">${ico('branch', { size: 12 })}${copies}</span>` : ''}${chips}`;
     if (e.html !== html) { e.html = html; e.tag.element.innerHTML = html; }
     e.tag.element.style.setProperty('--c', '#' + new THREE.Color(e.zone.accent).getHexString());
     e.tag.element.classList.toggle('alert', c.help > 0);
@@ -1017,6 +1018,8 @@ function onState(state) {
   if (first) {
     setInterval(applyDaylight, 60_000);
     ui.ready();
+    // you changed the city while playing: you go on playing in the new one
+    if (sessionStorage.getItem('rsc-back-to-play')) { sessionStorage.removeItem('rsc-back-to-play'); setTimeout(() => { if (!play.active) play.start(); }, 600); }
   }
   first = false;
 }

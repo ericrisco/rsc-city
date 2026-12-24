@@ -103,13 +103,16 @@ A mano: cierra la ciudad y ejecuta `npx rsc-city@latest`. Lo que trae cada una e
 <p align="center"><img width="100%" alt="La zona de un proyecto de cerca, con sus mesas, estanterías y servidores, y a la derecha el panel con el equipo y los botones de tablón y cerebro." src="docs/assets/zone.webp" /></p>
 
 La carpeta en la que trabaja el agente decide su zona. Si la carpeta está dentro de un repo de git, cuenta el repo entero.
-Los worktrees en `.worktrees/` o `.claude/worktrees/` van a la zona del repo del que salen.
+Sus worktrees también, estén donde estén: van a la zona del repo del que salen. (Los de un
+repo «bare», que no tiene carpeta principal, no: cada uno es un proyecto, salvo que esté dentro de su `.worktrees/`.)
 
 - **Más código, más sitio.** La zona crece con la raíz cuadrada de las líneas, así que un proyecto enorme no se come el
   edificio. Las grandes tienen además armarios de servidores al fondo.
 - **Qué líneas cuentan.** Todo el código de la carpeta, también el que git ignora. Se saltan dependencias, compilados y
   temporales (`node_modules`, `.venv`, `dist`, `tmp`…), los repos que haya dentro y los ficheros de más de 512 KB.
 - **Una mesa por agente**, y siempre alguna libre para el siguiente.
+- **Un grupo de mesas por copia de trabajo.** Si alguien trabaja en un worktree de git, sus mesas tienen una alfombra de su color y
+  un cartel con la rama. Cuentan los ficheros que toca, no la carpeta donde lo abriste. Si cambia de copia, cambia de mesa.
 - **Un subagente es una pantalla más** en la mesa de quien lo lanzó. Cuantos más lanza, más grande es su muro de monitores.
 
 ### Los agentes: qué significa cada color
@@ -586,6 +589,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | **`src/`** | |
 | `main.js` | La escena, la cámara y el paso de estados a animaciones |
 | `hq/` | La sede: plano, muebles, cancha, pantallas y colores |
+| `copies.js` | Las copias de trabajo: su color y quién se sienta dónde |
 | `crew.js` | Dónde va cada agente y su nombre flotante |
 | `ui.js`, `modals.js` | Paneles, chat, proyectos y ficha de nota |
 | `chatlog.js` | La conversación del chat, con sus pasos |

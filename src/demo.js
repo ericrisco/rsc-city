@@ -24,6 +24,8 @@ const DONE = [say('It is ready and the tests pass. I have left the change in a b
 
 export const held = new Set(); // the agents who are with you, playing or having a coffee: nobody gives them work
 
+// [the project, its agents, the copy they work in]
+const COPIES = [[0, [1, 4], 'feat/google-login'], [0, [2], 'fix/invoice-tax'], [1, [2, 3], 'feat/calendar']];
 export function startDemo(onState) {
   let seed = 42;
   const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -42,6 +44,8 @@ export function startDemo(onState) {
     })),
     tasks: pi < 4 ? Array.from({ length: 3 - (pi % 2) }, (_, i) => ({ id: `${name}-t${i}`, text: pick(TASKS), tag: pick(TAGS), state: i === 2 ? 'done' : 'todo', createdAt: now0 - 9e5, doneAt: now0 - 6e5 })) : [],
   }));
+
+  for (const [p, who, branch] of COPIES) for (const i of who) { const name = branch.replace('/', '-'), a = projects[p].agents[i]; Object.assign(a, { branch, copy: { id: `${projects[p].id}/.worktrees/${name}`, name, branch } }); }
 
   // "New agent" in the demo: it comes in through the door and sits down
   addEventListener('rsc-demo-agent', ({ detail: d }) => {

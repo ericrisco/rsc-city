@@ -9,7 +9,8 @@ import { missingAgy } from './antigravity.mjs';
 import { version, updateInfo, updateAction } from './update.mjs';
 import { isWaiting } from './live.mjs';
 import { post, wayTo, lettersOf, hasInbox, installInbox, sweep } from './windows.mjs';
-import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTasks, runQueues } from './tasks.mjs';
+import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTasks, runQueues, joinBoards } from './tasks.mjs';
+import { copyOf } from './copies.mjs';
 
 export { TOKEN };
 
@@ -73,6 +74,7 @@ const NO_AGY = () => ({ error: 'The Antigravity program, agy, is not installed o
 function withTasks(state) {
   if (closed) return state; // this read was on its way when a new version took over: its queues are not ours any more
   for (const p of state.projects) for (const a of p.agents) if (a.provider === 'antigravity') sawModel(a.model);
+  joinBoards((folder) => copyOf(folder)?.main);
   for (const p of state.projects) { p.agents.forEach(markStopped); settleTasks(p.path, p.agents); runQueues(p.path, p.agents, pushTasks); p.tasks = tasksOf(p.path); }
   state.version = version; // the page reloads if it belongs to another one
   return state;
