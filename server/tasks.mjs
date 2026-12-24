@@ -15,6 +15,18 @@ const GONE_MS = 30_000;      // after this long without seeing an agent, it is t
 const clean = (s, n) => String(s ?? '').trim().slice(0, n);
 export const tasksOf = (project) => boards()[project] || [];
 
+// the board of a folder that is now known to be a working copy goes to its project. mainOf(folder): its project, or nothing
+export function joinBoards(mainOf) {
+  const all = boards();
+  let moved = false;
+  for (const from of Object.keys(all)) {
+    const to = mainOf(from);
+    if (!to || to === from) continue;
+    all[to] = [...(all[to] || []), ...all[from]]; delete all[from]; moved = true;
+  }
+  if (moved) saveState();
+}
+
 function find(project, id) { return tasksOf(project).find((t) => t.id === id); }
 
 export function addTask(project, { text, tag }) {

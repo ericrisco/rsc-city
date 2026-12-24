@@ -5,6 +5,29 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.14.0 (2026-12-24)
+
+You see who works in which copy of the project.
+
+**New**
+
+- **The working copies (git worktrees) have their place.** In each zone, the agents of one copy sit together, on a mat of their colour and
+  under a sign with the branch. The lists on both sides are grouped the same way, and the zone says how many copies there are.
+- **It looks at what they touch**, not only at the folder they were opened in. An agent opened in the main folder that writes in
+  `.worktrees/cart` sits with those of `cart`. If it changes copy, it gets up and goes to the other group.
+- It works for Claude Code, Codex and Antigravity.
+
+**Changed**
+
+- **The button to change city is easy to see again**: with names, and also inside a project and while you play. If you change while
+  playing, you go on playing in the new city. In narrow windows the counters no longer cover it.
+- A working copy in a folder next to the project is no longer another project: its agents and its cards are in the zone of the project.
+  The copies of a bare repository, which has no main folder, are still separate unless they are in its `.worktrees/`.
+
+**Good to know**
+
+- With more copies than free desks, some groups end up mixed. The colour still tells them apart.
+
 ## v0.13.1 (2026-12-24)
 
 The city, tried with the real Antigravity (`agy` 1.6.4).

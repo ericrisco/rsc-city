@@ -102,14 +102,17 @@ By hand: close the city and run `npx rsc-city@latest`. What each version brings 
 
 <p align="center"><img width="100%" alt="A project's zone up close, with its desks, bookcases and servers, and on the right the panel with the team and the buttons for the board and the brain." src="docs/assets/zone.webp" /></p>
 
-The folder an agent works in decides its zone. If the folder is inside a git repo, the whole repo counts. Worktrees in
-`.worktrees/` or `.claude/worktrees/` go to the zone of the repo they come from.
+The folder an agent works in decides its zone. If the folder is inside a git repo, the whole repo counts. Its
+worktrees too, wherever they are: they go to the zone of the repo they come from. (Not those of a bare
+repo, which has no main folder: each one is a project unless it is inside its `.worktrees/`.)
 
 - **More code, more room.** A zone grows with the square root of its lines, so a huge project does not eat the building. Big
   ones also get server racks at the back.
 - **Which lines count.** All the code in the folder, including what git ignores. Dependencies, build output and temporary files
   are skipped (`node_modules`, `.venv`, `dist`, `tmp`…), and so are nested repos and files over 512 KB.
 - **One desk per agent**, and always a free one for the next.
+- **One group of desks per working copy.** If somebody works in a git worktree, their desks have a mat of its colour and a sign with
+  the branch. What counts is the files they touch, not the folder where you opened them. If they change copy, they change desks.
 - **A subagent is one more screen** on the desk of whoever launched it. The more it launches, the bigger its wall of monitors.
 
 ### The agents: what each colour means
@@ -588,6 +591,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | **`src/`** | |
 | `main.js` | The scene, the camera and the step from statuses to animations |
 | `hq/` | The HQ: plan, furniture, court, screens and colours |
+| `copies.js` | The working copies: their colour and who sits where |
 | `crew.js` | Where each agent goes and its floating name |
 | `ui.js`, `modals.js` | Panels, chat, projects and notes |
 | `chatlog.js` | The conversation in the chat, with its steps |

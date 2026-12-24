@@ -10,6 +10,7 @@ import { execFile } from 'node:child_process';
 import { isHidden, tagOf, sessionInfo } from './state.mjs';
 import { linesOfCode } from './code.mjs';
 import { brainSummary } from './brain.mjs';
+import { copyOf, workingCopy } from './copies.mjs';
 import { asksOutside, markWaiting } from './live.mjs';
 import { ANTIGRAVITY_DIR, conversations, summaryOf, kindOf, callsOf, asClaude, asksYou, requestOf, failedStep } from './antigravity.mjs';
 
@@ -85,23 +86,38 @@ async function safeStat(p) {
 
 const rootCache = new Map();
 
-function projectRoot(cwd) {
+const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+// a folder that is not there may come back as something else: that one is not remembered
+const keepRoot = (cwd, root) => { if (fs.existsSync(cwd)) rootCache.set(cwd, root); return root; };
+// a project opened through a link keeps the name it was opened with
+function asOpened(cwd, main) {
+  for (let p = path.dirname(cwd); p !== '/' && p !== HOME && p !== path.dirname(p); p = path.dirname(p)) { try { if (fs.realpathSync(p) === main) return p; } catch { /* not there */ } }
+  return main;
+}
+export function projectRoot(cwd) {
   if (!cwd) return null;
   if (rootCache.has(cwd)) return rootCache.get(cwd);
-  let p = cwd;
-  for (const marker of ['/.worktrees/', '/.claude/worktrees/', '/.git/']) {
-    const i = p.indexOf(marker);
-    if (i > 0) p = p.slice(0, i);
-  }
-  let root = p;
-  let cur = p;
-  while (cur && cur !== '/' && cur !== HOME) {
+  const own = copyOf(cwd)?.main; // a working copy, wherever it is, belongs to its repository
+  if (own) return keepRoot(cwd, asOpened(cwd, own));
+  let root = null;
+  for (let cur = cwd; cur && cur !== '/' && cur !== HOME; cur = path.dirname(cur)) {
     if (fs.existsSync(path.join(cur, '.git'))) { root = cur; break; }
-    cur = path.dirname(cur);
   }
-  rootCache.set(cwd, root);
-  return root;
+  // no repository there any more, or one of another kind (a submodule, the copy of a bare one): the name of the folder says whose it is
+  if (!root || !isDir(path.join(root, '.git'))) {
+    let p = cwd;
+    for (const marker of ['/.worktrees/', '/.claude/worktrees/', '/.git/']) {
+      const i = p.indexOf(marker);
+      if (i > 0) p = p.slice(0, i);
+    }
+    if (!root || p !== cwd) root = p;
+  }
+  return keepRoot(cwd, root);
 }
+
+// the working copy it is in, if it is not the main one
+const lastCopy = new Map(); // session → the copy it was in
+const copyFor = (id, entries, cwd) => { const root = projectRoot(cwd), c = root ? workingCopy(entries, cwd, root, lastCopy.get(id)) : null; lastCopy.set(id, c?.id || ''); return c; };
 
 function ignoredCwd(cwd) {
   if (!cwd) return true;
@@ -262,7 +278,7 @@ async function scanClaude(now, fileCache) {
       const sessionId = f.name.replace(/\.jsonl$/, '');
       projectsActivity.push({ cwd: cached.cwd, bytes: st.size, firstTs: cached.firstTs, lastTs: st.mtimeMs });
       if (now - st.mtimeMs > RULES.showWindowMs) continue;
-      const s = claudeState(await readTail(file));
+      const tail = await readTail(file), s = claudeState(tail);
       const cwd = s.cwd || cached.cwd;
       const subagents = [];
       const subdir = path.join(full, sessionId, 'subagents');
@@ -286,7 +302,7 @@ async function scanClaude(now, fileCache) {
       }
       sessions.push({
         id: sessionId, provider: 'claude', cwd, title: s.title, prompt: clip(s.prompt, 120),
-        branch: s.branch, model: s.model, rawStatus, activity, said: s.said, pending: s.pending || subagents.length > 0,
+        branch: s.branch, copy: copyFor(sessionId, tail, cwd), model: s.model, rawStatus, activity, said: s.said, pending: s.pending || subagents.length > 0,
         startedAt: cached.firstTs, lastActivity: Math.max(st.mtimeMs, subLast), ownActivity: st.mtimeMs, subagents,
       });
     }
@@ -412,7 +428,7 @@ async function scanCodex(now, fileCache) {
     }
     projectsActivity.push({ cwd: cached.cwd, bytes: st.size, firstTs: cached.firstTs, lastTs: st.mtimeMs });
     if (now - st.mtimeMs > RULES.showWindowMs) continue;
-    const s = codexState(await readTail(file));
+    const tail = await readTail(file), s = codexState(tail);
     const id = cached.id || path.basename(file, '.jsonl').slice(-36);
     if (cached.parent) {
       // subagent: not one more agent, but a screen on its parent's desk
@@ -422,7 +438,7 @@ async function scanCodex(now, fileCache) {
     const title = s.title || cached.title;
     sessions.push({
       id, provider: 'codex', cwd: s.cwd || cached.cwd,
-      title, prompt: title, branch: '', model: s.model, rawStatus: s.status, pending: s.pending, asks: s.asks, file,
+      title, prompt: title, branch: '', copy: copyFor(id, tail, s.cwd || cached.cwd), model: s.model, rawStatus: s.status, pending: s.pending, asks: s.asks, file,
       activity: s.activity, said: s.said, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
     });
   }
@@ -510,7 +526,7 @@ async function scanAgy(now, fileCache) {
     const known = row?.folders[0] || sessionInfo(id)?.cwd || cached.cwd;
     projectsActivity.push({ cwd: known, bytes: st.size, firstTs: cached.firstTs, lastTs: st.mtimeMs });
     if (now - st.mtimeMs > RULES.showWindowMs) return;
-    const s = agyState(await readTail(file), now - st.mtimeMs), cwd = known || s.cwd;
+    const tail = await readTail(file), s = agyState(tail, now - st.mtimeMs), cwd = known || s.cwd;
     if (!known && s.cwd) cached.cwd = s.cwd;
     // its database knows that it stopped, when the log does not say so
     if (row?.killed && /^Needs your permission/.test(s.activity)) s.status = 'working';
@@ -521,7 +537,7 @@ async function scanAgy(now, fileCache) {
       return;
     }
     sessions.push({
-      id, provider: 'antigravity', cwd, title: clip(row?.title, 80) || cached.title, prompt: clip(s.prompt, 120), branch: '', model: s.model, rawStatus: s.status, pending: s.pending,
+      id, provider: 'antigravity', cwd, title: clip(row?.title, 80) || cached.title, prompt: clip(s.prompt, 120), branch: '', copy: copyFor(id, tail, cwd), model: s.model, rawStatus: s.status, pending: s.pending,
       activity: s.activity, said: s.said, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
     });
   }
@@ -583,7 +599,7 @@ export async function collect() {
     const p = touch(s.cwd);
     if (!p) continue;
     const age = now - s.lastActivity;
-    p.agents.push({ ...s, tag: tagOf(s.id), project: p.id, status: finalStatus(s.rawStatus, age, s.pending), idleMs: age });
+    p.agents.push({ ...s, branch: s.copy?.branch || s.branch, tag: tagOf(s.id), project: p.id, status: finalStatus(s.rawStatus, age, s.pending), idleMs: age });
   }
   const list = [...projects.values()].map((p) => {
     p.commits = commitsLast30d(p.path);
