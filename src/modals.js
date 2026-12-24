@@ -1,6 +1,7 @@
 // Windows over the city: talk to an agent, see every project and read a note from the brain.
 import { icon } from './icons.js';
 import { markdown } from './markdown.js';
+import { chatLog, picsLabel } from './chatlog.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { agentName } from './ui.js';
 import { tagChip, tagField, wireTagField } from './tags.js';
@@ -78,7 +79,8 @@ function demoInfo(agent) {
     meta: { model: agent.model || (agent.provider === 'codex' ? 'gpt-6.3-astra' : 'claude-opus-5-5'), mode: agent.provider === 'codex' ? 'full-auto' : 'auto' },
     messages: [
       { role: 'user', text: agent.prompt || agent.title || say('Fix the login') },
-      { role: 'tool', text: 'Reading src/auth/login.ts', count: 4 },
+      { role: 'tool', at: 1, steps: [
+        { id: 'demo-read', text: 'Reading src/auth/login.ts', state: 'ok' }, { id: 'demo-edit', text: 'Editing login.ts', state: 'ok', plus: 2, minus: 1 }, { id: 'demo-test', text: 'Terminal: npm test', state: 'ok' }] },
       { role: 'assistant', text: say('Done. I went over **{a}** and left the changes on the branch `{b}`.\n\n- Tests are green\n- You still have to check the wording of the email', { a: agent.title || say('the task'), b: agent.branch || 'main' }) },
     ],
     skills: ['frontend-design', 'code-review', 'debug', 'verify', 'ship', 'secure-coding', 'remotion-video', 'earshot'].map((name, i) => ({ name, description: say('Sample skill for the demo mode.'), source: i < 3 ? 'project' : 'user' })),
@@ -86,6 +88,12 @@ function demoInfo(agent) {
     models: DEMO_MODELS[agent.provider], modes: DEMO_MODES[agent.provider],
   };
 }
+
+const demoStep = ({ id }) => ({ asked: [], files: [], output: [], done: true, ...({
+  'demo-read': { asked: [{ kind: 'input', text: 'src/auth/login.ts' }], output: [{ text: '1\texport function login(user) {\n2\t  return session(user);\n3\t}' }] },
+  'demo-edit': { files: [{ path: 'src/auth/login.ts', hunks: [{ old: 1, new: 1, lines: [' export function login(user) {', '-  return session(user);', '+  if (!user) throw new Error("no user");', '+  return session(user);', ' }'] }] }] },
+  'demo-test': { asked: [{ kind: 'command', text: 'npm test' }], output: [{ text: '# tests 24\n# pass 24\n# fail 0' }] },
+}[id]) });
 
 export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onDeleted, onBusy, onTag, onCreated, toast } = {}) {
   // agent can be null: a new agent in the project
@@ -97,8 +105,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   let reader = null;
   let sending = false; // a message of yours is on its way
   let stamp = '', shown = ''; // how far its log had got the last time, and what is on screen
-  const kept = []; // what the log does not say and you have to go on seeing: an error, what the turn cost
-  const keep = (html, cls = '') => { kept.push({ at: Date.now(), html, cls }); bubble('sys', html, cls); };
+  const keep = (html, cls) => log.keep(html, cls); // what the log does not say and you have to go on seeing: an error, what the turn cost
   let owed = false; // its window has your message: when it answers, the voice reads it
   let rid = null; // identifies the request in progress, so it can be stopped even without a session yet
   let info = null;
@@ -163,39 +170,45 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   let tab = 'skills';
 
   // indicator while the agent works: logo, spinner and what it is doing now
-  function thinkingEl() {
-    const d = document.createElement('div');
-    d.className = 'msg thinking';
-    d.innerHTML = `<img src="${logo(provider)}" alt=""><div class="tpill">${icon('spin', { size: 14, cls: 'spin' })}<span class="t">${say('Thinking')}</span><i class="dots"><b></b><b></b><b></b></i></div>`;
-    msgs.appendChild(d);
-    msgs.scrollTop = msgs.scrollHeight;
-    return d;
+  const thinking = document.createElement('div');
+  thinking.className = 'msg thinking';
+  function think(text = say('Thinking')) {
+    if (!thinking.firstChild) thinking.innerHTML = `<img alt=""><div class="tpill">${icon('spin', { size: 16, cls: 'spin' })}<span class="t"></span><i class="dots"><b></b><b></b><b></b></i></div>`;
+    if (!thinking.firstChild.src.endsWith(logo(provider))) thinking.firstChild.src = logo(provider);
+    thinking.querySelector('.t').textContent = text;
+    return thinking;
   }
 
-  function bubble(role, text, extra = '') {
+  // one message; the steps are drawn by the log
+  function bubble({ role, text, pics, at, html, cls = '' }) {
     const d = document.createElement('div');
-    d.className = `msg ${role} ${extra}`;
-    if (role === 'tool') d.innerHTML = `${icon('tool', { size: 13 })}<span class="t">${esc(text)}</span>`;
-    else if (role === 'assistant') d.innerHTML = `<img src="${logo(provider)}" alt=""><div class="md">${markdown(text)}</div>`;
+    d.className = `msg ${role === 'cut' ? 'sys divider' : role} ${cls}`;
+    if (role === 'assistant') d.innerHTML = `<img src="${logo(provider)}" alt=""><div class="md">${markdown(text)}</div>`;
     else if (role === 'user') d.innerHTML = `<div class="md">${esc(text).replace(/\n/g, '<br>')}</div>`;
-    else d.innerHTML = text;
-    msgs.appendChild(d);
-    msgs.scrollTop = msgs.scrollHeight;
+    else if (role === 'cut') d.innerHTML = `<span>${esc(ts(text))}</span>`;
+    else d.innerHTML = html;
+    if (role === 'user' && html) d.insertAdjacentHTML('beforeend', html);
+    if (pics) showPics(d, pics, at);
     return d;
   }
-
-  function renderHistory(list) {
-    msgs.innerHTML = '';
-    if (!list.length) msgs.innerHTML = `<div class="hint">${isNew ? say('Write the first task. A new session will open in the project folder.') : say('No messages to show.')}</div>`;
-    let k = 0;
-    const upTo = (at) => { while (k < kept.length && kept[k].at < at) { bubble('sys', kept[k].html, kept[k].cls); k++; } };
-    for (const x of list) {
-      upTo(Date.parse(x.ts) || 0);
-      if (x.role === 'tool') bubble('tool', x.count > 1 ? `${ts(x.text)}  ·  ${x.count} ${say('steps')}` : ts(x.text));
-      else bubble(x.role, x.text);
-    }
-    upTo(Infinity);
+  // the pictures you sent it travel apart: they can weigh several MB
+  async function showPics(d, n, at) {
+    const p = document.createElement('div');
+    p.className = 'pics';
+    p.textContent = picsLabel(n);
+    d.append(p);
+    try {
+      const { pics } = await askStep({ at });
+      const down = log.isDown();
+      if (pics.length) p.innerHTML = pics.map((x) => `<a href="${esc(x)}" download><img src="${esc(x)}" alt="${say('Image')}"></a>`).join('');
+      for (const i of p.querySelectorAll('img')) i.addEventListener('load', () => { if (down) log.toEnd(); });
+    } catch { /* it still says how many there are */ }
   }
+
+  // of: the session of what is on screen; for a moment, a new one can be starting
+  const where = (of) => `provider=${provider}&id=${encodeURIComponent(of || sessionId)}`;
+  const askStep = async ({ id = '', at }, of) => (await api(`/api/agent/step?${where(of)}&step=${encodeURIComponent(id)}${Number.isFinite(at) ? `&at=${at}` : ''}`)).json();
+  const log = chatLog(msgs, { root: agent?.cwd || project.path, draw: bubble, step: demo ? demoStep : askStep, older: async (from, of) => (await api(`/api/agent/older?${where(of)}&before=${from}`)).json() });
 
   function renderCaps() {
     if (!info) return;
@@ -274,18 +287,27 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   }
 
   // The conversation as it is, whoever moves it: you from here, or you from its window.
+  let letters = [], lettersOn = '';
   function draw() {
-    const down = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60 || !shown, was = msgs.scrollTop;
-    renderHistory(isNew && !sessionId ? [] : info.messages || []);
-    if (demo) return;
-    for (const l of info.letters || []) {
-      const b = bubble('user', l.text, l.error ? 'unread err' : 'unread');
-      b.insertAdjacentHTML('beforeend', `<small>${l.error ? `${icon('alert', { size: 13 })} ${esc(ts(l.error))}` : `${icon('spin', { size: 13, cls: 'spin' })} ${say('On its way to the window: it reads it when it is free')}`}</small>`);
+    const first = !shown;
+    log.take(isNew && !sessionId ? { messages: [] } : info, sessionId);
+    const said = JSON.stringify(info.letters || []);
+    if (said !== lettersOn) {
+      lettersOn = said;
+      letters = (info.letters || []).map((l) => {
+        const b = bubble({ role: 'user', text: l.text, cls: l.error ? 'unread err' : 'unread' });
+        b.insertAdjacentHTML('beforeend', `<small>${l.error ? `${icon('alert', { size: 15 })} ${esc(ts(l.error))}` : `${icon('spin', { size: 15, cls: 'spin' })} ${say('On its way to the window: it reads it when it is free')}`}</small>`);
+        return b;
+      });
     }
-    if (info.running || info.status === 'working') thinkingEl().querySelector('.t').textContent = info.status === 'working' ? clipTxt(ts(info.activity), 70) : say('Still working');
-    else if (info.status === 'help' && info.asks) bubble('sys', `<span>${icon('hand', { size: 16 })} ${esc(clipTxt(ts(info.activity), 90))}. ${say('Answer it in its window.')}</span>`, 'asks');
-    msgs.scrollTop = down ? msgs.scrollHeight : was;
+    const after = [...letters], working = info.running || info.status === 'working';
+    if (demo) { /* nothing is moving */ } else if (working) after.push(think(info.status === 'working' ? clipTxt(ts(info.activity), 70) : say('Still working')));
+    else if (info.status === 'help' && info.asks) after.push(bubble({ role: 'sys', cls: 'asks', html: `<span>${icon('hand', { size: 16 })} ${esc(clipTxt(ts(info.activity), 90))}. ${say('Answer it in its window.')}</span>` }));
+    if (log.empty && !after.length) after.push(hint(isNew ? say('Write the first task. A new session will open in the project folder.') : say('No messages to show.')));
+    log.draw(after, !demo && !!working);
+    if (first) log.toEnd();
   }
+  function hint(html) { const d = document.createElement('div'); d.className = 'hint'; d.textContent = html; return d; }
   const seen = () => JSON.stringify([stamp, info.letters, info.running, info.status, ts(info.activity)]);
 
   let watching = false;
@@ -316,17 +338,16 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     if (!text || busy) return;
     input.value = '';
     stopMic();
-    if (msgs.querySelector('.hint')) msgs.innerHTML = '';
-    bubble('user', text);
     const prefs = { model: $('.model').value, mode: $('.mode').value };
     localStorage.setItem('rsc-prefs-' + provider, JSON.stringify(prefs));
     setBusy(true);
     sending = true;
     let inWindow = false, failed = false; // it went to a window of yours
-    const thinking = thinkingEl();
+    log.add({ role: 'user', text }, [think()]);
+    log.toEnd();
     let lastText = '';
     const onEvent = (ev) => {
-      if (ev.type === 'window') { inWindow = true; thinking.querySelector('.t').textContent = say('On its way to the window: it reads it when it is free'); }
+      if (ev.type === 'window') { inWindow = true; think(say('On its way to the window: it reads it when it is free')); }
       else if (ev.type === 'init') {
         if (ev.sessionId && ev.sessionId !== sessionId) {
           sessionId = ev.sessionId;
@@ -336,9 +357,9 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
         fresh = false;
         if (ev.mcps?.length && info) { info.live = ev; for (const x of info.mcps) { const s = ev.mcps.find((y) => y.name === x.name); if (s) x.status = s.status; } renderCaps(); }
         warn();
-      } else if (ev.type === 'tool') { bubble('tool', ts(ev.text)); thinking.querySelector('.t').textContent = clipTxt(ts(ev.text), 70); msgs.appendChild(thinking); msgs.scrollTop = msgs.scrollHeight; }
-      else if (ev.type === 'text') { lastText = ev.text; msgs.insertBefore(bubbleEl('assistant', ev.text), thinking); msgs.scrollTop = msgs.scrollHeight; }
-      else if (ev.type === 'error') { failed = true; (inWindow ? (h) => bubble('sys', h) : keep)(`<span class="err">${icon('alert', { size: 13 })} ${esc(ts(ev.text))}</span>`); } // from a window, the message itself carries it
+      } else if (ev.type === 'tool') log.add({ role: 'tool', id: ev.id, text: ev.text }, [think(clipTxt(ts(ev.text), 70))]);
+      else if (ev.type === 'text') { lastText = ev.text; log.add({ role: 'assistant', text: ev.text }); }
+      else if (ev.type === 'error') { failed = true; (inWindow ? (html) => log.add({ role: 'sys', html }) : keep)(`<span class="err">${icon('alert', { size: 13 })} ${esc(ts(ev.text))}</span>`); } // from a window, the message itself carries it
       else if (ev.type === 'done') { if (ev.cost != null) keep(`<span>${icon('ok', { size: 12 })} ${tn(ev.turns || 1, '{n} turn', '{n} turns')} · $${ev.cost.toFixed(3)}</span>`, 'divider'); }
     };
     try {
@@ -364,7 +385,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       if (current) keep(`<span class="err">${icon('alert', { size: 13 })} ${esc(e.message)}</span>`);
       if (!inWindow) failed = true; // if it was already on its way to the window, it goes on
     }
-    thinking.remove();
+    log.tail([]);
     reader = null;
     sending = false;
     setBusy(false);
@@ -374,15 +395,22 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     read(lastText);
   }
 
-  // what you have just seen arrive is already on screen: it is not drawn again
+  // what you have just seen arrive, now as its log tells it: with every step to open
   async function settle(unsent) {
     try {
       const next = await (await api(`/api/agent?live=1&provider=${provider}&id=${encodeURIComponent(sessionId)}&stamp=${stamp}`)).json();
       if (sending) return;
-      Object.assign(info, next); stamp = next.stamp; shown = seen();
-      if (unsent && !input.value && !info.messages?.some((x) => x.role === 'user' && x.text.trim() === unsent)) input.value = unsent; // it did not get to the agent
+      Object.assign(info, next); stamp = next.stamp;
+      draw();
+      shown = seen();
+      if (unsent && !info.messages?.some((x) => x.role === 'user' && x.text.trim() === unsent)) giveBack(unsent);
       warn();
-    } catch { if (unsent && !input.value) input.value = unsent; } // the next look will do the rest
+    } catch { if (unsent) { draw(); giveBack(unsent); } } // the next look will do the rest
+  }
+  // it did not get to the agent: back to the box or, if you are already writing another one, it stays in sight
+  function giveBack(text) {
+    if (!input.value) input.value = text;
+    else log.keep(`<small>${icon('alert', { size: 15 })} ${say('It was not sent')}</small>`, 'unread err', { role: 'user', text });
   }
 
   function read(text) {
@@ -392,8 +420,6 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       speechSynthesis.speak(u);
     }
   }
-
-  function bubbleEl(role, text) { const d = bubble(role, text); d.remove(); return d; }
 
   function setBusy(on) {
     busy = on;
@@ -480,7 +506,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   $('.clear')?.addEventListener('click', () => {
     if (busy) return;
     fresh = true;
-    bubble('sys', '<span>' + icon('clear', { size: 12 }) + ` ${say('Clean context: the next message opens a new session in the same folder. It keeps its tag. The previous one leaves the HQ.')}</span>`, 'divider');
+    log.keep('<span>' + icon('clear', { size: 12 }) + ` ${say('Clean context: the next message opens a new session in the same folder. It keeps its tag. The previous one leaves the HQ.')}</span>`, 'divider');
     warn();
     input.focus();
   });

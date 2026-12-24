@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { HOME_DIR } from './state.mjs';
 import { cleanEnv } from './env.mjs';
 import { openClaude, openCodex } from './live.mjs';
-import { send, isRunning, history, sessionFile, stampOf } from './agents.mjs';
+import { send, isRunning } from './agents.mjs';
+import { history, sessionFile, stampOf } from './history.mjs';
 
 const BOX = path.join(HOME_DIR, 'windows');
 const SPEED = Number(process.env.RSC_CITY_SPEED || 1); // the tests do not wait as long
@@ -71,7 +72,7 @@ async function look() {
     if (!list.length) continue;
     const { provider } = list[0], stamp = await stampOf(provider, id);
     if (list.some((l) => l.stamp !== stamp)) {
-      const { messages } = await history(provider, id, Infinity);
+      const { messages } = await history(provider, id, { limit: Infinity });
       forget(id, (l) => l.error && messages.some((m) => isIt(l, m))); // it did get there in the end, or you sent it again
       for (const l of list) {
         l.stamp = stamp;

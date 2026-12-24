@@ -148,6 +148,9 @@ está oculta o tienes el ratón encima.
 
 Haz clic en su nombre, en la persona o en «Hablar». Escribes y el mensaje sigue su misma conversación, en su misma carpeta.
 
+- **Es la misma conversación que en tu ventana**, desde el primer mensaje: sube y se cargan los anteriores. Cada paso se abre, con la
+  orden, lo que respondió y las líneas que cambió en cada fichero. En tu ventana, además, el texto sale letra a letra y los permisos se
+  contestan allí.
 - **Modelo y modo** se eligen debajo de la conversación. La ciudad recuerda los últimos que usaste con cada programa.
 - **Dictar y escuchar.** El micrófono escribe lo que dices, en el idioma de la pantalla, y necesita Chrome o Edge. «Voz» lee en alto las respuestas.
 - **Skills y MCPs.** A la derecha ves los que tiene. Tras el primer mensaje, también si cada MCP está conectado.
@@ -435,7 +438,7 @@ el chat.
 | :--- | :--- |
 | Proyectos | Hasta 24, con actividad en los últimos 30 días |
 | Agentes | Los que han escrito algo en los últimos 3 días |
-| Conversación | Los últimos 40 mensajes en el chat |
+| Conversación | Entera, se carga al subir. De cada paso, los primeros 100.000 caracteres y 2.000 líneas cambiadas |
 | Se ignoran | Sesiones abiertas en tu carpeta personal, en `/tmp` o en `~/.claude` y `~/.codex` |
 
 ### Qué guarda, y dónde
@@ -552,7 +555,8 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `api.mjs` | La API: estado, eventos y acciones con clave |
 | `collect.mjs` | Lee los registros y deduce proyectos, agentes y estados |
 | `gist.mjs` | Resume lo que dice un agente para las notificaciones |
-| `agents.mjs` | Lanza un agente, lo para, lo borra; su conversación, skills y MCPs |
+| `agents.mjs` | Lanza un agente, lo para, lo borra; sus skills y MCPs |
+| `history.mjs` | Su conversación, por páginas, y qué ejecutó, respondió y cambió cada paso |
 | `windows.mjs`, `inbox/` | Lleva tu mensaje a la ventana que tienes abierta, y el complemento de Claude Code |
 | `live.mjs` | Qué sesiones están abiertas y cuáles esperan tu permiso |
 | `env.mjs` | Un entorno limpio para lo que lanza |
@@ -566,6 +570,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `hq/` | La sede: plano, muebles, cancha, pantallas y colores |
 | `crew.js` | Dónde va cada agente y su nombre flotante |
 | `ui.js`, `modals.js` | Paneles, chat, proyectos y ficha de nota |
+| `chatlog.js` | La conversación del chat, con sus pasos |
 | `i18n.js`, `i18n/es.js` | El idioma y el catálogo español |
 | `markdown.js` | Pinta el texto de agentes y notas sin que pueda ejecutar nada |
 | `board.js`, `tasks.js`, `tags.js` | Tablón y etiquetas |
@@ -599,6 +604,8 @@ Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
 | `GET /api/brain?project=` | | El grafo de la wiki |
 | `GET /api/note?project=&id=` | Sí | Una nota entera |
 | `GET /api/agent?provider=&id=` | Sí | Conversación, skills y MCPs |
+| `GET /api/agent/older?provider=&id=&before=` | Sí | Los mensajes anteriores a un punto |
+| `GET /api/agent/step?provider=&id=&step=&at=` | Sí | Qué ejecutó, respondió y cambió un paso |
 | `GET /api/project/caps?project=&provider=` | Sí | Skills y MCPs para un agente nuevo |
 | `POST /api/agent/send` | Sí | Manda un mensaje; responde por líneas JSON |
 | `POST /api/inbox/install` | Sí | Instala el complemento en Claude Code |

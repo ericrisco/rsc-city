@@ -268,7 +268,7 @@ test('the plugin is installed from a folder that stays, and knows where the mess
 });
 
 test('a long log: only its end is read, and the conversation is the same', async () => {
-  const { history } = await import('../server/agents.mjs');
+  const { history } = await import('../server/history.mjs');
   const id = 'session-long', many = Array.from({ length: 60 }, (_, i) => line(i % 2 ? 'assistant' : 'user', `message ${i}`)).join('');
   fs.writeFileSync(claudeLog(id), line('user', [{ type: 'tool_result', content: 'x'.repeat(5 * 1024 * 1024) }]) + many);
   const { messages } = await history('claude', id);

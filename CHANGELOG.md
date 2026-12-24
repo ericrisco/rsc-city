@@ -5,6 +5,29 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.10.0 (2026-12-24)
+
+The chat shows the same as the window of your agent.
+
+**New**
+
+- **Each step opens.** You see the command it ran, what it answered and the lines it changed in each file, in Claude Code and in
+  Codex. The ones that failed say so before you open them, and an open step fills in by itself when it ends.
+- **The whole conversation.** Scroll up and the earlier messages load, back to the first one. Before, only the last 40 showed.
+- The pictures you sent, what the agent thought (when its program writes it down) and the points where a long conversation was summarised.
+
+**Fixed**
+
+- What you wrote in a Claude Code window while the agent was working did not show in the city.
+- A step that you had open, or a text that you had selected, was lost every time the agent moved.
+- The website still said that an open window does not get your messages. It does since v0.8.0.
+
+**Better**
+
+- The text of the chat is bigger.
+
+Two things still belong to the window: the text there appears letter by letter, and permissions are answered there.
+
 ## v0.9.0 (2026-12-24)
 
 The last notes of the brain at a glance, agents deleted in two clicks and a sky that stays where it is.

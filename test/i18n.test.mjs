@@ -107,7 +107,8 @@ test('what comes from the server goes through ts()', () => {
   assert.deepEqual(bare('if (k.error) f(); k.error && f()'), [], 'asking is not showing');
   for (const f of pages().filter((x) => !x.endsWith('demo.js'))) assert.deepEqual(bare(read(f)), [], f);
   // the chat: here `text` can be the server's or somebody's, so each place is named
-  for (const place of ['ts(ev.text))}</span>', "bubble('tool', ts(ev.text))", 'ts(o.label)', 'ts(x.text)']) assert.ok(read('src/modals.js').includes(place), place);
+  for (const place of ['ts(ev.text))}</span>', 'clipTxt(ts(ev.text)', 'ts(o.label)', 'esc(ts(text))']) assert.ok(read('src/modals.js').includes(place), place);
+  assert.ok(read('src/chatlog.js').includes('esc(ts(s.text))'), 'the steps');
   assert.ok(read('src/ui.js').includes('esc(s.nick)'), 'the name of a subagent shows next to what it does');
   for (const f of pages()) assert.doesNotMatch(read(f), /'(es|en)-[A-Z]{2}'/, `${f}: numbers, dictation and voice follow the language chosen`);
 });
@@ -178,7 +179,7 @@ test('every text of the server is in the catalog, and none is left over', () => 
     if (n?.type === 'CallExpression' && n.callee.name === 'clean') text(n.arguments[0]);
   };
   const FIELDS = ['activity', 'error', 'label', 'source', 'held'];
-  for (const f of ['agents', 'api', 'brain', 'collect', 'live', 'tasks', 'update', 'windows']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
+  for (const f of ['agents', 'api', 'brain', 'collect', 'history', 'live', 'tasks', 'update', 'windows']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
     if (n.type === 'Property' && FIELDS.includes(n.key.name)) text(n.value);
     if (n.type === 'AssignmentExpression' && FIELDS.includes(n.left.property?.name || n.left.name)) text(n.right);
     if (n.type === 'VariableDeclarator' && FIELDS.includes(n.id.name)) text(n.init);

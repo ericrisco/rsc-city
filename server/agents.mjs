@@ -1,4 +1,4 @@
-// Actions on agents: read the conversation, write to them (Claude Code or Codex),
+// Actions on agents: write to them (Claude Code or Codex),
 // see their skills and MCPs, delete them (to the trash) and open projects.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -6,12 +6,11 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn, execFile } from 'node:child_process';
 import { cleanEnv, LAUNCHED } from './env.mjs';
-import { describeTool, describeCodexCall } from './collect.mjs';
+import { describeTool } from './collect.mjs';
+import { sessionFile, forgetFile } from './history.mjs';
 import { hide, unhide, TRASH_DIR, rememberSession, sessionInfo, tagOf, setTag } from './state.mjs';
 
 const HOME = os.homedir();
-const CLAUDE_DIR = process.env.RSC_CITY_CLAUDE_DIR || path.join(HOME, '.claude', 'projects');
-const CODEX_DIR = process.env.RSC_CITY_CODEX_DIR || path.join(HOME, '.codex', 'sessions');
 
 export const MODELS = {
   claude: [
@@ -43,115 +42,6 @@ export const MODES = {
     { id: 'bypass', label: 'Bypass (no sandbox)' },
   ],
 };
-
-// ---------- find the session ----------
-const fileCache = new Map();
-export async function sessionFile(provider, id) {
-  const key = provider + ':' + id;
-  if (fileCache.has(key) && fs.existsSync(fileCache.get(key))) return fileCache.get(key);
-  let found = null;
-  if (provider === 'claude') {
-    for (const d of await fsp.readdir(CLAUDE_DIR).catch(() => [])) {
-      const f = path.join(CLAUDE_DIR, d, id + '.jsonl');
-      if (fs.existsSync(f)) { found = f; break; }
-    }
-  } else {
-    const walk = async (dir, depth) => {
-      if (found || depth > 3) return;
-      for (const e of await fsp.readdir(dir, { withFileTypes: true }).catch(() => [])) {
-        const full = path.join(dir, e.name);
-        if (e.isDirectory()) await walk(full, depth + 1);
-        else if (e.name.includes(id) && e.name.endsWith('.jsonl')) { found = full; return; }
-      }
-    };
-    await walk(CODEX_DIR, 0);
-  }
-  if (found) fileCache.set(key, found);
-  return found;
-}
-
-// ---------- conversation ----------
-const SYSTEM_TEXT = /^\s*(<(command-|local-command|system-reminder|environment_context|user_instructions|permissions|collaboration_mode|skills_instructions|task-notification|bash-|user-prompt)|# AGENTS\.md instructions)/;
-
-function textOf(content) {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content.filter((c) => ['text', 'input_text', 'output_text'].includes(c.type)).map((c) => c.text).join('\n');
-}
-
-// has anything been written since the last time?
-export async function stampOf(provider, id) {
-  const file = await sessionFile(provider, id), st = file && await fsp.stat(file).catch(() => null);
-  return st ? `${st.size}-${Math.round(st.mtimeMs)}` : '';
-}
-
-// a log can weigh hundreds of MB, and the chat reads it every time it moves: the end is enough, unless it says very little
-const END = 4 * 1024 * 1024;
-export async function history(provider, id, limit = 40) {
-  const file = await sessionFile(provider, id);
-  if (!file) return { messages: [], meta: {} };
-  const { size } = await fsp.stat(file);
-  if (size > END) {
-    const r = parseHistory(provider, (await readEnd(file, size)).split('\n').slice(1), limit);
-    if (r.messages.length >= 10) return r;
-  }
-  return parseHistory(provider, (await fsp.readFile(file, 'utf8')).split('\n'), limit);
-}
-async function readEnd(file, size) {
-  const fh = await fsp.open(file, 'r');
-  try {
-    const buf = Buffer.alloc(END);
-    const { bytesRead } = await fh.read(buf, 0, END, size - END);
-    return buf.toString('utf8', 0, bytesRead);
-  } finally { await fh.close(); }
-}
-
-function parseHistory(provider, lines, limit) {
-  const messages = [];
-  const meta = {};
-  for (const line of lines) {
-    if (!line) continue;
-    let e;
-    try { e = JSON.parse(line); } catch { continue; }
-    if (!e) continue;
-    if (provider === 'claude') {
-      if (e.cwd) meta.cwd = e.cwd;
-      if (e.permissionMode) meta.mode = e.permissionMode;
-      if (e.type === 'ai-title') meta.title = e.aiTitle;
-      if (e.type === 'assistant' && e.message?.model) meta.model = e.message.model;
-      if ((e.type === 'user' || e.type === 'assistant') && !e.isMeta && !e.isSidechain) {
-        const c = e.message?.content;
-        if (Array.isArray(c) && c.some((x) => x.type === 'tool_result')) continue;
-        const text = textOf(c).trim();
-        if (e.type === 'assistant' && Array.isArray(c)) {
-          for (const t of c.filter((x) => x.type === 'tool_use')) messages.push({ role: 'tool', text: describeTool(t.name, t.input), ts: e.timestamp });
-        }
-        if (!text || SYSTEM_TEXT.test(text)) continue;
-        messages.push({ role: e.type, text, ts: e.timestamp });
-      }
-    } else {
-      const p = e.payload || {};
-      if (e.type === 'session_meta' && p.cwd) meta.cwd = p.cwd;
-      if (e.type === 'turn_context') { if (p.cwd) meta.cwd = p.cwd; if (p.model) meta.model = p.model; if (p.sandbox_policy?.mode) meta.mode = p.sandbox_policy.mode; }
-      if (e.type === 'response_item' && p.type === 'message' && (p.role === 'user' || p.role === 'assistant')) {
-        const text = textOf(p.content).trim();
-        if (!text || SYSTEM_TEXT.test(text)) continue;
-        messages.push({ role: p.role, text, ts: e.timestamp });
-      }
-      if (e.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
-        messages.push({ role: 'tool', text: describeCodexCall(p.name, p.arguments ?? p.input), ts: e.timestamp });
-      }
-    }
-  }
-  // group consecutive tools so they do not flood the chat
-  const compact = [];
-  for (const m of messages) {
-    const last = compact.at(-1);
-    if (m.role === 'tool' && last?.role === 'tool') { last.count = (last.count || 1) + 1; last.text = m.text; }
-    else compact.push({ ...m });
-  }
-  return { messages: compact.slice(-limit), meta };
-}
 
 // ---------- skills and MCPs ----------
 function frontmatter(file) {
@@ -334,7 +224,7 @@ function translate(provider, e) {
     } else if (e.type === 'assistant') {
       for (const c of e.message?.content || []) {
         if (c.type === 'text' && c.text.trim()) out.push({ type: 'text', text: c.text });
-        if (c.type === 'tool_use') out.push({ type: 'tool', text: describeTool(c.name, c.input) });
+        if (c.type === 'tool_use') out.push({ type: 'tool', id: c.id, text: describeTool(c.name, c.input) });
       }
     } else if (e.type === 'result') {
       out.push({ type: 'done', ok: e.subtype === 'success', cost: e.total_cost_usd, turns: e.num_turns });
@@ -360,7 +250,7 @@ export async function remove(provider, id) {
     await fsp.mkdir(path.dirname(dest), { recursive: true });
     await fsp.rename(file, dest).catch(async () => { await fsp.copyFile(file, dest); await fsp.unlink(file); });
     moved = { from: file, to: dest };
-    fileCache.delete(provider + ':' + id);
+    forgetFile(provider, id);
   }
   hide(id, { reason: 'deleted', provider, file: moved });
   return moved;

@@ -3,8 +3,8 @@ import path from 'node:path';
 import { collect, knownProject } from './collect.mjs';
 import { brainGraph, noteDetail } from './brain.mjs';
 import { TOKEN, hiddenList, setTag } from './state.mjs';
-import { history, stampOf, capabilities, stop, isRunning, markStopped, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
-
+import { capabilities, stop, isRunning, markStopped, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
+import { history, detail, stampOf } from './history.mjs';
 import { version, updateInfo, updateAction } from './update.mjs';
 import { isWaiting } from './live.mjs';
 import { post, wayTo, lettersOf, hasInbox, installInbox, sweep } from './windows.mjs';
@@ -174,6 +174,16 @@ export async function handleApi(req, res) {
       if (q('live')) { json(res, 200, { ...now, ...(same ? {} : h) }); return true; }
       const caps = await capabilities(agent.provider, project.path, agent.id);
       json(res, 200, { ...h, ...caps, ...now, models: MODELS[agent.provider], modes: MODES[agent.provider], cwd: agent.cwd, project: project.path });
+      return true;
+    }
+    // the conversation further back, and what a step ran, answered and changed
+    if ((url.pathname === '/api/agent/older' || url.pathname === '/api/agent/step') && !isPost) {
+      const found = findAgent(q('provider'), q('id')), point = (k) => (/^\d{1,15}$/.test(q(k)) ? Number(q(k)) : undefined);
+      if (!found) { json(res, 404, { error: 'Agent not found' }); return true; }
+      const { provider, id } = found.agent;
+      if (url.pathname.endsWith('older')) { json(res, 200, await history(provider, id, { before: point('before') })); return true; }
+      const d = q('step') || point('at') != null ? await detail(provider, id, { step: q('step'), at: point('at') }) : null;
+      json(res, d ? 200 : 404, d || { error: 'That step is no longer in its log' });
       return true;
     }
     if (url.pathname === '/api/project/caps' && !isPost) {
