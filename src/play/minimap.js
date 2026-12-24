@@ -7,7 +7,7 @@ const S = 240, C = S / 2;
 const css = (n) => '#' + n.toString(16).padStart(6, '0');
 const _col = new THREE.Color();
 
-export function drawMinimap(g, { me, yaw, turn, city, hq, world, solids, cars, mine, peds, police, raiders, pickups, pad, area, time, fast }) {
+export function drawMinimap(g, { me, yaw, turn, city, hq, world, solids, cars, mine, peds, police, raiders, pickups, pad, giants, area, time, fast }) {
   const range = world ? 170 : 62 + Math.min(34, fast * 1.4), sc = (C - 6) / range; // it opens up with the speed
   const s = Math.sin(turn), c = Math.cos(turn);
   // forward (where the camera looks) goes up
@@ -56,6 +56,7 @@ export function drawMinimap(g, { me, yaw, turn, city, hq, world, solids, cars, m
   }
   if (hq) { const b = hq.bounds; dot((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 4.5, '#38e1ff', true); }
   if (pad) { dot(pad.x, pad.z, 7, '#0b1020', true); dot(pad.x, pad.z, 5, '#ffffff', true); } // what you can fly
+  for (const k of giants || []) { dot(k.x, k.z, 9, '#0b1020', true); dot(k.x, k.z, 7, k.color, true); }
   // you
   g.translate(C, C); g.rotate(turn - yaw + Math.PI);
   g.fillStyle = '#ff8a3d'; g.strokeStyle = '#0b1020'; g.lineWidth = 2;

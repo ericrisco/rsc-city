@@ -313,6 +313,9 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 - **Policía.** Cada fechoría suma estrellas, hasta cinco. No detiene: dispara a matar. Te rodean, buscan un tiro limpio y desde tres
   estrellas llevan fusil. Desde cuatro viene un helicóptero, menos en la villa medieval. Un cohete lo derriba. Sal de su vista y las
   estrellas se apagan una a una.
+- **Los gigantes.** Aguanta dos minutos con las cinco estrellas y el suelo tiembla. De él sale Brinehulk, un crustáceo colosal, y
+  Overtime, un robot de obra, baja en paracaídas. Pelean hasta que uno cae. Tus armas les hacen daño: si gana el que ayudaste, 3.000
+  puntos. No te quedes debajo. A tus agentes nunca los tocan.
 - **Lo que encuentras.** Munición, cohetes, vida y chalecos en las aceras. Al rato vuelven a salir. Los agentes que caen a veces dejan
   munición o un chaleco.
 - **Puntos.** Atropellar a un peatón da 100 y más cuanto más rápido vas. Robar una patrulla, 500. El helicóptero, 1.000. Los derrapes
@@ -602,6 +605,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `city.js`, `districts.js`, `life.js` | Calles, barrios y vecinos |
 | `person.js`, `people/` | Personas animadas |
 | `skate/` | El skatepark: su forma, cómo se mueve una tabla, los trucos, cómo patinan los agentes y lo que ves |
+| `giants/` | Los dos gigantes: cuándo vienen, cómo va la pelea y sus modelos |
 | `fly/` | El helipuerto: cómo se mueve un aparato en el aire, y el helicóptero, la nave, el convertiplano y el dragón |
 | `play.js`, `play/` | Modo juego: armas, conducción, policía, tráfico y bandas |
 | `world.js`, `world/` | Terreno sin fin. Lo usa el Páramo |

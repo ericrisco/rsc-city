@@ -314,6 +314,9 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 - **Police.** Every misdeed adds stars, up to five. They don't arrest: they shoot to kill. They surround you, look for a
   clear shot, and from three stars up they carry rifles. From four, a helicopter comes, except in the medieval town. One rocket
   brings it down. Get out of their sight and the stars go out one by one.
+- **The giants.** Keep the five stars for two minutes and the ground shakes. Brinehulk, a colossal crustacean, comes out of it, and
+  Overtime, a building-site robot, comes down on a parachute. They fight until one falls. Your weapons hurt them: if the one you helped
+  wins, 3,000 points. Don't stay under them. They never touch your agents.
 - **What you find.** Ammunition, rockets, health and vests on the pavements. They come back after a while. The officers that fall
   sometimes leave ammunition or a vest.
 - **Points.** Running over a pedestrian gives 100, and more the faster you go. Stealing a patrol, 500. The helicopter, 1,000. Long
@@ -604,6 +607,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `city.js`, `districts.js`, `life.js` | Streets, districts and neighbours |
 | `person.js`, `people/` | Animated people |
 | `skate/` | The skatepark: its shape, how a board moves, the tricks, how the agents skate and what you see |
+| `giants/` | The two giants: when they come, how the fight goes, and their models |
 | `fly/` | The helipad: how a craft moves in the air, and the helicopter, the ship, the tiltrotor and the dragon |
 | `play.js`, `play/` | Play mode: weapons, driving, police, traffic and gangs |
 | `world.js`, `world/` | Endless terrain. The Wasteland uses it |
