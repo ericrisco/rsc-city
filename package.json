@@ -1,17 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café and a basketball court.",
   "news": {
     "en": [
-      "What you write to an agent reaches the window you have open, in a terminal or in VS Code.",
-      "The chat shows live what the agent does in its window.",
-      "If an agent waits for your permission, it raises its hand and tells you what it wants to do."
+      "In the brain room, the last notes created on the left and the last modified on the right.",
+      "Delete an agent from the list on the left, with its bin.",
+      "The clouds stay in the sky: they no longer move with the camera."
     ],
     "es": [
-      "Lo que escribes a un agente llega a la ventana que tienes abierta, en la terminal o en VS Code.",
-      "El chat enseña en directo lo que hace el agente en su ventana.",
-      "Si un agente espera tu permiso, levanta la mano y te dice qué quiere hacer."
+      "En la sala del cerebro, las últimas notas creadas a la izquierda y las últimas modificadas a la derecha.",
+      "Borra un agente desde la lista de la izquierda, con su papelera.",
+      "Las nubes se quedan en el cielo: ya no se mueven con la cámara."
     ]
   },
   "type": "module",

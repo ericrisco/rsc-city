@@ -14,7 +14,7 @@ is at `y = 0.26` (everything placed on a lot starts from there). People measure 
 | `lights` | `{ hemi: [sky, ground, int], rim: [colour, int], sun: [colour, int], exposure }` |
 | `bloom` | `[strength, radius, threshold]` of the UnrealBloomPass (high threshold = only neon glows) |
 | `fog` | `null` or `[colour, near, far]` |
-| `backdrop()` | optional: `{ group, update(dt, zoom, halfHeight) }`, fixed to the camera (see `src/space.js`) |
+| `backdrop()` | optional: `{ group, clouds, bands, update(dt, zoom, halfHeight) }`, the sky drawn flat on a sheet of 1120 × 520. `src/sky.js` hangs it from the world: `clouds` (`{ o, v }`, v = how fast they drift) float around the city, `bands` go all along the horizon |
 | `vehicleY`, `hover`, `vehicleSpeed` | height of the vehicles, whether they float (sway and lean) and base speed |
 | `accents` | accent colours per project |
 | `ground(ctx)` | the base of the city (island, platform, terrain) and moving things in the background |

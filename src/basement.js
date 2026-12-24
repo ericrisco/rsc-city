@@ -1,6 +1,7 @@
 // Basement of an RSC project: the brain (Obsidian vault) as a holographic graph.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { lastCreated, lastModified } from './brainlists.js';
 import { at, box, cyl, mat, hash, neonFrame, SPACE } from './kit.js';
 
 export const BASEMENT_H = 4.6;
@@ -134,12 +135,15 @@ export function createBasement(W, notes = 0) {
   graphG.position.y = 0.6 + (H - 1.2) / 2;
   room.add(graphG);
   let graph = null;
+  let hovered = -1, pointed = -1; // under the mouse in the graph, or in one of the lists
   const radius = inner * 0.36;
 
   function setGraph(data) {
+    const were = new Map(graph ? graph.notes.map((n, i) => [n.id, i]) : []), old = graph; // the ones already there do not move from their place
     while (graphG.children.length) {
       const c = graphG.children.pop();
       c.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); });
+      c.geometry?.dispose(); c.material?.dispose(); c.dispose?.();
     }
     const notes = data.notes;
     const idx = new Map(notes.map((n, i) => [n.id, i]));
@@ -153,6 +157,17 @@ export function createBasement(W, notes = 0) {
       pos[i * 3] = ((h & 1023) / 1023 - 0.5) * 2;
       pos[i * 3 + 1] = (((h >> 10) & 1023) / 1023 - 0.5) * 2;
       pos[i * 3 + 2] = (((h >> 20) & 1023) / 1023 - 0.5) * 2;
+    }
+    // the ones that were there stay put; a new one starts next to one it is linked to, or somewhere inside
+    const pinned = notes.map((n) => were.has(n.id)), news = old ? pinned.filter((p) => !p).length : 0;
+    if (old) {
+      let reach = 0.1;
+      for (const [id, j] of were) if (idx.has(id)) { const i = idx.get(id); for (let k = 0; k < 3; k++) { pos[i * 3 + k] = old.pos[j * 3 + k]; reach = Math.max(reach, Math.abs(pos[i * 3 + k])); } }
+      pinned.forEach((p, i) => {
+        if (p) return;
+        const near = links.find(([a, b]) => (a === i && pinned[b]) || (b === i && pinned[a])), j = near && (near[0] === i ? near[1] : near[0]);
+        for (let k = 0; k < 3; k++) pos[i * 3 + k] = near ? pos[j * 3 + k] + pos[i * 3 + k] * reach * 0.08 : pos[i * 3 + k] * reach * 0.5;
+      });
     }
     const geo = new THREE.IcosahedronGeometry(1, 1);
     const nodes = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ toneMapped: false }), N);
@@ -185,14 +200,15 @@ export function createBasement(W, notes = 0) {
       graphG.add(o);
       return [i, o];
     });
-    graph = { notes, links, N, pos, vel, nodes, lines, linePos, sizes, tags, iter: 0, scale: 1, folders };
+    graph = { notes, links, N, pos, vel, nodes, lines, linePos, sizes, tags, iter: !old ? 0 : news ? Math.min(old.iter, 300) : old.iter, pinned: old && old.iter >= 300 ? pinned : null, scale: old?.scale ?? 1, folders };
+    // what you were pointing at goes on being it
+    [hovered, pointed] = [hovered, pointed].map((i) => (i >= 0 && old ? idx.get(old.notes[i].id) ?? -1 : -1));
   }
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const v = new THREE.Vector3();
   const sc = new THREE.Vector3();
-  let hovered = -1;
 
   // one step of the force simulation (repulsion + springs + gravity to the centre)
   function step() {
@@ -218,7 +234,7 @@ export function createBasement(W, notes = 0) {
       vel[a * 3] += dx * f; vel[a * 3 + 1] += dy * f; vel[a * 3 + 2] += dz * f;
       vel[b * 3] -= dx * f; vel[b * 3 + 1] -= dy * f; vel[b * 3 + 2] -= dz * f;
     }
-    for (let i = 0; i < N * 3; i++) pos[i] += vel[i];
+    for (let i = 0; i < N * 3; i++) if (!graph.pinned?.[Math.floor(i / 3)]) pos[i] += vel[i];
     graph.iter++;
   }
 
@@ -238,7 +254,7 @@ export function createBasement(W, notes = 0) {
     for (let i = 0; i < N; i++) {
       v.set(pos[i * 3] * S, pos[i * 3 + 1] * SY, pos[i * 3 + 2] * S);
       const fresh = now - graph.notes[i].mtime < DAY;
-      const r = sizes[i] * (i === hovered ? 2.2 : 1) * (fresh ? 1.3 + Math.sin(t * 5 + i) * 0.3 : 1);
+      const r = sizes[i] * (i === hovered ? 2.2 : i === pointed ? 3.2 : 1) * (fresh ? 1.3 + Math.sin(t * 5 + i) * 0.3 : 1);
       m4.compose(v, q, sc.set(r, r, r));
       nodes.setMatrixAt(i, m4);
     }
@@ -253,8 +269,9 @@ export function createBasement(W, notes = 0) {
     for (const [i, o] of tags) o.position.set(pos[i * 3] * S, pos[i * 3 + 1] * SY + sizes[i], pos[i * 3 + 2] * S);
   }
 
+  const noteOf = (i) => ({ ...graph.notes[i], links: graph.links.filter(([a, b]) => a === i || b === i).length });
   const basement = {
-    group, walls, sideWalls, inner, H, hasGraph: () => !!graph,
+    group, walls, sideWalls, inner, H, hasGraph: () => !!graph, places: () => new Map(graph.notes.map((n, i) => [n.id, [...graph.pos.slice(i * 3, i * 3 + 3)]])), pointed: () => graph?.notes[pointed]?.id,
     setGraph,
     setCut(frontKeys, a) {
       for (const [k, w] of Object.entries(walls)) w.scale.y = frontKeys.includes(k) ? 1 - a * 0.8 : 1;
@@ -270,19 +287,24 @@ export function createBasement(W, notes = 0) {
       graphG.rotation.y += dt * 0.12;
       draw(t);
     },
+    // the note you point at in a list grows, so you see where it is
+    point(id) {
+      pointed = graph ? graph.notes.findIndex((n) => n.id === id) : -1;
+      return pointed >= 0 ? noteOf(pointed) : null;
+    },
     // note under the mouse
     pick(raycaster) {
       if (!graph) return null;
       const hits = raycaster.intersectObject(graph.nodes);
       const i = hits.length ? hits[0].instanceId : -1;
       hovered = i;
-      return i >= 0 ? { ...graph.notes[i], links: graph.links.filter(([a, b]) => a === i || b === i).length } : null;
+      return i >= 0 ? noteOf(i) : null;
     },
     stats() {
       if (!graph) return null;
       const fresh = graph.notes.filter((n) => Date.now() - n.mtime < DAY).length;
-      const top = graph.notes.map((n, i) => [n.degree, i]).sort((a, b) => b[0] - a[0]).slice(0, 6).map(([d, i]) => ({ title: graph.notes[i].title, degree: d }));
-      return { notes: graph.N, links: graph.links.length, folders: graph.folders.filter(Boolean).length, fresh, top };
+      const top = graph.notes.map((n, i) => [n.degree, i]).sort((a, b) => b[0] - a[0]).slice(0, 6).map(([d, i]) => ({ id: graph.notes[i].id, title: graph.notes[i].title, degree: d }));
+      return { created: lastCreated(graph.notes), modified: lastModified(graph.notes), notes: graph.N, links: graph.links.length, folders: graph.folders.filter(Boolean).length, fresh, top };
     },
     dispose() {
       group.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); });

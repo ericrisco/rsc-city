@@ -38,13 +38,12 @@ function createMarsSky() {
     const s = 160 + r() * 260;
     sp.scale.set(s, s * 0.35, 1);
     group.add(sp);
-    clouds.push({ sp, v: 3 + r() * 5 });
+    clouds.push({ o: sp, v: 3 + r() * 5 });
   }
   return {
-    group,
+    group, clouds,
     update(dt, zoom, halfHeight = 260) {
       group.scale.setScalar(halfHeight / 260 / zoom);
-      for (const c of clouds) { c.sp.position.x += c.v * dt; if (c.sp.position.x > 620) c.sp.position.x = -620; }
     },
   };
 }

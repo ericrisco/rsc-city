@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { T, THEMES, setTheme } from './theme.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { hangSky } from './sky.js';
 import { createCity } from './city.js';
 import { createHQ, FRONT, FLOOR_Y } from './hq/index.js';
 import { layoutHQ, planOf, layoutKey, campusCells } from './hq/layout.js';
@@ -56,11 +57,11 @@ const scene = new THREE.Scene();
 let viewSize = 90;
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 6000);
 scene.add(camera);
-// space background fixed to the camera: stars, nebulae and planet
-const backdrop = T.backdrop ? T.backdrop() : { group: new THREE.Group(), update() {} };
+// the sky of the style
+const backdrop = hangSky(T.backdrop ? T.backdrop() : { group: new THREE.Group(), update() {} }, scene);
 document.body.style.setProperty('background', T.css, 'important');
 document.body.dataset.style = T.id;
-camera.add(backdrop.group);
+backdrop.above(camera);
 
 // bloom: everything neon glows
 const composer = new EffectComposer(renderer);
@@ -179,6 +180,9 @@ const ui = createUI({
   onHover: (agentId, on) => highlight(agentId, on),
   onBrain: () => enterBasement(),
   onLeaveBrain: () => exitBasement(),
+  onDelete: async (id) => { const f = findAgent(id); if (f && await deleteAgent(f.agent)) refreshView(); },
+  onNote: (id) => openNoteModal(currentProject(), id, { demo: DEMO, graph: zones.get(openId)?.graphData }),
+  onPointNote: (id) => { const note = zones.get(openId)?.basement?.point(id); if (note) { hoveredNote = note; renderBrainPanel(); } },
   onProjects: () => showProjects(),
   onAgent: (id) => openAgent(id),
   onSummon: (id) => summon(id, true),
@@ -389,6 +393,11 @@ async function confirmDelete(agent) {
   const name = agentName(agent.id);
   const yes = await kill.confirmKill({ name, prompt: agent.prompt || agent.title || '', working: agent.status === 'working' });
   if (!yes) { ui.toast(say('{name} is back from the dead', { name }), 'done'); return false; }
+  return deleteAgent(agent);
+}
+// you have already said yes. Returns whether it is gone
+async function deleteAgent(agent) {
+  const name = agentName(agent.id);
   try {
     let trash = null;
     if (!DEMO) trash = (await (await api('/api/agent/delete', { provider: agent.provider || 'claude', id: agent.id })).json()).trash;
@@ -719,18 +728,28 @@ function renderBrainPanel() {
 }
 
 async function loadGraph(entry, project) {
-  if (entry.basement.hasGraph()) return;
+  const { basement } = entry;
   let data;
-  if (DEMO) data = demoBrain(project);
+  if (DEMO) data = entry.graphData || demoBrain(project);
   else {
-    const res = await fetch(`/api/brain?project=${encodeURIComponent(project.path)}`);
-    if (!res.ok) return;
-    data = await res.json();
+    const res = await fetch(`/api/brain?project=${encodeURIComponent(project.path)}`).catch(() => null);
+    if (!res?.ok) return;
+    data = await res.json().catch(() => null);
+    if (!data) return;
   }
-  entry.basement.setGraph(data);
+  if (entry.basement !== basement) return; // it was rebuilt meanwhile
+  const print = JSON.stringify([data.notes.map((n) => [n.id, n.title, n.mtime, n.created]), data.links]);
+  if (print === entry.brainPrint && basement.hasGraph()) return;
+  entry.brainPrint = print;
+  basement.setGraph(data);
   entry.graphData = data;
-  renderBrainPanel();
+  if (underground && zones.get(openId) === entry) renderBrainPanel();
 }
+// while you are down there, the notes the agents write appear by themselves
+setInterval(() => {
+  const entry = zones.get(openId), project = currentProject();
+  if (underground && !DEMO && !document.hidden && entry?.basement && project) loadGraph(entry, project);
+}, 10_000);
 
 function enterBasement() {
   if (!zones.get(openId) || !currentProject()?.brain || underground) return;
@@ -740,14 +759,14 @@ function enterBasement() {
     ensureBasement(entry, project);
     underground = true;
     document.body.classList.add('underground');
-    city.group.visible = false;
+    city.group.visible = backdrop.around.visible = false;
     hq.group.visible = false;
     entry.basement.group.visible = true;
     entry.basement.setCut(FRONT[azIndex], 1);
     controls.target.set(entry.zone.x, 0.26 - entry.basement.H * 0.55, entry.zone.z);
     camera.zoom = Math.min(controls.maxZoom, viewSize / (entry.basement.inner * 1.35));
     const pxToWorld = viewSize / camera.zoom / innerHeight;
-    controls.target.addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), (innerWidth > 900 ? 190 : 0) * pxToWorld);
+    controls.target.addScaledVector(new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), (innerWidth > 1100 ? 20 : innerWidth > 900 ? 190 : 0) * pxToWorld);
     camera.updateProjectionMatrix();
     placeCamera();
     renderBrainPanel();
@@ -762,7 +781,7 @@ function exitBasement(then) {
     underground = false;
     hoveredNote = null;
     document.body.classList.remove('underground');
-    city.group.visible = true;
+    city.group.visible = backdrop.around.visible = true;
     hq.group.visible = true;
     if (entry?.basement) entry.basement.group.visible = false;
     if (openId && !then) enterZone(openId);
@@ -776,11 +795,13 @@ function demoBrain(project) {
   const folders = ['product', 'decisions', 'architecture', 'customers', 'research'];
   const words = [say('Payments'), 'Onboarding', 'API', say('Invoices'), 'Roadmap', 'Stripe', say('Security'), 'Postgres', say('Pricing'), say('Support'), say('Metrics'), 'Login', 'Emails', 'Deploy', 'Tests'];
   const r = rng(hash(project.id));
+  const DAYS = 86400000;
   const notes = Array.from({ length: 160 }, (_, i) => ({
     id: 'n' + i, title: `${words[i % words.length]} ${Math.floor(i / words.length) + 1}`,
-    folder: folders[Math.floor(r() * folders.length)], mtime: Date.now() - r() * 20 * 86400000,
+    folder: folders[Math.floor(r() * folders.length)], mtime: Date.now() - r() * 20 * DAYS,
     excerpt: say("Sample note from the project's brain: decisions, lessons and context the agents read before working."), degree: 0,
   }));
+  for (const n of notes) n.created = r() < 0.3 ? n.mtime : n.mtime - r() * 30 * DAYS;
   const links = [];
   for (let i = 1; i < notes.length; i++) {
     links.push(['n' + i, 'n' + Math.floor(r() * Math.min(i, 12))]);
@@ -956,7 +977,7 @@ function frame() {
     crew.updateLabels(dt, { camera: play?.active ? play.camera : camera, open: play?.active ? null : openId, hidden: underground || !!play?.away, eye: play?.active ? play.camera.position : null, hover: hoverId, tags: !!play?.active || !!openId || camera.zoom > 1.45, signs: signTags });
   }
   if (underground) zones.get(openId)?.basement?.update(dt, t);
-  if (!play?.active) backdrop.update(dt, camera.zoom, viewSize / 2);
+  if (!play?.active) backdrop.update(dt, camera.zoom, viewSize / 2, city?.size);
   whip.update(dt);
   kill.update(dt);
   const whipShow = !!hq && !underground && !play?.active;

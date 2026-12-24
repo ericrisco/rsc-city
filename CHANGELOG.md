@@ -5,6 +5,24 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.9.0 (2026-12-24)
+
+The last notes of the brain at a glance, agents deleted in two clicks and a sky that stays where it is.
+
+**New**
+
+- **In the brain room, the last notes created are on the left and the last ones modified on the right.** Point at one to see where it is
+  in the graph, click to open it. What the agents write while you are there comes in by itself.
+- **Delete an agent from the list on the left**, with the bin that shows when you point at it. It asks in the same row, and its session
+  goes to the trash.
+
+**Better**
+
+- **The clouds no longer move with the camera.** In the street, the sky is a dome: if you turn, the clouds, the stars and the sun stay in
+  their place. From above, the clouds float around the city.
+- The text of the agents in the list on the left is bigger.
+- A brain with more than 700 notes shows the ones touched last, and not the first ones by name.
+
 ## v0.8.0 (2026-12-23)
 
 What you write in the city reaches the window you have open.
