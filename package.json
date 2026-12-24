@@ -1,17 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "You see which agents work in another copy of the project: their desks are together, with a colour and the name of the branch.",
-      "If an agent changes copy, it gets up and goes to the other group.",
-      "The button to change city has its names back, and is always there: also inside a project and while you play."
+      "Hold the five stars for two minutes and two giants come to fight in your city: Brinehulk, a colossal crustacean, and Overtime, a building-site robot.",
+      "You can help one of them with your weapons. If your side wins, you get 3,000 points.",
+      "Do not stay under them. Your agents are safe: the giants never touch them."
     ],
     "es": [
-      "Ves qué agentes trabajan en otra copia del proyecto: tienen sus mesas juntas, con un color y el nombre de la rama.",
-      "Si un agente cambia de copia, se levanta y se va con el otro grupo.",
-      "El botón para cambiar de ciudad vuelve a tener nombres y está siempre a mano: también dentro de un proyecto y mientras juegas."
+      "Aguanta dos minutos con las cinco estrellas y dos gigantes vienen a pelearse a tu ciudad: Brinehulk, un crustáceo colosal, y Overtime, un robot de obra.",
+      "Puedes ayudar a uno con tus armas. Si gana el tuyo, te llevas 3.000 puntos.",
+      "No te quedes debajo. Tus agentes están a salvo: los gigantes nunca los tocan."
     ]
   },
   "type": "module",

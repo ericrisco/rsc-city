@@ -38,7 +38,10 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, rayClea
 
   const flatSeen = (from, to) => Math.hypot(from.x - to.x, from.z - to.z) < SIGHT && rayClear(_a.set(from.x, from.y + 1.5, from.z), _b.set(to.x, to.y + 1.2, to.z));
 
+  let silent = false; // somebody else's explosions are neither your points nor your crime
+  function quietly(fn) { const was = silent; silent = true; try { return fn(); } finally { silent = was; } } // one can happen inside another
   function addHeat(n) {
+    if (silent) return;
     const was = wanted.stars;
     if (wanted.add(n)) sound.blip(520, 1040, 0.25, 'square', 0.18);
     if (!was && wanted.stars) { const tg = getTarget(); known.copy(tg.pos); knownSet = true; }
@@ -438,7 +441,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, rayClea
 
   for (let i = 0; i < BEAT; i++) addBeat();
   return {
-    addHeat, update, runOver, slash, dispose, clear, damageUnit, hurtCop, take, throwOut, store,
+    addHeat, quietly, update, runOver, slash, dispose, clear, damageUnit, hurtCop, take, throwOut, store,
     get stars() { return wanted.stars; }, get units() { return units; }, get cops() { return cops; },
     get heli() { return heli && !heli.gone && !heli.falling ? heli : null; },
     get known() { return knownSet ? known : null; },

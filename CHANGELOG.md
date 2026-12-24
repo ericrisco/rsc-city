@@ -5,6 +5,25 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.15.0 (2026-12-24)
+
+Two giants fight in your city.
+
+**New**
+
+- **Brinehulk against Overtime.** Keep the five stars for two minutes and the ground starts to shake. Brinehulk, a crustacean as tall as a
+  tower, comes out of the ground. Overtime, a robot from the building site, comes down on a parachute. They fight until one of them falls.
+- **Each one fights its own way.** Brinehulk pinches, slams, charges and throws salt water. Overtime has a digger bucket, a wrecking ball
+  on a chain, a stomp and hot steam.
+- **You can take sides.** Your bullets and rockets hurt them. If the one you helped wins, you get 3,000 points.
+- Their life is at the top of the screen and they are on the map.
+
+**Good to know**
+
+- Their steps and their blows hurt you, and wreck cars. Those explosions give you no points and no stars.
+- They never touch your agents.
+- They do not come to the Wasteland: there is no police there. If you lose a star before they arrive, the count waits.
+
 ## v0.14.0 (2026-12-24)
 
 You see who works in which copy of the project.

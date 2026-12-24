@@ -27,6 +27,7 @@ import { createPeople } from './play/people.js';
 import { createPickups } from './play/pickups.js';
 import { createPolice } from './play/police.js';
 import { createRaiders, GANGS } from './play/raiders.js';
+import { createGiants } from './play/giants.js';
 import { char } from './play/scrap.js';
 import { createSkate } from './play/skate.js';
 import { createSkids } from './play/skids.js';
@@ -63,7 +64,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let hud = null, sound = null, effects = null, arsenal = null, katana = null;
   let hoops = null, cafe = null, skate = null, fly = null; // you on the court · at a table of the café · on the skatepark · in the air
   // …and once per world
-  let solids = null, weapons = null, police = null, raiders = null, people = null, traffic = null, pickups = null, skids = null;
+  let solids = null, weapons = null, police = null, raiders = null, giants = null, people = null, traffic = null, pickups = null, skids = null;
+  let foreign = false, byItself = false, felled = false, squashedAt = -10; // an explosion of the giants is going on: it is not yours · when they last hit you · felled: they brought your craft down
   const wrecks = [], parked = []; // vehicles that have blown up · the ones you have left somewhere
   let lastGang = -1, lastGangAt = -10, gangsAt = -1; // who hit you last
 
@@ -97,6 +99,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let bannerUntil = 0;
   function banner(html, seconds = 2.6) { hud.banner(html); bannerUntil = time + seconds; }
   function addScore(pts, pos, label) {
+    if (foreign) return;
     combo = comboT > 0 ? Math.min(8, combo + 1) : 1;
     comboT = 4;
     const gain = pts * combo;
@@ -179,13 +182,18 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     root.scale.setScalar(SIZE); root.position.copy(player.pos); root.rotation.set(0, view.yaw + Math.PI, 0);
     const count = Math.round(Math.min(70, 26 + city.n * 4) * (gangsOn() ? 0.35 : 1)); // few civilians are left in the Wasteland
     people = createPeople({ scene, r, city, count, groundY, collide: solids.collide, burst: effects.burst, getYou: () => (player ? me() : null), hidden: (p) => !onScreen(p) });
-    const share = { scene, T, r, getCity: () => city, collide: solids.collide, burst: effects.burst, addScore, floatText: effects.text, explode: (...a) => weapons?.explode(...a), smoke: (...a) => weapons?.smoke(...a), carY };
+    const share = { scene, T, r, getCity: () => city, collide: solids.collide, burst: effects.burst, addScore, floatText: effects.text, explode: bang, smoke: (...a) => weapons?.smoke(...a), carY };
     const target = () => ({ pos: me(), carPos: riding() ? me() : undefined, inCar: riding(), mesh: car?.mesh, vel: fly.on ? fly.vel : drive?.vel || player.vel, speed: fly.on ? fly.vel.length() : drive ? drive.vel.length() : 0 });
     police = gangsOn() ? null : createPolice({ ...share, sound, getTarget: target, rayClear: solids.rayClear, roofAt: solids.roofAt, groundY, fire: enemyFire, onDrop: (p, kind) => pickups?.drop(p, kind) });
     // gangs: in the Wasteland (or with ?raiders=1); there is no police there
     raiders = gangsOn() ? createRaiders({
       ...share, sfx, getWorld: () => world, getTarget: target, getTraffic: () => city.cars, sparks: effects.sparks, footY: groundY, blocked, rayWalls: solids.rayWalls,
       hitPlayer: gangHitsPlayer, onLoot: takeLoot, runOverPeds: gangRunsOverPeds, gates: realm?.gates, // the gates of the fort
+    }) : null;
+    // the two giants: they come when the police cannot do any more
+    giants = police ? createGiants({
+      scene, r, hud, sound, effects, hint, banner, shake, groundY, boom: foreignBlast, crush, reward: addScore, getYou: me, getCity: () => city, getHQ: hqNow, getBoxes: () => solids.list,
+      smoke: (...a) => weapons?.smoke(...a),
     }) : null;
     pickups = createPickups({ scene, r, spots: goodsAt(), groundY, onTake: takeGoods });
     if (city.lookAhead) {
@@ -228,6 +236,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     parked.length = 0;
     police?.dispose(); police = null;
     raiders?.dispose(); raiders = null;
+    giants?.dispose(); giants = null;
     pickups?.dispose(); pickups = null;
     people?.dispose(); people = null;
     skids?.dispose(); skids = null;
@@ -501,7 +510,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // ---------- what a shot, a blow or a vehicle does to the others ----------
   // a real agent has fallen: no points and no police, only the question
   function agentDown(a) {
-    if (!agents.kill(a)) return false;
+    if (foreign || !agents.kill(a)) return false; // the giants never kill an agent of yours, whatever the way
     effects.burst(a.person.root.position, 14);
     hud.flash('rgba(255, 80, 80, .25)');
     return true;
@@ -526,7 +535,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     c.panic = 6;
     if (c.crew > 0) police?.addHeat(12);
     if (c.hp > 0) return false;
-    weapons.explode(c.mesh.position.clone().setY(c.mesh.position.y + 0.6), 5, 0.7);
+    bang(c.mesh.position.clone().setY(c.mesh.position.y + 0.6), 5, 0.7);
     return true;
   }
   function wreckCar(c, vel, mine = true) {
@@ -585,17 +594,34 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       for (const u of raiders.cars) if (!u.wreck) metal(u.mesh, true, (dir, dmg) => raiders.damageCar(u, dmg * 0.5, dir, 'player'));
     }
     for (const c of city.cars) if (c !== car) metal(c.mesh, false, (dir, dmg) => hurtTraffic(c, dmg * 0.5));
+    { const g = giants?.ray((p, rad) => raySphere(o, d, p.x, p.y, p.z, rad, best)); if (g) { best = g.d; hit = { kind: 'metal', foe: true, apply: (dir, dmg = 40) => { giants.shot(g.id, dmg); hud.hit(false); } }; } }
     if (hit) hit.dist = best;
     return hit;
   }
   const onScreen = (p) => { _x.copy(p).setY(p.y + 1).project(cam); return _x.z < 1 && Math.abs(_x.x) < 1.05 && Math.abs(_x.y) < 1.05; };
 
   // the wave of an explosion: everything it reaches flies off; what is behind a wall does not
-  function blast(p, R, power) {
+  // something that blows up by itself: only what you fire counts against the giants
+  function bang(...a) { const was = byItself; byItself = true; try { weapons?.explode(...a); } finally { byItself = was; } }
+  // what the giants cause, and whatever it sets off: no points, no stars, and never an agent of yours
+  function foreignly(fn) { const was = foreign; foreign = true; try { return police ? police.quietly(fn) : fn(); } finally { foreign = was; } }
+  function foreignBlast(p, R, power) { foreignly(() => weapons?.explode(p, R, power)); }
+  // a foot, or a body, of tens of tonnes
+  function crush(p, R, dmg) {
+    foreignly(() => {
+      for (const c of [...city.cars]) if (c !== car && !c.wrecked && Math.hypot(c.mesh.position.x - p.x, c.mesh.position.z - p.z) < R * 0.6) wreckCar(c, new THREE.Vector3(), false);
+      const q = me(), d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (dead || time < safeT || d > R || q.y - p.y > 9 || indoors()) return;
+      squashedAt = time;
+      if (fly.on) hurtFlying(dmg, p); else if (car) hurtCar(dmg * 1.3, p); else { hurt(dmg, p); if (!dead) { _v.set(q.x - p.x, 0, q.z - p.z).normalize().multiplyScalar(11); player.vel.x += _v.x; player.vel.z += _v.z; player.vel.y = 7; player.onGround = false; } }
+    });
+  }
+  function blast(p, R, power) { wave(p, R, power); if (!foreign && !byItself) giants?.blast(p, R, power); }
+  function wave(p, R, power) {
     const at = _w.copy(p).setY(Math.max(p.y, groundY(p.x, p.z) + 0.7)).clone();
     const reach = (q) => { const d = q.distanceTo(p); return d < R && solids.rayClear(at, _c.set(q.x, q.y + 1.1, q.z)) ? 1 - d / R : 0; };
     const push = (q, k) => new THREE.Vector3(q.x - p.x, 0, q.z - p.z).normalize().multiplyScalar(5 + 11 * k).setY(6 + 9 * k);
-    const npc = !!raiders?.npcBlast; // a gang caused it: they are not your points
+    const npc = foreign || !!raiders?.npcBlast; // the giants or a gang caused it: they are not your points
     let kills = 0;
     for (const x of people.list) if (x.state === 'walk') { const q = x.person.root.position, k = reach(q); if (k && launchPed(x, push(q, k), npc ? 0 : 150, say('EXPLOSION'))) kills++; }
     for (const a of agents.targets) if (!a.person.dead && reach(a.person.root.position)) agentDown(a);
@@ -620,7 +646,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (time < safeT) return;
     const k = riding() ? Math.max(0, 1 - me().distanceTo(p) / R) : reach(me());
     if (!k) return;
-    if (npc && raiders.creditGang >= 0) { lastGang = raiders.creditGang; lastGangAt = time; }
+    if (foreign) squashedAt = time;
+    if (npc && raiders?.creditGang >= 0) { lastGang = raiders.creditGang; lastGangAt = time; }
     if (fly.on) hurtFlying(75 * k * power, p); else if (car) hurtCar(75 * k * power, p); else { hurt(85 * k * power, p); if (!dead) { _v.set(me().x - p.x, 0, me().z - p.z).normalize().multiplyScalar(9 * k); player.vel.x += _v.x; player.vel.z += _v.z; player.vel.y = 6 * k; player.onGround = false; } }
   }
 
@@ -671,7 +698,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     leaveCar();
     safeT = time + 0.4; // the wave of your own vehicle is already in the blow below
     wreckCar(c, new THREE.Vector3(0, 0, 0), false);
-    weapons.explode(at.setY(at.y + 0.6), 5, 0.8);
+    bang(at.setY(at.y + 0.6), 5, 0.8);
     player.vel.y = 6; player.onGround = false;
     hurt(45, at);
   }
@@ -684,9 +711,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     const lost = Math.round(score * 0.2);
     score -= lost; combo = 1; comboT = 0;
     hud.score(score, best); hud.dead(true);
-    const byCops = police?.stars > 0, gang = raiders && lastGang >= 0 && time - lastGangAt < 4 ? GANGS[lastGang] : null;
+    const flat = time - squashedAt < 1.5, byCops = !flat && police?.stars > 0, gang = raiders && lastGang >= 0 && time - lastGangAt < 4 ? GANGS[lastGang] : null;
     if (gang) banner(`<b class="ko">${say('WIPED OUT')}</b><small>${say('Hunted down by the gang {gang}', { gang: `<span style="color:${gang.css}">${gang.name}</span>` })} · −${say('{n} points', { n: num(lost) })}</small>`, 3);
-    else banner(`<b class="ko">${byCops ? say('SHOT DOWN') : 'K.O.'}</b><small>${byCops ? `${say('The police do not arrest: they shoot ·')} ` : ''}−${say('{n} points', { n: num(lost) })}</small>`, 3);
+    else banner(`<b class="ko">${flat ? say('SQUASHED') : byCops ? say('SHOT DOWN') : 'K.O.'}</b><small>${byCops ? `${say('The police do not arrest: they shoot ·')} ` : ''}−${say('{n} points', { n: num(lost) })}</small>`, 3);
     player.person.die?.();
     grab(false);
     raiders?.playerDied();
@@ -810,7 +837,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     letGo(); player.vel.set(0, 0, 0); player.onGround = true;
     player.person.moveYaw = null; player.person.aiming = false;
     grab(false); talkTo = boardBy = place = null;
-    fly.enter(weapons); hint('');
+    fly.enter(weapons); hint(''); felled = false;
     Object.assign(view, { yaw: fly.flight.yaw + Math.PI, pitch: 0.24, touched: -10 });
   }
   // off it, on your feet: next to it, on the side where there is room
@@ -830,15 +857,17 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     lastHurt = time;
     if (from) hud.hurt(sideOf(from), n);
     if (!fly.hurt(n)) return;
-    letGo(); shake(0.8);
-    weapons.explode(fly.pos.clone().setY(fly.pos.y + 1.6), 4, 0.5);
+    letGo(); shake(0.8); felled = foreign;
+    bang(fly.pos.clone().setY(fly.pos.y + 1.6), 4, 0.5);
     banner(`<b class="ko">${say('GOING DOWN')}</b>`, 2.2);
   }
   // it has hit the ground
   function crashDown() {
     const at = fly.pos.clone();
     getOff(); fly.wreck();
-    weapons.explode(at.setY(at.y + 0.8), 9, 1.2);
+    const boom = () => bang(at.setY(at.y + 0.8), 9, 1.2);
+    if (felled) { squashedAt = time; foreignly(boom); } else boom(); // it lands a while after the blow, and it is still theirs
+    felled = false;
     if (!dead) hurt(400, at);
   }
   const _ram = { vel: new THREE.Vector3() };
@@ -852,8 +881,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (now.crash && crashCd <= 0) { crashCd = 0.3; sound.crash(Math.min(0.8, now.crash / 26)); shake(Math.min(0.9, now.crash / 26)); effects.impact(_c.copy(fly.pos).setY(fly.pos.y + 1.5), 'metal'); hurtFlying((now.crash - 6) * 3.2); }
     // near the ground it takes with it whoever is in front
     if (!f.landed && f.height < 1.7 && !f.onRoof) {
-      _ram.vel.copy(fly.vel); runOver(fly.craft.g, _ram, f.speed);
-      if (police && f.speed > 3) police.runOver(fly.craft.g, _ram.vel, f.speed);
+      const sweep = () => { _ram.vel.copy(fly.vel); runOver(fly.craft.g, _ram, f.speed); if (police && f.speed > 3) police.runOver(fly.craft.g, _ram.vel, f.speed); };
+      if (felled && fly.falling) foreignly(sweep); else sweep(); // you are not flying it any more: they brought it down
       if (!fly.on) return;
       for (const c of city.cars) { const h = !c.wrecked && Math.abs(c.mesh.position.x - fly.pos.x) < 7 && overlap(fly.craft.g, c.mesh); if (h) { c.stunned = Math.max(c.stunned || 0, 1.2); c.shove = { x: h.x * 5, z: h.z * 5 }; } }
     }
@@ -1239,6 +1268,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     pickups.update(dt, me(), fly.on ? (fly.flight.height < 2.5 ? 2.4 : 0) : car ? 2.4 : 1.3);
     const hunt = police?.update(dt, { mySiren: sirenOn });
     if (!active) return;
+    giants?.update(dt, t, police?.stars || 0);
     if (raiders) {
       raiders.update(dt, { dead });
       if (time - gangsAt > 0.2) {
@@ -1279,7 +1309,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (hintUntil && time > hintUntil) hint('');
     if (foldAt && time > foldAt) { foldAt = 0; hud.foldKeys(); } // they are there the first times; then, with Tab
     hud.tick(dt);
-    drawMinimap(hud.mini, { me: me(), yaw: fly.on ? fly.flight.yaw : car ? drive.heading : player.person.root.rotation.y, turn: view.yaw, city, hq: hqNow(), world, solids: solids.list, cars: city.cars, mine: car, peds: people.list, police, raiders, pickups, pad: fly.port && !fly.on && !fly.gone ? fly.pos : null, area: hunt?.area, time, fast: speed });
+    drawMinimap(hud.mini, { me: me(), yaw: fly.on ? fly.flight.yaw : car ? drive.heading : player.person.root.rotation.y, turn: view.yaw, city, hq: hqNow(), world, solids: solids.list, cars: city.cars, mine: car, peds: people.list, police, raiders, pickups, pad: fly.port && !fly.on && !fly.gone ? fly.pos : null, giants: giants?.dots, area: hunt?.area, time, fast: speed });
   }
 
   return {
@@ -1297,7 +1327,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     debug: {
       get car() { return car; }, get drive() { return drive; }, get spec() { return spec; }, get world() { return world; }, get realm() { return realm; }, get player() { return player; }, get peds() { return people?.list; },
       get hp() { return hp; }, set hp(v) { hp = v; }, get armour() { return armour; }, set armour(v) { armour = v; }, get dead() { return dead; },
-      get police() { return police; }, get raiders() { return raiders; }, get arsenal() { return arsenal; }, get weapons() { return weapons; }, get pickups() { return pickups; }, get solids() { return solids; }, get wrecks() { return wrecks; }, get parked() { return parked; },
+      get police() { return police; }, get raiders() { return raiders; }, get giants() { return giants; }, get arsenal() { return arsenal; }, get weapons() { return weapons; }, get pickups() { return pickups; }, get solids() { return solids; }, get wrecks() { return wrecks; }, get parked() { return parked; },
       get hoops() { return hoops; }, get cafe() { return cafe; }, get skate() { return skate; }, get fly() { return fly; }, takeOff, getOff, hurtFlying, held, get place() { return place; }, joinIn, getUp,
       get agents() { return agents; }, get talkTo() { return talkTo; }, get aim() { return { ok: aimOk, foe: aimFoe, held: aimHeld, at: aimAt.toArray() }; }, get siren() { return sirenOn; },
       view, cam, travel, raise, attack, hitRay, lashAgent, indoors, takeCar, nearestCar, leaveCar, hurt, hurtCar, blast,
