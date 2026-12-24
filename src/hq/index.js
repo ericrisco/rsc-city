@@ -11,6 +11,8 @@ import { layoutHQ, planOf, layoutKey, BAND, HALL, CAFE_W, COL, ROW0, ROW_STEP, C
 import { hqStyle, floorMaterial, textMaterial } from './style.js';
 import { screenMaterial, syncSubScreens } from './desks.js';
 import { createCourt } from './court.js';
+import { createPark, PARK } from '../skate/park.js';
+import { drawPark } from '../skate/draw.js';
 
 export const FLOOR_Y = 0.34;
 const GROUND_Y = 0.26;
@@ -60,6 +62,8 @@ export function createHQ(projects, city) {
   const lawn = (x0, x1, z0, z1) => { if (x1 - x0 > 1 && z1 - z0 > 1) b.box(x1 - x0, 0.03, z1 - z0, S.lawn, (x0 + x1) / 2, 0.268, (z0 + z1) / 2); };
   const hallX = L.hallX, spine = L.mainSpine;
   const front = Z1 + 2.6; // walkway along the facade
+  // the skatepark: in front, between the facade and the street, to the left of the way to the door
+  const parkX = Math.max(edgeW + 2 + PARK.W / 2, hallX - 5 - PARK.W / 2), parkZ = edgeS - 3.4 - PARK.D / 2, parkY = GROUND_Y + 0.05;
   lawn(edgeW + 2.2, hallX - 4.4, front, edgeS - 2.2);
   lawn(X1 + 4.2, edgeE - 2.2, Math.max(COURT.L / 2 + 2.2, front), edgeS - 2.2);
   lawn(edgeW + 2.2, X0 - 1.6, edgeN + 2.2, front);
@@ -480,7 +484,7 @@ export function createHQ(projects, city) {
     const bz = Z1 + 3.4;
     for (let k = 0; k < 6; k++) { const x = hallX - 6 - k * 0.9; b.box(0.05, 0.8, 0.05, S.metal, x, 0.66, bz - 0.3); b.box(0.05, 0.8, 0.05, S.metal, x, 0.66, bz + 0.3); b.box(0.05, 0.05, 0.65, S.metal, x, 1.06, bz); }
     // garden trees and hedges along the facade
-    for (let x = edgeW + 4; x < hallX - 6; x += 6.5) if (edgeS - front > 6) bakeTree(b, r, x + r() * 2, 0.27, edgeS - 4 - r() * 1.5, 0.9 + r() * 0.3);
+    for (let x = edgeW + 4; x < hallX - 6; x += 6.5) if (x < parkX - PARK.W / 2 - 2 || x > parkX + PARK.W / 2 + 2) bakeTree(b, r, x + r() * 2, 0.27, edgeS - 4 - r() * 1.5, 0.9 + r() * 0.3);
     for (let x = X1 + 7; x < edgeE - 3; x += 5) if (edgeS - COURT.L / 2 > 6) bakeTree(b, r, x, 0.27, edgeS - 4, 0.9 + r() * 0.2);
     for (let x = X0 + 1.5; x < hallX - 4; x += 2.6) { b.box(1.9, 0.5, 0.7, S.pot, x, 0.5, Z1 + 1.0); for (let k = 0; k < 3; k++) b.add(icoGeo(0.36, 0), pick(S.leaf, r), x - 0.6 + k * 0.6, 0.95, Z1 + 1.0); }
     if (X0 - edgeW > 5) for (let z = edgeN + 5; z < Z1; z += 7) bakeTree(b, r, (X0 + edgeW) / 2 - 0.4, 0.27, z, 1);
@@ -504,6 +508,22 @@ export function createHQ(projects, city) {
   const tx = X1 + COURT.gap / 2;
   const courtPlace = { s: mainS, out: [w(courtX - COURT.W / 2 + 1.4, 0, GROUND_Y), w(tx, 0, GROUND_Y), w(tx, spine, GROUND_Y), w(X1 - 0.8, spine), sp(hallX, mainS)] };
   for (const c of court.colliders) colliders.push({ minX: ox + courtX + c[0] - c[2], maxX: ox + courtX + c[0] + c[2], minZ: oz + c[1] - c[3], maxZ: oz + c[1] + c[3], h: c[4] });
+
+  // ---------- skatepark ----------
+  const park = createPark(), parkView = drawPark(park, S);
+  parkView.group.position.set(parkX, parkY, parkZ);
+  group.add(parkView.group);
+  const skate = {
+    park, x: ox + parkX, z: oz + parkZ, w: PARK.W, d: PARK.D, y: parkY,
+    minX: ox + parkX - PARK.W / 2, maxX: ox + parkX + PARK.W / 2, minZ: oz + parkZ - PARK.D / 2, maxZ: oz + parkZ + PARK.D / 2,
+    walls: park.walls.map(([x0, x1, z0, z1]) => ({ minX: ox + parkX + x0, maxX: ox + parkX + x1, minZ: oz + parkZ + z0, maxZ: oz + parkZ + z1 })), // for vehicles
+    top: parkY + Math.max(...park.pieces.map((p) => Math.max(p.lip?.H || 0, p.H || 0, p.y0 || 0, p.y1 || 0))),
+    // how high the ground is there, for whoever walks; null outside
+    height: (x, z) => (park.inside(x - ox - parkX, z - oz - parkZ) ? parkY + park.height(x - ox - parkX, z - oz - parkZ) : null),
+  };
+  // the way in, by the corner next to the path to the door
+  const inX = parkX + PARK.W / 2 + 1.6, inZ = parkZ + 0.5;
+  const skatePlace = { s: mainS, out: [w(inX, inZ, GROUND_Y), w(hallX, inZ, GROUND_Y), doorOut, w(hallX, Z1 - 0.8), sp(hallX, mainS)] };
 
   // ---------- bake ----------
   fixed.add(b.mesh());
@@ -590,18 +610,19 @@ export function createHQ(projects, city) {
       d.leaves[0].position.x = -DOOR / 2 - d.open * (DOOR - 0.25); d.leaves[1].position.x = DOOR / 2 + d.open * (DOOR - 0.25);
     }
     court.update(dt, t);
+    parkView.update(dt);
   }
 
   return {
     key: layoutKey(planOf(projects)), group, zones, colliders, seats, orders, court, bounds, inside, update, route, simplify,
-    exit, courtPlace, gatePt, doorOut, glassMat, H: F + WALL_H,
+    exit, courtPlace, skate, skatePlace, gatePt, doorOut, glassMat, H: F + WALL_H,
     spawn: w(hallX + 1.2, Z1 + 5, GROUND_Y),
     barista: { pos: w(X1 - 1.7, (Z0 + 1.2 + spine - 3.0) / 2 + 1.2), yaw: -Math.PI / 2 },
     cafe: { x: ox + X1 - CAFE_W / 2, z: oz + spine, w: CAFE_W, d: Math.min(D, 2 * BAND + HALL), minX: ox + CX, maxX: bounds.maxX, minZ: bounds.minZ, maxZ: bounds.maxZ },
     courtArea: { x: ox + courtX, z: oz, w: COURT.W, d: COURT.L, minX: ox + courtX - COURT.W / 2, maxX: ox + courtX + COURT.W / 2, minZ: oz - COURT.L / 2, maxZ: oz + COURT.L / 2 },
     campus: C,
-    // what has to fit in the overview: the building and the court
-    frame: { minX: bounds.minX - 1, maxX: ox + courtX + COURT.W / 2 + 1, minZ: oz - Math.max(D, COURT.L) / 2 - 1, maxZ: oz + Math.max(D, COURT.L) / 2 + 2 },
+    // what has to fit in the overview: the building, the court and most of the skatepark
+    frame: { minX: bounds.minX - 1, maxX: ox + courtX + COURT.W / 2 + 1, minZ: oz - Math.max(D, COURT.L) / 2 - 1, maxZ: oz + parkZ + PARK.D / 2 - 6 },
     setRoof, setCut,
     zoneAt(x, z) { for (const zn of zones.values()) if (x > zn.minX && x < zn.maxX && z > zn.minZ && z < zn.maxZ) return zn; return null; },
     setNight(k) { bulbs.forEach((l, i) => { l.visible = k > 0.02; l.intensity = k * (i === 3 ? 30 : 24); }); },

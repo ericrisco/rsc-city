@@ -5,6 +5,26 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.11.0 (2026-12-24)
+
+A skatepark in front of the HQ, and you really skate in it.
+
+**New**
+
+- **The skatepark.** A big wall with a mural, a bowl, a spine, a box with a kinked rail, stairs with their handrail, ledges and a manual
+  pad. Press `G`, walk up to it and press `F`.
+- **It moves like a board.** You gain height by pumping the ramps, leave the lip straight up and fall back into the curve. Ollies, eight
+  flips, eight grabs, eight grinds with balance, manuals, reverts and four special tricks.
+- **Two-minute runs (`R`).** What you link adds up and is multiplied by the number of tricks. Repeating is worth less, and falling loses
+  it. Seven goals: three scores, one big combo, the letters S-K-A-T-E, the golden disc and five gaps with a name. Your record stays in the
+  browser. With a punk riff that the page plays by itself (`B` turns it off).
+- **The agents who are resting also skate**, with the same physics as you. Sometimes they fall. When they get work, they run to their desk.
+- A button and a sign take you to see who is skating.
+
+**Changed**
+
+- The grounds of the HQ grow one block towards the street to make room for it.
+
 ## v0.10.0 (2026-12-24)
 
 The chat shows the same as the window of your agent.

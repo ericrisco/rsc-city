@@ -81,9 +81,10 @@ export function layoutHQ(projects) {
 
 // how many lots the campus takes (building + court + garden) in the city grid
 export const COURT = { W: 16, L: 27, gap: 6.5 };
+export const FRONT_PARK = 27; // the skatepark in front takes this much more, towards the street
 export function campusCells(L, P, ROAD) {
-  const w = L.W + COURT.gap + COURT.W + 9, d = Math.max(L.D, COURT.L) + 14.5;
-  return { n: Math.max(3, Math.ceil((w + ROAD) / P)), m: Math.max(2, Math.ceil((d + ROAD) / P)) };
+  const w = L.W + COURT.gap + COURT.W + 9, d = Math.max(L.D, COURT.L) + 14.5 + FRONT_PARK;
+  return { n: Math.max(4, Math.ceil((w + ROAD) / P)), m: Math.max(2, Math.ceil((d + ROAD) / P)) };
 }
 
 // what the plan depends on. Both the HQ and whoever decides whether to rebuild it start from here: if each one

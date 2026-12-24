@@ -126,7 +126,7 @@ export function createRaiders({
       }
       if (Math.hypot(x - center.x, z - center.z) < minR * 0.8) continue;
       out.set(x, 0, z);
-      collide(out, 1.6);
+      collide(out, 1.6, true);
       if (blocked?.(out.x, out.z)) continue;
       return true;
     }
@@ -551,7 +551,7 @@ export function createRaiders({
         p.x += Math.sin(u.heading) * u.speed * dt; p.z += Math.cos(u.heading) * u.speed * dt;
         if (blocked?.(p.x, p.z)) { p.x = ox; p.z = oz; u.speed = -Math.abs(u.speed) * 0.3; u.reverse = 0.9; }
       }
-      const n = collide(p, 1.5);
+      const n = collide(p, 1.5, true);
       if (n && Math.abs(u.speed) > 2) u.speed *= 0.6;
       if (Math.abs(u.speed) < 1.2 && u.reverse <= 0 && u.stunned <= 0) { u.stuck += dt; if (u.stuck > 1.3) { u.reverse = 1.1; u.stuck = 0; u.heading += (r() - 0.5) * 0.8; } } else u.stuck = 0;
       p.y = vy(p.x, p.z) + (T.hover ? Math.sin(t * 3 + u.id) * 0.1 : 0);

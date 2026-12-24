@@ -45,12 +45,13 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
     <div class="areas card">
       <button data-k="cafe" title="${say('See who is in the café')}">${icon('coffee', { size: 15 })} Café</button>
       <button data-k="court" title="${say('Watch the game')}">${icon('ball', { size: 15 })} ${say('Court')}</button>
+      <button data-k="skate" title="${say('See who is skating')}">${icon('skate', { size: 17 })} ${say('Skatepark')}</button>
     </div>
     <div class="legend card">
       <span><i class="dot working"></i>${say('Working')}</span>
       <span><i class="dot help"></i>${say('Needs help')}</span>
       <span><i class="dot done"></i>${say('Finished')}</span>
-      <span><i class="dot idle"></i>${say('Free: café or court')}</span>
+      <span><i class="dot idle"></i>${say('Free: café, court or skatepark')}</span>
       <span><i class="dot home"></i>${say('At home (you send them)')}</span>
     </div>
     <div class="toasts"></div>

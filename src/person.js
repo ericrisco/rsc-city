@@ -365,6 +365,28 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     aimWorld('farm' + side, _wr.copy(_n).multiplyScalar(d).sub(_to).normalize(), w);
   }
 
+  // a leg (thigh + shin) that puts the ankle on a point of the world, with the knee forward
+  const _hip = new THREE.Vector3(), _kn = new THREE.Vector3();
+  function step_(side, point, w) {
+    const th = rig.chains['thigh' + side], sh = rig.chains['shin' + side], ft = rig.feet.find((q) => q[0] === sh?.[0]);
+    if (!th?.[1] || !ft) return;
+    th[0].updateWorldMatrix(true, false); th[1].updateWorldMatrix(false, false);
+    _hip.setFromMatrixPosition(th[0].matrixWorld); _kn.setFromMatrixPosition(th[1].matrixWorld);
+    model.getWorldScale(_ws);
+    const a = _hip.distanceTo(_kn), b = ft[2] * _ws.x;
+    _n.copy(point).sub(_hip);
+    const d = Math.min(Math.max(_n.length(), Math.abs(a - b) + 0.01), (a + b) * 0.998);
+    _n.normalize();
+    const c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d)));
+    _pole.set(side === 'L' ? 0.45 : -0.45, 0.1, 1).applyQuaternion(modelQ);
+    _pole.addScaledVector(_n, -_pole.dot(_n)).normalize();
+    _to.copy(_n).multiplyScalar(a * c).addScaledVector(_pole, a * Math.sqrt(1 - c * c));
+    aimWorld('thigh' + side, _el.copy(_to).normalize(), w);
+    aimWorld('shin' + side, _wr.copy(_n).multiplyScalar(d).sub(_to).normalize(), w);
+    ft[1].parent.updateWorldMatrix(true, false);
+    ft[1].position.lerp(ft[1].parent.worldToLocal(_wr.copy(point)), w); // the feet hang from the root
+  }
+
   const seatDrop = Math.max(0.02, hipStand - SEAT_Y); // how far the hips go down when sitting (local units)
   const natWalk = clipOf('walk') ? naturalSpeed(clipOf('walk'), B.legL?.name, hipStand) : 1.5;
   const natRun = clipOf('run') ? naturalSpeed(clipOf('run'), B.legL?.name, hipStand) : 4;
@@ -397,6 +419,9 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     aiming: false, // with a long weapon: at the shoulder (true) or across the chest
     aimPitch: 0, // and how far up it points (radians)
     hands: null, // { R, L }: points of the world where each hand goes (null: that hand does as it likes)
+    // on a skateboard: { L, R: where each ankle goes (world), low: how far the hips go down, lean, twist: how the back bends
+    // and turns, look: where the head turns, arms(aim, T) }. Whoever sets it also places and tilts `root`
+    board: null,
     lookTarget: null, // THREE.Vector3 in the world: if you set it, the head follows it
     get attacking() { return attacking; },
     get dead() { return dead; },
@@ -655,6 +680,15 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       typeW = damp(typeW, sitting && this.action === 'typing' ? 1 : 0, Math.min(1, step * 6));
       bagW = damp(bagW, bag && alive && !sitting && !riding && !holdsSomething ? 1 : 0, k);
       if (bag) bag.visible = !sitting && !riding;
+      const deck = alive ? this.board : null;
+      if (deck) {
+        body.position.set(0, -deck.low, 0); body.rotation.set(0, 0, 0);
+        addRot(B.spine, deck.lean * 0.6, deck.twist * 0.5, 0); addRot(B.chest, deck.lean * 0.4, deck.twist * 0.5, 0);
+        root.updateMatrixWorld(true);
+        model.getWorldQuaternion(modelQ);
+        deck.arms(aim, T);
+        step_('L', deck.L, 1); step_('R', deck.R, 1);
+      }
       if (sitW > 0.001 || rideW > 0.001 || airW > 0.001 || typeW > 0.001 || bagW > 0.001) {
         model.getWorldQuaternion(modelQ);
         if (sitW > 0.001) A.sit?.(aim, sitW, T);
@@ -705,12 +739,14 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       if (pose === 'run' || !alive || attacking) { ly *= 0.2; lp = 0; }
       headYaw = damp(headYaw, ly, Math.min(1, step * 4));
       headPitch = damp(headPitch, lp, Math.min(1, step * 4));
-      if (alive) {
+      if (deck) addRot(B.head, -deck.lean * 0.7, deck.look, 0);
+      else if (alive) {
         addRot(B.head, headPitch, headYaw, 0);
         addRot(B.chest, Math.sin(T * (pose === 'run' ? 5 : 1.6)) * (pose === 'stand' || sitting ? 0.02 : 0.01), 0, 0);
       }
 
       // --- body: height when sitting/riding and leaning in turns and bursts ---
+      if (deck) return;
       let bodyY = 0;
       if ((sitting || riding) && B.legL) {
         // where the hips end up with this animation → the body goes up or down to the seat

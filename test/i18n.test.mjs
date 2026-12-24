@@ -59,7 +59,7 @@ function climb(n, fn, up = []) {
   for (const k in n) for (const x of [n[k]].flat()) if (x && typeof x === 'object') climb(x, fn, [n, ...up]);
 }
 // names, keys, units and paths: the same in every language
-const SAME = /^(\/[\w./-]+|RSC City|RSC HQ|Claude Code|Codex|Skills|MCPs|JavaScript|Code|Esc|Enter|Café|CAFÉ|COMBO x?|K\.O\.|km\/h|demo)$/;
+const SAME = /^(\/[\w./-]+|RSC|RSC City|RSC HQ|Claude Code|Codex|Skills|MCPs|JavaScript|Code|Esc|Enter|Café|CAFÉ|COMBO x?|K\.O\.|km\/h|demo)$/;
 const looseText = (src) => {
   const out = [];
   climb(parseAst(src), (n, up) => {
