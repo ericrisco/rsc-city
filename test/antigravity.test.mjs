@@ -49,6 +49,7 @@ test('what each one is doing', () => {
   assert.equal(state(you('hi'), model('', run), answer('RUN_COMMAND', 'ok')), 'working · Checking the result');
   assert.equal(state(you('hi'), model('', run), answer('RUN_COMMAND', '', { status: 'CANCELED' })), 'idle · Interrupted');
   assert.equal(state(you('hi'), model('All done.')), 'done · Finished: All done.');
+  assert.equal(state(you('hi'), model('Created [two.txt](file:///a/two.txt) and [a b](https://x.y).')), 'done · Finished: Created two.txt and a b.', 'links, only their text');
   assert.equal(state(you('hi'), model('All done.'), line('CHECKPOINT', { source: 'SYSTEM' })), 'done · Finished: All done.', 'the notes of the program say nothing');
   assert.equal(state(you('hi'), model('Which one do you want?')), 'help · Asked you a question: Which one do you want?');
   assert.equal(agyState([you('hi'), line('ERROR_MESSAGE', { content: 'no quota' })], 1000).status, 'working', 'it tries again by itself');
@@ -193,6 +194,8 @@ test('a new one, one that goes on, and what goes wrong', posix, async () => {
   const bad = await talk({ fresh: true }); assert.deepEqual([bad[2].text, bad.at(-1).code], ['cannot find src/login.ts', 1], 'its own reason, and a card would go back');
   fake(`console.error('interrupted'); put('result', { conversation_id: '', status: 'CANCELED' }); process.exitCode = 1;`);
   assert.deepEqual((await talk({ fresh: true })).map((e) => e.type), ['start', 'end'], 'you stopped it');
+  fake(`put('init', { conversation_id: 'cccccccc-new1' }); console.error('error: interrupted'); put('result', { conversation_id: 'cccccccc-new1', status: 'ERROR', error: 'interrupted' }); process.exitCode = 1;`);
+  assert.deepEqual((await talk({ fresh: true })).map((e) => e.type), ['start', 'init', 'end'], 'agy 1.6 says it this way');
   fake(`console.error('Error: authentication required.'); put('result', { conversation_id: '', status: 'ERROR', error: 'authentication failed or timed out' }); process.exitCode = 1;`);
   const out = await talk({ fresh: true });
   assert.deepEqual(out.map((e) => e.type), ['start', 'error', 'end']); assert.ok(out[1].text.includes('not signed in') && out[1].text.endsWith(path.join(gemini, 'bin', 'agy')), 'with the place where it is, because the terminal does not find it');

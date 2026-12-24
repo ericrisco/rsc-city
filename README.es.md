@@ -178,6 +178,7 @@ en directo, escribas aquí o allí.
 - **Codex** no necesita nada. Tarda como mucho unos 10 segundos.
 - **Antigravity** no tiene forma de pasar un mensaje a una ventana. La ciudad lanza su programa de terminal, `agy`, en la misma
   conversación. Si no lo tienes, un aviso te dice cómo instalarlo. Si la aplicación está abierta en esa conversación, espera a que acabe.
+  Lo que puede hacer sin preguntar depende de los ajustes de tu Antigravity: con los permisos en Auto, ejecuta los comandos directamente.
 - **Claude Code** necesita un complemento pequeño de la ciudad. El chat te lo ofrece con un botón, **Conectar mis ventanas**, y se pone
   en tu Claude Code para todos tus proyectos. Las ventanas que abras después ya lo llevan. En las que estaban abiertas, escribe
   `/reload-plugins`. Hace falta Claude Code 2.1.287 o posterior. Para quitarlo: `claude plugin uninstall city-inbox@rsc-city`.

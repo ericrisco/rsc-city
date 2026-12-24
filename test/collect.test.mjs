@@ -69,3 +69,11 @@ test('the board: the word that says it finished is removed, and what the agent w
   assert.equal(note('done', 'Finished'), '');
   assert.equal(note('working', 'Finished the migration; now the tests'), 'Finished the migration; now the tests');
 });
+
+test('the line under a name keeps only the text of the links, and a long one costs nothing', async () => {
+  const { firstLine } = await import('../server/collect.mjs');
+  assert.equal(firstLine('\nUpdated [page.tsx](file:///p/app/(shop)/page.tsx) and [the docs](https://a.b/c).\nmore'), 'Updated page.tsx and the docs.');
+  assert.equal(firstLine('Now arr[i](x) works'), 'Now arr[i](x) works', 'code is not a link');
+  assert.equal(firstLine(''), '');
+  const t = performance.now(); firstLine('[a](b/'.repeat(20_000)); assert.ok(performance.now() - t < 100);
+});
