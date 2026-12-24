@@ -1,6 +1,8 @@
 // Windows over the city: talk to an agent, see every project and read a note from the brain.
 import { icon } from './icons.js';
 import { markdown } from './markdown.js';
+import { logo, PROVIDERS } from './providers.js';
+import { askInstall } from './install.js';
 import { chatLog, picsLabel } from './chatlog.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { agentName } from './ui.js';
@@ -10,7 +12,6 @@ import { say, tn, ts, num, locale } from './i18n.js';
 const clipTxt = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = num;
-const logo = (p) => `logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
 
 // ---------- calls to the server (with the token the server puts in the page) ----------
 // The token changes every time the server starts: if the page is older, it asks for it again and retries.
@@ -30,7 +31,7 @@ export async function api(path, body, retried = false) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (res.status === 403 && !retried && (await refreshToken())) return api(path, body, true);
-  if (!res.ok) throw new Error(ts((await res.json().catch(() => ({}))).error) || res.statusText);
+  if (!res.ok) { const why = await res.json().catch(() => ({})); throw Object.assign(new Error(ts(why.error) || res.statusText), { missing: why.missing }); }
   return res;
 }
 
@@ -68,15 +69,17 @@ export function closeModal() {
 const DEMO_MODELS = {
   claude: [{ id: '', label: 'Session model' }, { id: 'claude-opus-5-5', label: 'Opus 5.5' }, { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { id: 'claude-haiku-5-5', label: 'Haiku 5.5' }],
   codex: [{ id: '', label: 'Session model' }, { id: 'gpt-6.3-astra', label: 'gpt-6.3-astra' }],
+  antigravity: [{ id: '', label: 'Session model' }, { id: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen' }],
 };
 const DEMO_MODES = {
   claude: [{ id: 'auto', label: 'Auto' }, { id: 'acceptEdits', label: 'Accept edits' }, { id: 'plan', label: 'Plan (touches nothing)' }, { id: 'bypassPermissions', label: 'Bypass (never asks)' }],
   codex: [{ id: 'full-auto', label: 'Auto (workspace-write)' }, { id: 'read-only', label: 'Read only' }, { id: 'bypass', label: 'Bypass (no sandbox)' }],
+  antigravity: [{ id: 'auto', label: 'Auto' }, { id: 'accept-edits', label: 'Accept edits' }, { id: 'plan', label: 'Plan (touches nothing)' }, { id: 'bypass', label: 'Bypass (never asks)' }],
 };
 
 function demoInfo(agent) {
   return {
-    meta: { model: agent.model || (agent.provider === 'codex' ? 'gpt-6.3-astra' : 'claude-opus-5-5'), mode: agent.provider === 'codex' ? 'full-auto' : 'auto' },
+    meta: { model: agent.model || { codex: 'gpt-6.3-astra', antigravity: 'gemini-4-hydrogen' }[agent.provider] || 'claude-opus-5-5', mode: agent.provider === 'codex' ? 'full-auto' : 'auto' },
     messages: [
       { role: 'user', text: agent.prompt || agent.title || say('Fix the login') },
       { role: 'tool', at: 1, steps: [
@@ -120,7 +123,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       <img class="mlogo" src="${logo(provider)}" alt="">
       <div class="mtitle">
         <div class="mname"><b>${esc(name)}</b>${agent ? `<button class="tagedit" title="${say('Change what it works on')}">${tagHtml()}</button><span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
-          <span class="seg"><button data-p="claude" class="on">Claude Code</button><button data-p="codex">Codex</button></span>`}</div>
+          <span class="seg">${Object.entries(PROVIDERS).map(([k, x]) => `<button data-p="${k}"${k === provider ? ' class="on"' : ''}>${x.name}</button>`).join('')}</span>`}</div>
         <div class="msub">${esc(agent?.title || agent?.prompt || say('Start a new session in this project'))}</div>
         <div class="mpath">${esc(project.name)} · ${esc(agent?.cwd || project.path)}${agent?.branch ? ` · ${icon('branch', { size: 11 })} ${esc(agent.branch)}` : ''}</div>
       </div>
@@ -128,7 +131,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
         ${canSummon ? `<button class="btn summon" title="${say('Bring it back to its desk')}">${icon('call', { size: 14 })} ${say('Call')}</button>` : ''}
         ${agent && ['idle', 'done'].includes(agent.status) && onSendHome ? `<button class="btn sendhome" title="${say('Send it home: it comes back when you write to it or call it')}">${icon('home', { size: 14 })} ${say('Go home')}</button>` : ''}
         ${agent ? `<button class="btn clear" title="${say('Start a new session in the same folder')}">${icon('clear', { size: 14 })} ${say('Clear context')}</button>` : ''}
-        ${agent ? `<button class="btn danger del" title="${say('Move the session to the trash')}">${icon('trash', { size: 14 })} ${say('Delete')}</button>` : ''}
+        ${agent ? `<button class="btn danger del" title="${provider === 'antigravity' ? say('Take it out of the city. In Antigravity the conversation stays') : say('Move the session to the trash')}">${icon('trash', { size: 14 })} ${say('Delete')}</button>` : ''}
         <button class="x" title="${say('Close (Esc)')}">${icon('x', { size: 16 })}</button>
       </div>
     </header>
@@ -241,7 +244,12 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     const w = [], way = fresh || demo ? '' : info?.way;
     const inWindow = way === 'inbox' || way === 'queue'; // it goes with what that window has chosen
     $('.model').disabled = $('.mode').disabled = inWindow;
-    $('.cwin').hidden = !inWindow && way !== 'deaf';
+    const missing = info?.missing; // the program to talk to it
+    $('.cwin').hidden = !inWindow && way !== 'deaf' && !missing;
+    if (missing) {
+      $('.cwin').innerHTML = `${icon('warn', { size: 16 })}<span>${say('To talk to Antigravity you need its terminal program, agy, and it is not on this computer.')}</span><button class="btn how">${say('How to install it')}</button>`;
+      $('.how').addEventListener('click', () => install());
+    }
     if (inWindow) $('.cwin').innerHTML = `${icon('ok', { size: 16 })}<span>${say('You have it open in a window: your message goes there, with the model and the mode of that window.')}</span>`;
     else if (way === 'deaf') {
       $('.cwin').innerHTML = `${icon('warn', { size: 16 })}<span>${info.inbox ? say('That window was open before you connected them. Type /reload-plugins in it, or close it and open it again.') : say('You have it open in a window, and it will not see what you write here. Connecting them installs a small plugin in your Claude Code.')}</span>${info.inbox ? '' : `<button class="btn connect">${say('Connect my windows')}</button>`}`;
@@ -253,6 +261,12 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     if (mode === 'plan') w.push(say('Plan mode: it proposes, it touches no files.'));
     $('.cwarn').innerHTML = w.map((x) => `<div>${icon('warn', { size: 13 })}<span>${esc(x)}</span></div>`).join('');
     $('.ctx').textContent = fresh ? say('Clean context · new session') : sessionId ? say('session {id}', { id: sessionId.slice(0, 8) }) : '';
+  }
+
+  // agy is missing: how to install it. When it is there, what you had written goes out
+  function install(then) {
+    const look = async () => (info.missing = (await (await api(`/api/project/caps?project=${encodeURIComponent(project.path)}&provider=${provider}`)).json()).missing);
+    askInstall(info.missing, { look, found: () => { warn(); then?.(); }, toast });
   }
 
   async function load() {
@@ -319,10 +333,10 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       try { next = await (await api(`/api/agent?live=1&provider=${provider}&id=${encodeURIComponent(sessionId)}&stamp=${stamp}`)).json(); } catch { continue; } // the city has not read it yet
       if (sending || fresh || !current?.el?.contains(m)) continue;
       if (next.status !== info.status) { const p = m.querySelector('.mname .pill'); if (p && STATUS_LABEL[next.status]) { p.className = `pill ${next.status}`; p.textContent = STATUS_LABEL[next.status]; } }
-      const way = `${info.way}${info.inbox}${info.status}${info.asks}`;
+      const now = () => `${info.way}${info.inbox}${info.status}${info.asks}${!!info.missing}`, way = now();
       Object.assign(info, next);
       stamp = next.stamp;
-      if (way !== `${info.way}${info.inbox}${info.status}${info.asks}` && !m.querySelector('.connect:disabled')) warn();
+      if (way !== now() && !m.querySelector('.connect:disabled')) warn();
       if (busy !== !!info.running) setBusy(!!info.running);
       if (seen() === shown) continue;
       shown = seen();
@@ -336,6 +350,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   async function sendMsg() {
     const text = input.value.trim();
     if (!text || busy) return;
+    if (info?.missing) { install(sendMsg); return; }
     input.value = '';
     stopMic();
     const prefs = { model: $('.model').value, mode: $('.mode').value };
@@ -382,7 +397,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
         }
       }
     } catch (e) {
-      if (current) keep(`<span class="err">${icon('alert', { size: 13 })} ${esc(e.message)}</span>`);
+      if (e.missing) { info.missing = e.missing; warn(); if (!input.value) input.value = text; install(sendMsg); } else if (current) keep(`<span class="err">${icon('alert', { size: 13 })} ${esc(e.message)}</span>`);
       if (!inWindow) failed = true; // if it was already on its way to the window, it goes on
     }
     log.tail([]);

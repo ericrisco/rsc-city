@@ -88,7 +88,7 @@ export function chatLog(msgs, { draw, step, older, root }) {
   }
 
   function group(x, last) {
-    const key = x.at === LIVE ? `live ${x.steps[0].id}` : x.at;
+    const key = x.at === LIVE ? `live ${x.steps[0].id}` : `${x.at} ${x.steps[0].id}`; // one line can give two groups
     let g = groups.get(key);
     if (!g) {
       g = { el: make('msg steps'), all: false, more: make('smore', '', 'button') };

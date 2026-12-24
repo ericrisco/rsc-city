@@ -1,6 +1,6 @@
 # RSC City
 
-> A 3D building in the browser where a person watches their Claude Code and Codex agents work, on
+> A 3D building in the browser where a person watches their Claude Code, Codex and Antigravity agents work, on
 > their own computer. Each project is a zone, each session is a person at a desk. Free, MIT, no
 > account, no API key. One command: npx rsc-city
 
@@ -32,7 +32,7 @@ installed globally.
 
 ## What it touches
 
-- Reads: `~/.claude/projects`, `~/.codex/sessions`, the list of models Codex keeps in `~/.codex`, and in the projects found there, the files needed
+- Reads: `~/.claude/projects`, `~/.codex/sessions`, the conversations of Antigravity in `~/.gemini`, the list of models Codex keeps in `~/.codex`, and in the projects found there, the files needed
   to count lines and, if they use rsc-harness, to draw the wiki in `02-DOCS/`. When a chat is opened, also the
   names and descriptions of the skills, plugins and MCP servers, from `~/.claude`, `~/.claude.json`, `~/.codex` and
   `.mcp.json`. It never shows or sends the keys those files may hold.
@@ -43,6 +43,7 @@ installed globally.
 - Sends: nothing about the person, the projects or the agents. It asks the npm registry, when it starts and then once a day (every hour
   while npm does not answer), which version of `rsc-city` is the latest; `--no-updates` or a checkbox in the page turns that off. Messages the person writes to an agent go through their own `claude` or `codex`.
 - If the session is open in a terminal or editor window, messages sent from the city go to that window. Codex needs nothing else.
+  Antigravity cannot do that: the city starts its terminal program, `agy`, on the same conversation. If it is missing, the page says how to install it.
   Claude Code needs the `city-inbox` plugin above; without it, that window does not find out until the session is opened again.
 
 ## Options

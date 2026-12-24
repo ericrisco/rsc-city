@@ -1,17 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.11.0",
-  "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café, a basketball court and a skatepark.",
+  "version": "0.12.0",
+  "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court and a skatepark.",
   "news": {
     "en": [
-      "A skatepark in front of the HQ: press G, go there and press F. Flips, grabs, grinds and manuals.",
-      "Two-minute runs with combos, seven goals, your record and a punk riff.",
-      "The agents who are resting also skate, and now and then they fall."
+      "The Antigravity agents of your projects are in the HQ too: what they do, their conversation and each step.",
+      "Talk to them from the city, give them cards, or start a new one.",
+      "On the skatepark you can now go really fast, and fly higher."
     ],
     "es": [
-      "Un skatepark delante de la sede: pulsa G, ve hasta allí y pulsa F. Flips, agarres, barandillas y manuales.",
-      "Partidas de dos minutos con combos, siete metas, tu récord y un riff de punk.",
-      "Los agentes que descansan también patinan, y de vez en cuando se caen."
+      "Los agentes de Antigravity de tus proyectos también están en la sede: qué hacen, su conversación y cada paso.",
+      "Habla con ellos desde la ciudad, dales tarjetas o empieza uno nuevo.",
+      "En el skatepark ya puedes coger velocidad de verdad, y volar más alto."
     ]
   },
   "type": "module",

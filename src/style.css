@@ -362,6 +362,21 @@ body.underground .newest:not(:empty) { display: block; }
 .cbar select:disabled { opacity: .45; cursor: not-allowed; }
 .cwin .ico { flex: none; color: var(--cyan); }
 .cwin .btn { flex: none; margin-left: auto; font-size: 15px; }
+.install { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 26px 28px; border: 1px solid var(--line); border-radius: 18px; background: #161b28; color: #f3f6ff; font-size: 17px; line-height: 1.5; box-shadow: 0 30px 90px rgba(0, 0, 0, .6); }
+.install::backdrop { background: rgba(5, 8, 16, .66); }
+.install header { display: flex; align-items: center; gap: 14px; }
+.install header img { width: 40px; height: 40px; }
+.install h3 { margin: 0; font-size: 22px; }
+.install ol { margin: 14px 0; padding-left: 22px; display: grid; gap: 14px; }
+.install .cmd { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 10px 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .35); }
+.install code { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; user-select: all; }
+.install .btn { flex: none; min-height: 42px; font-size: 16px; }
+.install .btn.main { background: #6d5dfc; border-color: transparent; color: #fff; }
+.install .btn:disabled { opacity: .5; }
+.install .still { min-height: 0; margin: 0 0 14px; color: #ffd38a; }
+.install .still:empty { display: none; }
+.install footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.install footer a { margin-right: auto; color: #b9b2ff; }
 .msg.unread { opacity: .85; }
 .msg.unread small { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .msg.unread .spin { animation: spin 1s linear infinite; }

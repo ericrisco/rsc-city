@@ -1,7 +1,7 @@
 // You on the skatepark in front of the HQ: what your keys do, the camera, the two-minute run with its goals and what the
 // screen says. How the board moves is in skate/ride.js; what you see, in skate/draw.js.
 import * as THREE from 'three';
-import { createRide } from '../skate/ride.js';
+import { createRide, FULL } from '../skate/ride.js';
 import { createSkater, letterMesh, discMesh } from '../skate/draw.js';
 import { createRiff } from './riff.js';
 import { icon } from '../icons.js';
@@ -67,6 +67,7 @@ export function createSkate({ scene, cam, hud, sound, effects, onShake, getPerso
     const p = at().clone();
     if (what === 'pop') { sound.noise(0.05, 0.5, 2600, { to: 700, type: 'lowpass' }); sound.blip(240, 90, 0.06, 'triangle', 0.35); }
     if (what === 'land') { sound.thud(Math.min(0.6, 0.14 + d.hit * 0.035)); sound.noise(0.09, 0.22, 1500, { to: 500 }); if (d.hit > 7) onShake(Math.min(0.35, d.hit * 0.02)); for (let i = 0; i < 2; i++) effects.impact(p, 'dust'); }
+    if (what === 'bump' && d.speed > 3) sound.thud(0.25);
     if (what === 'flip') sound.whoosh();
     if (what === 'special') { sound.whoosh(); sound.blip(300, 1300, 0.5, 'sawtooth', 0.12); effects.sparks(p, 1, 26); }
     if (what === 'grab') sound.noise(0.07, 0.16, 1400);
@@ -121,7 +122,7 @@ export function createSkate({ scene, cam, hud, sound, effects, onShake, getPerso
   // ---------- in and out ----------
   function enter(s, from) {
     spot = s; person = getPerson();
-    ride = createRide(s.park, { on });
+    ride = createRide(s.park, { on, power: FULL });
     body = createSkater(person, { floor: s.y, ox: s.x, oz: s.z, look: 0 });
     scene.add(body.board);
     const x = Math.max(-20, Math.min(20, from.x - s.x)), z = Math.max(-13, Math.min(13, from.z - s.z)), g = s.park.ground(x, z);
@@ -170,7 +171,7 @@ export function createSkate({ scene, cam, hud, sound, effects, onShake, getPerso
     const c = input();
     if (c.brake && ride.speed < 0.3) going = false;
     ride.step(dt, c);
-    ride.pushing = c.push && ride.speed < 9 && !c.jump;
+    ride.pushing = c.push && ride.speed < FULL.push - 0.5 && !c.jump;
     body.update(ride, dt, t);
     collect(dt);
     const ground = ride.mode === 'ground', g = ride.grind;
@@ -202,7 +203,7 @@ export function createSkate({ scene, cam, hud, sound, effects, onShake, getPerso
     cam.position.copy(eye);
     look.set(p.x + v.x * 0.1, p.y + 0.95 + Math.max(-0.6, v.y * 0.05), p.z + v.z * 0.1);
     cam.lookAt(look);
-    const fov = 60 + Math.min(14, ride.speed * 1.0);
+    const fov = 60 + Math.min(24, ride.speed * 1.25);
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
   }
   function screen() {

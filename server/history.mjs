@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { describeTool, describeCodexCall } from './collect.mjs';
+import { describeTool, describeCodexCall, describeAgy } from './collect.mjs';
+import { logOf, kindOf, callsOf, requestOf, changesOf, askedOf, failedStep, answerOf } from './antigravity.mjs';
 
 const CLAUDE_DIR = process.env.RSC_CITY_CLAUDE_DIR || path.join(os.homedir(), '.claude', 'projects');
 const CODEX_DIR = process.env.RSC_CITY_CODEX_DIR || path.join(os.homedir(), '.codex', 'sessions');
@@ -13,6 +14,7 @@ const CODEX_DIR = process.env.RSC_CITY_CODEX_DIR || path.join(os.homedir(), '.co
 const fileCache = new Map();
 export const forgetFile = (provider, id) => fileCache.delete(provider + ':' + id);
 export async function sessionFile(provider, id) {
+  if (provider === 'antigravity') return logOf(id, true);
   const key = provider + ':' + id;
   if (fileCache.has(key) && fs.existsSync(fileCache.get(key))) return fileCache.get(key);
   let found = null;
@@ -104,6 +106,17 @@ function readCodex(e, meta) {
   if (isAnswer(p)) return [{ back: p.call_id, error: codexAnswer(p.output).error }];
   return [];
 }
+// Antigravity: what a tool answered has no name of its own. It comes after the step that called it, in the same order (`next`)
+function readAgy(e, meta) {
+  const ts = e.created_at, kind = kindOf(e), n = e.step_index;
+  if (e.model) meta.model = e.model;
+  if (kind === 'user') return said('user', requestOf(e.content), ts);
+  if (kind === 'error') return said('assistant', e.content || e.error, ts);
+  if (kind === 'result') return [{ back: 'next', n, error: failedStep(e), running: /^(RUNNING|PENDING|QUEUED|WAITING|GENERATING)$/.test(e.status) }];
+  if (kind !== 'model') return [];
+  return [...(e.thinking ? thought(`${n}.t`, e.thinking, ts) : []), ...said('assistant', e.content, ts), ...callsOf(e).map((c, k) => ({ ...step(`${n}.${k}`, describeAgy(c), ts), next: n, ...changed(changesOf(c)) }))];
+}
+const READ = { claude: readClaude, codex: readCodex, antigravity: readAgy };
 const textOfSummary = (p) => list(p.summary).map((s) => s.text || '').join('\n\n');
 
 function readLine(provider, line, at) {
@@ -111,22 +124,26 @@ function readLine(provider, line, at) {
   try { e = JSON.parse(line); } catch { return { items: [], meta: {} }; } // half written, or not ours
   const meta = {};
   if (!e || typeof e !== 'object') return { items: [], meta };
-  try { return { items: (provider === 'claude' ? readClaude : readCodex)(e, meta).map((x) => ({ ...x, at })), meta }; } catch { return { items: [], meta }; } // a shape we do not know
+  try { return { items: READ[provider](e, meta).map((x) => ({ ...x, at })), meta }; } catch { return { items: [], meta }; } // a shape we do not know
 }
 
 // the steps in a row go together, and each one learns how it went
 function together(items) {
   const out = [], steps = new Map();
-  let lastStep = null;
+  let lastStep = null, queue = [], turn = null; const told = new Map(); // queue: the steps of Antigravity that wait for their answer
   for (const x of items) {
     if (x.files) { if (lastStep && x.files.plus != null) { lastStep.plus = (lastStep.plus || 0) + x.files.plus; lastStep.minus = (lastStep.minus || 0) + x.files.minus; } continue; } // Codex tells the changes between the step and its answer
     if ('back' in x) {
-      const s = steps.get(x.back);
-      if (s) { s.state = x.error ? 'error' : 'ok'; if (x.plus != null) Object.assign(s, { plus: x.plus, minus: x.minus }); }
+      // the same step can be told twice, first while it runs and then when it ends
+      const s = x.back !== 'next' ? steps.get(x.back) : x.n != null && told.has(x.n) ? told.get(x.n) : queue.shift();
+      if (x.back === 'next' && s && x.n != null) told.set(x.n, s);
+      if (s && !x.running) { s.state = x.error ? 'error' : 'ok'; if (x.error && x.back === 'next') { delete s.plus; delete s.minus; } // it changed nothing
+        if (x.plus != null) Object.assign(s, { plus: x.plus, minus: x.minus }); }
       continue;
     }
     if (x.role !== 'tool') { out.push({ ...x }); continue; }
-    const s = { id: x.id, at: x.at, text: x.text, ...(x.state ? { state: x.state } : {}) };
+    const s = { id: x.id, at: x.at, text: x.text, ...(x.state ? { state: x.state } : {}), ...(x.plus != null ? { plus: x.plus, minus: x.minus } : {}) };
+    if (x.next != null) { if (turn !== x.next) { turn = x.next; queue = []; } queue.push(s); }
     if (!s.state) steps.set(x.id, lastStep = s);
     const g = out.at(-1);
     if (g?.role === 'tool') { g.steps.push(s); g.text = s.text; g.count = g.steps.length; } else out.push({ role: 'tool', text: s.text, ts: x.ts, at: x.at, count: 1, steps: [s] });
@@ -156,7 +173,11 @@ export async function history(provider, id, { limit = 40, before } = {}) {
     const { size } = await fh.stat(), to = before > 0 ? Math.min(before, size) : size;
     let start = to, rest = [], items = [], meta = {}, page = [];
     // how the last steps of an earlier page ended can be said a little further on
-    if (to < size) for (const l of (await readAt(fh, to, Math.min(size, to + STRETCH / 8))).toString('utf8').split('\n')) if (l) items.push(...readLine(provider, l, to).items.filter((x) => 'back' in x));
+    if (to < size) for (const l of (await readAt(fh, to, Math.min(size, to + STRETCH / 8))).toString('utf8').split('\n')) {
+      const more = l ? readLine(provider, l, to).items : [];
+      if (provider === 'antigravity' && more.some((x) => !('back' in x))) break; // the answers from here on belong to other steps
+      items.push(...more.filter((x) => 'back' in x));
+    }
     while (start > 0) {
       const next = Math.max(0, start - STRETCH);
       const buf = Buffer.concat([await readAt(fh, next, start), ...rest]);
@@ -180,8 +201,9 @@ export async function history(provider, id, { limit = 40, before } = {}) {
     // the first one can be a group of steps that comes from before: it stays for the next page, unless this is the beginning
     let first = start > 0 ? 1 : 0;
     if (page.length - first > limit) first = page.length - limit;
-    while (first > 0 && first < page.length && page[first].at === page[first - 1].at) first--; // one line can say several things
-    if (first === 0 && start > 0) first = Math.max(0, page.findIndex((x) => x.at !== page[0].at));
+    const joined = (i) => page[i].at === (page[i - 1].steps?.at(-1).at ?? page[i - 1].at); // one line can say several things, the first of them in the group before
+    while (first > 0 && first < page.length && joined(first)) first--;
+    if (first === 0 && start > 0) first = Math.max(0, page.findIndex((x, i) => i > 0 && !joined(i)));
     const messages = page.slice(first), from = messages.length ? messages[0].at : 0;
     return { messages, meta, from, to, more: first > 0 };
   } finally { await fh.close(); }
@@ -305,10 +327,10 @@ export async function detail(provider, id, { step: want = '', at } = {}) {
       for (let end; (end = buf.indexOf(10, i)) >= 0; i = end + 1) {
         const line = buf.subarray(i, end);
         if (!want) return { pics: picsOf(JSON.parse(line.toString())) };
-        if (!line.includes(want) && !(out && line.includes('"FileChange"'))) continue;
+        if (provider !== 'antigravity' && !line.includes(want) && !(out && line.includes('"FileChange"'))) continue;
         let e;
         try { e = JSON.parse(line.toString()); } catch { continue; }
-        try { out = (provider === 'claude' ? claudeDetail : codexDetail)(e, want, out) || out; } catch { continue; } // a shape we do not know
+        try { out = DETAIL[provider](e, want, out) || out; } catch { continue; } // a shape we do not know
         if (out?.done) return tidy(out);
       }
       rest = buf.subarray(i);
@@ -320,7 +342,7 @@ export async function detail(provider, id, { step: want = '', at } = {}) {
   } finally { await fh.close(); }
 }
 const picsOf = (e) => pieces(e?.message?.content || e?.attachment?.prompt || e?.payload?.content).filter((p) => p.image).map((p) => p.image);
-const tidy = ({ name, given, ...d }) => ({ ...d, files: fewer(d.files) });
+const tidy = ({ name, given, left, seen, mine, ...d }) => ({ ...d, files: fewer(d.files) });
 
 function claudeDetail(e, want, out) {
   if (!out && e.type === 'assistant') {
@@ -345,3 +367,22 @@ function codexDetail(e, want, out) {
   const { parts, error } = codexAnswer(p.output);
   return { ...out, output: parts, error, done: true };
 }
+function agyDetail(e, want, out) {
+  const kind = kindOf(e), [n, k] = want.split('.');
+  if (!out) {
+    if (kind !== 'model' || String(e.step_index) !== n) return null;
+    if (k === 't') return { asked: [], files: [], output: [clip(e.thinking)], done: true };
+    const c = callsOf(e)[k];
+    if (!c) return null;
+    const files = changesOf(c);
+    return { asked: files.length ? [] : asked(...askedOf(c)), files, output: [], left: +k, seen: [], done: false };
+  }
+  const n2 = e.step_index, mine = out.mine != null; // mine: its answer had begun, and it is told again when it ends
+  if (kind === 'model' || kind === 'user') return mine ? null : { ...out, done: true }; // it went on without an answer
+  if (kind !== 'result' || (mine ? n2 !== out.mine : out.seen.includes(n2))) return null;
+  if (!mine && out.left > 0) return { ...out, left: out.left - 1, seen: n2 == null ? out.seen : [...out.seen, n2] };
+  const error = failedStep(e), answer = answerOf(e);
+  if (/^(RUNNING|PENDING|QUEUED|WAITING|GENERATING)$/.test(e.status)) return { ...out, mine: n2 ?? -1, output: answer.trim() ? [clip(answer)] : [] };
+  return { ...out, output: answer.trim() ? (error || !out.files.length ? [clip(answer)] : []) : out.files.length ? [] : out.output, error, done: true };
+}
+const DETAIL = { claude: claudeDetail, codex: codexDetail, antigravity: agyDetail };

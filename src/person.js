@@ -14,6 +14,7 @@ import {
   MODELS, MODEL_IDS, ROLE_MODELS, POOLS, AGENT_POOLS, findBone,
 } from './people/library.js';
 import { say } from './i18n.js';
+import { providerOf } from './providers.js';
 
 export { loadPeople, peopleReady };
 
@@ -170,7 +171,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     if (r() < 0.6) L.tint = hex(num(shirtColor));
   } else { // agent
     L = randomLook(id, currentTheme(), { agent: true });
-    L.tint = hex(provider === 'codex' ? COLORS.codex : COLORS.claude);
+    L.tint = hex(providerOf(provider).color);
     L.bag = false;
   }
 

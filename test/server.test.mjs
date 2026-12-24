@@ -18,7 +18,7 @@ const project = fs.mkdtempSync(path.join(path.dirname(ENTRY), '..', '.test-proje
 fs.mkdirSync(path.join(project, '.git')); // so that it counts as a project of yours
 const env = {
   ...process.env,
-  RSC_CITY_CLAUDE_DIR: dir('claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'),
+  RSC_CITY_CLAUDE_DIR: dir('claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_ANTIGRAVITY_DIR: dir('gemini'), RSC_CITY_HOME: dir('home'),
   PATH: dir('bin'), // nothing else: your claude or your codex is never launched, not even by mistake
 };
 

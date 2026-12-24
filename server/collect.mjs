@@ -1,4 +1,4 @@
-// Reads the logs Claude Code and Codex write to disk and turns them
+// Reads the logs Claude Code, Codex and Antigravity write to disk and turns them
 // into the state of the city: projects (zones of the HQ) and agents (people).
 // Read-only. It touches nothing of the agents.
 import { gist } from './gist.mjs';
@@ -7,10 +7,11 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
-import { isHidden, tagOf } from './state.mjs';
+import { isHidden, tagOf, sessionInfo } from './state.mjs';
 import { linesOfCode } from './code.mjs';
 import { brainSummary } from './brain.mjs';
 import { asksOutside, markWaiting } from './live.mjs';
+import { ANTIGRAVITY_DIR, conversations, summaryOf, kindOf, callsOf, asClaude, asksYou, requestOf, failedStep } from './antigravity.mjs';
 
 const HOME = os.homedir();
 const CLAUDE_DIR = process.env.RSC_CITY_CLAUDE_DIR || path.join(HOME, '.claude', 'projects');
@@ -30,7 +31,7 @@ export const RULES = {
 };
 
 const IGNORED_PREFIXES = ['/private/tmp', '/tmp', '/private/var', '/var/folders',
-  path.join(HOME, '.claude'), path.join(HOME, '.codex')];
+  path.join(HOME, '.claude'), path.join(HOME, '.codex'), ANTIGRAVITY_DIR];
 
 // ---------- file helpers ----------
 
@@ -422,18 +423,106 @@ async function scanCodex(now, fileCache) {
       activity: s.activity, said: s.said, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
     });
   }
-  // if one of its subagents works, so does the agent
+  joinSubs(sessions, subs);
+  return { sessions, projectsActivity };
+}
+// if one of its subagents works, so does the agent
+function joinSubs(sessions, subs) {
   for (const sub of subs) {
     const p = sessions.find((x) => x.id === sub.parent);
     if (!p) continue;
     p.subagents.push({ id: sub.id, nick: sub.nick, activity: sub.activity, lastActivity: sub.lastActivity });
     p.lastActivity = Math.max(p.lastActivity, sub.lastActivity);
     p.pending = true;
+    if (sub.waits) { if (p.rawStatus !== 'help') { p.rawStatus = 'help'; p.activity = 'Needs your permission'; p.said = ''; } continue; }
     if (p.rawStatus !== 'help') {
       if (p.rawStatus !== 'working') p.activity = p.subagents.length === 1 ? (sub.nick ? `Its subagent ${sub.nick}: ${sub.activity}` : `Its subagent: ${sub.activity}`) : `${p.subagents.length} subagents working`;
       p.rawStatus = 'working';
     }
   }
+}
+
+// ---------- Antigravity ----------
+
+export const describeAgy = (call) => describeTool(...asClaude(call));
+const ERROR_MS = 60_000; // after an error the program tries again by itself: if it is still there after this long, it has stopped
+export function agyState(entries, quiet = 0) {
+  let status = 'idle', activity = 'Waiting for instructions', pending = false, said = '', model = '', prompt = '', cwd = '';
+  for (const e of entries) {
+    if (e.model) model = e.model;
+    if (kindOf(e) === 'user') prompt = requestOf(e.content) || prompt;
+    for (const c of callsOf(e)) if (typeof c.args.Cwd === 'string' && path.isAbsolute(c.args.Cwd)) cwd ||= c.args.Cwd;
+  }
+  const results = new Map(); // answers seen after the step that called the tools, the newest first; of each one, the last thing it said
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i], kind = kindOf(e);
+    if (kind === 'note') continue;
+    if (kind === 'result') { const k = e.step_index ?? `line ${i}`; if (!results.has(k)) results.set(k, e); status = 'working'; activity = 'Checking the result'; continue; }
+    if (kind === 'error') {
+      if (results.size) continue;
+      let first = i; // the program tries again and again: what counts is how long it has been without moving on
+      for (let j = i - 1; j >= 0 && ['error', 'note'].includes(kindOf(entries[j])); j--) if (kindOf(entries[j]) === 'error') first = j;
+      if (quiet + (Date.parse(e.created_at) - Date.parse(entries[first].created_at) || 0) > ERROR_MS) { status = 'help'; activity = 'Stopped halfway'; said = gist(e.content || e.error, true); } else { status = 'working'; activity = 'Thinking…'; } break; }
+    // what an older step says late is not an answer to this one
+    const answers = [...results.values()].reverse().filter((x) => !(x.step_index < e.step_index)).sort((a, b) => a.step_index - b.step_index || 0), gone = (x) => /^(CANCELED|INTERRUPTED|HALTED)$/.test(x.status);
+    if (gone(e) || (answers.length && gone(answers.at(-1)))) { status = 'idle'; activity = 'Interrupted'; break; }
+    if (kind === 'user') { status = 'working'; activity = answers.length ? 'Checking the result' : 'Reading your message'; break; }
+    const calls = callsOf(e), alive = (x) => !x || /^(RUNNING|PENDING|QUEUED|GENERATING|WAITING)$/.test(x.status);
+    if (calls.length) {
+      const ask = calls.find((c, k) => asksYou(c) && alive(answers[k])), wait = answers.findIndex((x) => x.status === 'WAITING'), open = calls.findIndex((c, k) => alive(answers[k]));
+      if (ask) { status = 'help'; activity = 'Is asking you a question'; said = gist(questionOf(ask) || e.content, true); }
+      else if (wait >= 0) { status = 'help'; activity = calls[wait] ? `Needs your permission: ${describeAgy(calls[wait])}` : 'Needs your permission'; }
+      else { status = 'working'; activity = open < 0 ? 'Checking the result' : describeAgy(calls[open]); pending = open >= 0; }
+      break;
+    }
+    if (answers.length || (e.status && e.status !== 'DONE' && !failedStep(e))) { status = 'working'; activity = 'Thinking…'; break; }
+    const text = String(e.content || '');
+    if (failedStep(e)) { status = 'help'; activity = 'Stopped halfway'; } else if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; } else { status = 'done'; activity = 'Finished'; }
+    if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
+    said = gist(text, status === 'help');
+    break;
+  }
+  if (status !== 'working') pending = false;
+  return { status, activity, pending, said, model, prompt, cwd };
+}
+function questionOf({ args: a }) {
+  const q = a.Questions ?? a.questions ?? a.Question ?? a.question ?? a.Message ?? a.message, one = Array.isArray(q) ? q[0] : q;
+  return typeof one === 'string' ? one : one?.question || one?.Question || '';
+}
+
+async function scanAgy(now, fileCache) {
+  const subs = [], sessions = [], projectsActivity = [];
+  for (const c of await conversations()) try { await one(c); } catch { /* gone or closed to us: the others are still there */ }
+  async function one({ id, house, file, st }) {
+    if (now - st.mtimeMs > RULES.importanceWindowMs) return;
+    const row = await summaryOf(house, id);
+    let cached = fileCache.get(file);
+    if (!cached) {
+      const head = await readHead(file), first = agyState(head);
+      const you = head.find((e) => kindOf(e) === 'user' && requestOf(e.content));
+      cached = { cwd: first.cwd, title: you ? clip(requestOf(you.content), 80) : '', firstTs: Date.parse(head[0]?.created_at || '') || st.birthtimeMs };
+      if (head.length) fileCache.set(file, cached);
+    }
+    // the folder: what its database says, the one you gave it when creating it from here, or where it ran its first command
+    const known = row?.folders[0] || sessionInfo(id)?.cwd || cached.cwd;
+    projectsActivity.push({ cwd: known, bytes: st.size, firstTs: cached.firstTs, lastTs: st.mtimeMs });
+    if (now - st.mtimeMs > RULES.showWindowMs) return;
+    const s = agyState(await readTail(file), now - st.mtimeMs), cwd = known || s.cwd;
+    if (!known && s.cwd) cached.cwd = s.cwd;
+    // its database knows that it stopped, when the log does not say so
+    if (row?.killed && /^Needs your permission/.test(s.activity)) s.status = 'working';
+    if (s.status === 'working' && (row?.killed || (row?.idle && row.at >= st.mtimeMs - 1000 && now - st.mtimeMs > 5000))) Object.assign(s, { status: 'idle', activity: 'Interrupted', pending: false });
+    if (row?.parent) {
+      const waits = s.status === 'help' && /^Needs your permission/.test(s.activity) && !row.idle;
+      if (waits ? now - st.mtimeMs <= RULES.pendingToolMs : now - st.mtimeMs <= RULES.subagentLiveMs && s.status === 'working') subs.push({ parent: row.parent, id, nick: '', activity: s.activity, lastActivity: st.mtimeMs, waits });
+      return;
+    }
+    sessions.push({
+      id, provider: 'antigravity', cwd, title: clip(row?.title, 80) || cached.title, prompt: clip(s.prompt, 120), branch: '', model: s.model, rawStatus: s.status, pending: s.pending,
+      activity: s.activity, said: s.said, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
+    });
+  }
+  joinSubs(sessions, subs);
   return { sessions, projectsActivity };
 }
 
@@ -467,7 +556,8 @@ export const knownProject = (p) => lastProjects.has(p);
 
 export async function collect() {
   const now = Date.now();
-  const [c, x] = await Promise.all([scanClaude(now, fileCache), scanCodex(now, fileCache)]);
+  const none = { sessions: [], projectsActivity: [] };
+  const [c, x, g] = await Promise.all([scanClaude(now, fileCache), scanCodex(now, fileCache), scanAgy(now, fileCache).catch(() => none)]);
   const projects = new Map();
   const touch = (cwd) => {
     if (ignoredCwd(cwd)) return null;
@@ -478,12 +568,12 @@ export async function collect() {
     }
     return projects.get(root);
   };
-  for (const a of [...c.projectsActivity, ...x.projectsActivity]) {
+  for (const a of [...c.projectsActivity, ...x.projectsActivity, ...g.projectsActivity]) {
     const p = touch(a.cwd);
     if (!p) continue;
     p.bytes += a.bytes; p.sessions += 1; p.lastActivity = Math.max(p.lastActivity, a.lastTs);
   }
-  const sessions = [...c.sessions, ...x.sessions];
+  const sessions = [...c.sessions, ...x.sessions, ...g.sessions];
   markWaiting(sessions, now, (s) => finalStatus(s.rawStatus, now - s.lastActivity, s.pending) === 'working');
   for (const { file, asks, ...s } of sessions) {
     if (isHidden(s.id)) continue; // deleted, or replaced when the context was cleared

@@ -10,7 +10,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rsc-city-live-'));
 const project = fs.mkdtempSync(fileURLToPath(new URL('../.test-live-', import.meta.url)));
 const dir = (n) => { const d = path.join(tmp, n); fs.mkdirSync(d, { recursive: true }); return d; };
 const bin = dir('bin'), box = dir('home/windows'), says = path.join(tmp, 'agents.json'), ran = path.join(tmp, 'ran.txt');
-Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: dir('claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'), CLAUDE_CONFIG_DIR: dir('config'), PATH: bin, RSC_CITY_SPEED: '5' });
+Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: dir('claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_ANTIGRAVITY_DIR: dir('gemini'), RSC_CITY_HOME: dir('home'), CLAUDE_CONFIG_DIR: dir('config'), PATH: bin, RSC_CITY_SPEED: '5' });
 const program = (name, text) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
 const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const until = async (f, ms = 6000) => { for (const t = Date.now() + ms; Date.now() < t; await wait(50)) if (await f()) return true; return false; };

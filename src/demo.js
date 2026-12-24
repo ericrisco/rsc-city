@@ -35,7 +35,7 @@ export function startDemo(onState) {
     brain: pi < 3 || name === 'blog' ? { notes: 160 } : null,
     lastActivity: now0,
     agents: Array.from({ length: n }, (_, i) => ({
-      id: `${name}-${i}`, provider: r() < 0.7 ? 'claude' : 'codex', title: pick(TASKS), prompt: '', tag: pick(TAGS),
+      id: `${name}-${i}`, provider: ((n) => (n < 0.62 ? 'claude' : n < 0.86 ? 'codex' : 'antigravity'))(r()), title: pick(TASKS), prompt: '', tag: pick(TAGS),
       branch: 'main', model: '', status: pi === 0 && i === 1 ? 'help' : pick(['working', 'working', 'working', 'done', 'idle']),
       activity: pick(ACTS), startedAt: now0 - i * 1000, lastActivity: now0 - r() * 600_000, idleMs: 0,
       subagents: [], nextChange: now0 + 4000 + r() * 12000,

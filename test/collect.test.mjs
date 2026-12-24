@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rsc-city-collect-'));
 const project = fs.mkdtempSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.test-project-')); // outside the temporary folder, which the city ignores
 fs.mkdirSync(path.join(project, '.git'));
-Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: path.join(tmp, 'claude'), RSC_CITY_CODEX_DIR: path.join(tmp, 'codex'), RSC_CITY_HOME: path.join(tmp, 'home') });
+Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: path.join(tmp, 'claude'), RSC_CITY_CODEX_DIR: path.join(tmp, 'codex'), RSC_CITY_ANTIGRAVITY_DIR: path.join(tmp, 'gemini'), RSC_CITY_HOME: path.join(tmp, 'home') });
 after(() => { fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(project, { recursive: true, force: true }); });
 
 const timestamp = new Date().toISOString();
