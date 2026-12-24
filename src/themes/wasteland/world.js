@@ -18,6 +18,7 @@ import { createWorld, CHUNK } from '../../world.js';
 import T from '../wasteland.js';
 import { makeVehicle } from './vehicles.js';
 import { WL } from './palette.js';
+import { hangSky } from '../../sky.js';
 
 const LOT = 22, ROAD = 6, P = LOT + ROAD, FLOOR_H = 2.6;
 
@@ -204,7 +205,7 @@ export function createWasteland({ scene = null, seed = 1234 } = {}) {
     saved.cssPrio = document.body.style.getPropertyPriority('background');
     document.body.style.setProperty('background', T.css, 'important');
     for (const [o] of saved.hide) o.visible = false;
-    if (camera) { sky = T.backdrop(); camera.add(sky.group); saved.camera = camera; }
+    if (camera) { sky = hangSky(T.backdrop(), sc); sky.street(camera); }
     saved.scene = sc;
   }
   function restoreLook({ renderer, hemi, rim, sun, bloom } = {}) {
@@ -219,7 +220,7 @@ export function createWasteland({ scene = null, seed = 1234 } = {}) {
     if (s.scene) { s.scene.fog = s.fog; s.scene.background = s.bg; }
     document.body.style.setProperty('background', s.css, s.cssPrio);
     for (const [o, v] of s.hide) o.visible = v;
-    if (sky) { s.camera?.remove(sky.group); sky.dispose?.(); sky = null; }
+    if (sky) { sky.dispose(); sky = null; }
   }
   // applyLook keeps the values of the objects you pass it; restoreLook needs the same objects
   let lookTargets = null;

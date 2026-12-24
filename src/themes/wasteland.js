@@ -49,12 +49,13 @@ function createSky() {
   sun.position.set(290, 40, 0);
   sun.scale.set(130, 130, 1);
   group.add(sun);
-  const tex = dustTex();
+  const tex = dustTex(), bands = [];
   for (let i = 0; i < 5; i++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: i % 2 ? 0xf3c48a : 0xe8a868, transparent: true, depthWrite: false, opacity: 0.5, fog: false }));
     sp.position.set((r() - 0.5) * 600, -40 + i * 30, 6);
     sp.scale.set(1400, 90, 1);
     group.add(sp);
+    bands.push(sp);
   }
   // distant columns of smoke
   const smokeTex = glowTex('skysmoke', [[0, 'rgba(70,56,48,.6)'], [0.6, 'rgba(90,72,60,.25)'], [1, 'rgba(90,72,60,0)']], 128);
@@ -76,16 +77,15 @@ function createSky() {
     const s = 180 + r() * 260;
     sp.scale.set(s, s * 0.3, 1);
     group.add(sp);
-    clouds.push({ sp, v: 3 + r() * 6 });
+    clouds.push({ o: sp, v: 3 + r() * 6 });
   }
   let t = 0;
   return {
-    group,
+    group, clouds, bands,
     update(dt, zoom = 1, halfHeight = 260) {
       t += dt;
       group.scale.setScalar(halfHeight / 260 / zoom);
-      for (const c of clouds) { c.sp.position.x += c.v * dt; if (c.sp.position.x > 620) c.sp.position.x = -620; }
-      for (const p of plumes) p.sp.position.x = p.x0 + p.k * p.k * 2.2 + Math.sin(t * 0.3 + p.k) * p.k * 2;
+      for (const p of plumes) if (p.sp.parent === group) p.sp.position.x = p.x0 + p.k * p.k * 2.2 + Math.sin(t * 0.3 + p.k) * p.k * 2;
     },
     dispose() { group.traverse((o) => o.material?.dispose?.()); },
   };

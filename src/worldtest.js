@@ -1,6 +1,7 @@
 // Test bench of the outside world: the real city (without buildings) + the procedural world,
 // a simple car and a chase camera. /world.html?theme=urban|medieval|mars|space|wasteland
 import * as THREE from 'three';
+import { hangSky } from './sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -31,8 +32,8 @@ document.body.style.background = T.css;
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.3, 9000);
 scene.add(cam);
-const backdrop = T.backdrop ? T.backdrop() : null;
-if (backdrop) cam.add(backdrop.group);
+const backdrop = T.backdrop ? hangSky(T.backdrop(), scene) : null;
+backdrop?.street(cam);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, cam));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), ...(T.bloom || [0.75, 0.55, 0.92])));

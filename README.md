@@ -129,6 +129,8 @@ passes, rebounds and a scoreboard. As soon as you write to somebody, they run ba
 
 - **Call** brings it back to its desk and opens its chat.
 - **Go home** takes it out of the building. It comes back when it starts working or when you call it.
+- **The bin**, in the list on the left when you point at an agent, deletes it. It asks in the same row, and the session goes to the
+  trash.
 - **The tag** says what it works on (up to 28 characters). You set it when you create the agent and change it with the pencil. It
   survives clearing the context.
 
@@ -216,9 +218,11 @@ hologram: click it, or press "Go down to the brain".
 - Each dot is a note and each line is a link (`[[like this]]` or Markdown).
 - Notes edited in the last 24 hours pulse in white.
 - Hover to read one. Click to open it, with its properties and who links to it. From there it opens in Obsidian.
-- The room grows with the notes. It draws 700 at most.
+- On the left, the last notes created. On the right, the last ones modified. Point at one to see where it is in the graph, click to open
+  it. What the agents write while you are there comes in by itself.
+- The room grows with the notes. It draws 700 at most: if there are more, the ones touched last.
 
-A project counts if it has `.rsc/` or `.rsc.json` next to `02-DOCS/`. The city only reads those files.
+A project counts if it has `.rsc/` or `.rsc.json` next to `02-DOCS/`. The city only reads those files, and asks git when each note was added.
 
 ### All your projects
 
@@ -569,6 +573,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `board.js`, `tasks.js`, `tags.js` | Board and tags |
 | `basement.js` | The brain room |
 | `themes/` | The four styles and the Wasteland |
+| `sky.js` | The sky of each style, hung from the world |
 | `city.js`, `districts.js`, `life.js` | Streets, districts and neighbours |
 | `person.js`, `people/` | Animated people |
 | `play.js`, `play/` | Play mode: weapons, driving, police, traffic and gangs |

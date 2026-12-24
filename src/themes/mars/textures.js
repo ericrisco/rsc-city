@@ -342,7 +342,8 @@ export function dustCloudTex() {
   return canvasTex('dustcloud', 256, 128, (g, w, h) => {
     const r = rng(77);
     for (let i = 0; i < 26; i++) {
-      const x = w * (0.15 + r() * 0.7), y = h * (0.35 + r() * 0.3), rad = 18 + r() * 40;
+      let x = w * (0.15 + r() * 0.7), y = h * (0.35 + r() * 0.3), rad = 18 + r() * 40;
+      x = Math.min(w - rad, Math.max(rad, x)); y = Math.min(h - rad, Math.max(rad, y)); // whole: a cut puff shows its edge in the sky
       const grd = g.createRadialGradient(x, y, 0, x, y, rad);
       grd.addColorStop(0, 'rgba(255,255,255,.22)');
       grd.addColorStop(1, 'rgba(255,255,255,0)');

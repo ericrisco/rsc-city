@@ -271,7 +271,8 @@ export function dustTex() {
   return canvasTex('wl-dust', 256, 128, (g, w, h) => {
     const r = rng(79);
     for (let i = 0; i < 34; i++) {
-      const x = w * (0.1 + r() * 0.8), y = h * (0.3 + r() * 0.4), rad = 16 + r() * 44;
+      let x = w * (0.1 + r() * 0.8), y = h * (0.3 + r() * 0.4), rad = 16 + r() * 44;
+      x = Math.min(w - rad, Math.max(rad, x)); y = Math.min(h - rad, Math.max(rad, y)); // whole: a cut puff shows its edge in the sky
       const grd = g.createRadialGradient(x, y, 0, x, y, rad);
       grd.addColorStop(0, 'rgba(255,255,255,.2)');
       grd.addColorStop(1, 'rgba(255,255,255,0)');

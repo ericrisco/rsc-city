@@ -1,5 +1,4 @@
-// Day sky: low poly clouds that drift, fixed to the camera
-// (like the space background: they do not move when you pan and always take up the same).
+// Day sky: low poly clouds that drift (src/sky.js hangs them from the world).
 import * as THREE from 'three';
 import { rng } from '../../kit.js';
 import { Baker, icoGeo } from './parts.js';
@@ -30,19 +29,12 @@ export function createSky() {
     const sc = 0.55 + r() * 0.75 + (y > 150 ? 0.3 : 0);
     m.scale.setScalar(sc);
     group.add(m);
-    clouds.push({ m, speed: 2 + r() * 4 });
+    clouds.push({ o: m, v: 2 + r() * 4 });
   }
-  // two very soft strips of mist on the horizon
-  let t = 0;
   return {
-    group,
+    group, clouds,
     update(dt, zoom, halfHeight = 260) {
-      t += dt;
       group.scale.setScalar(halfHeight / 260 / zoom);
-      for (const c of clouds) {
-        c.m.position.x += c.speed * dt;
-        if (c.m.position.x > 560) c.m.position.x = -560;
-      }
     },
   };
 }

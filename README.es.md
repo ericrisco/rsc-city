@@ -129,6 +129,8 @@ pases, rebotes y marcador. En cuanto escribes a alguien, vuelve corriendo a su m
 
 - **Llamar** hace que vuelva a su mesa y te abre su chat.
 - **A casa** lo saca del edificio. Vuelve cuando se pone a trabajar o cuando le llamas.
+- **La papelera**, en la lista de la izquierda al señalar a un agente, lo borra. Pregunta en la misma fila, y su sesión va a la
+  papelera.
 - **La etiqueta** dice a qué se dedica (hasta 28 letras). Se pone al crearlo y se cambia con el lápiz. Le sigue aunque limpies
   su contexto.
 
@@ -215,9 +217,11 @@ tiene un holograma: haz clic en él, o en «Bajar al cerebro».
 - Cada punto es una nota y cada línea, un enlace (`[[así]]` o Markdown).
 - Laten en blanco las notas editadas en las últimas 24 horas.
 - Pasa el ratón para leerla. Haz clic para abrir su ficha, con sus propiedades y quién la enlaza. Desde ahí se abre en Obsidian.
-- La sala crece con las notas. Se dibujan 700 como mucho.
+- A la izquierda, las últimas notas creadas. A la derecha, las últimas modificadas. Señala una para ver dónde está en el grafo y haz clic
+  para abrirla. Lo que escriben los agentes mientras estás allí entra solo.
+- La sala crece con las notas. Se dibujan 700 como mucho: si hay más, las últimas que se han tocado.
 
-Se reconoce por tener `.rsc/` o `.rsc.json` junto a `02-DOCS/`. La ciudad solo lee esos ficheros.
+Se reconoce por tener `.rsc/` o `.rsc.json` junto a `02-DOCS/`. La ciudad solo lee esos ficheros, y le pregunta a git cuándo se añadió cada nota.
 
 ### Todos tus proyectos
 
@@ -567,6 +571,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `board.js`, `tasks.js`, `tags.js` | Tablón y etiquetas |
 | `basement.js` | La sala del cerebro |
 | `themes/` | Los cuatro estilos y el Páramo |
+| `sky.js` | El cielo de cada estilo, fijo al mundo |
 | `city.js`, `districts.js`, `life.js` | Calles, barrios y vecinos |
 | `person.js`, `people/` | Personas animadas |
 | `play.js`, `play/` | Modo juego: armas, conducción, policía, tráfico y bandas |

@@ -126,7 +126,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     cam.aspect = innerWidth / innerHeight;
     cam.updateProjectionMatrix();
     renderPass.camera = cam;
-    if (backdrop) cam.add(backdrop.group);
+    backdrop?.street(cam);
     score = 0; combo = 1; comboT = 0; nitro = 1; time = 0; armour = 0;
     // what was noted with the clock of the last game
     safeT = 0; shotAt = -10; bannerUntil = 0; hintUntil = 0; view.touched = -10;
@@ -243,9 +243,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       o.visible = false; objs.push(o);
       o.traverse((x) => { if (x.isCSS2DObject && x.visible) { x.visible = false; tags.push(x); } });
     }
-    const bd = backdrop?.group; // the sky of the city style
-    if (bd?.visible) bd.visible = false;
-    return () => { for (const o of objs) o.visible = true; for (const x of tags) x.visible = true; if (bd) bd.visible = true; };
+    return () => { for (const o of objs) o.visible = true; for (const x of tags) x.visible = true; };
   }
   // lights, bloom and renderer the Wasteland puts its look on (if main.js does not pass them, the lights are searched in the scene)
   function lookTargets() {
@@ -320,7 +318,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     player = null;
     hud.remove(); hud = null;
     renderPass.camera = orthoCamera;
-    if (backdrop) orthoCamera.add(backdrop.group);
+    backdrop?.above(orthoCamera);
     sound.ctx.suspend();
     onStop?.();
   }

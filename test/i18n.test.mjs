@@ -46,7 +46,7 @@ test('each translation keeps the holes, the paths and the tags of its text, and 
   const kept = (s) => [holes(s), ...(s.match(/~\/[\w./-]+[\w/]|<[^>]+>/g) || []).sort()].join(' ');
   for (const [en, to] of [...Object.entries(es.ui), ...Object.entries(es.server)]) {
     assert.equal(kept(to), kept(en), en);
-    if (!/commits?$/.test(en)) assert.notEqual(to, en);
+    if (!/commits?$|^No$/.test(en)) /* the same word in both */ assert.notEqual(to, en);
   }
 });
 

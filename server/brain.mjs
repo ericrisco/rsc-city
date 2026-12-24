@@ -3,8 +3,9 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 
-const MAX_NOTES = 700;
+const MAX_NOTES = 700, MAX_FILES = 5000;
 
 export function brainDir(root) {
   const isRsc = fs.existsSync(path.join(root, '.rsc')) || fs.existsSync(path.join(root, '.rsc.json'));
@@ -42,18 +43,53 @@ function countMd(dir, depth = 0) {
 async function listMd(dir) {
   const out = [];
   async function walk(d, depth) {
-    if (depth > 6 || out.length >= MAX_NOTES) return;
+    if (depth > 6 || out.length >= MAX_FILES) return;
     let ents = [];
     try { ents = await fsp.readdir(d, { withFileTypes: true }); } catch { return; }
     for (const e of ents) {
       if (e.name.startsWith('.')) continue;
       const full = path.join(d, e.name);
       if (e.isDirectory()) await walk(full, depth + 1);
-      else if (e.name.endsWith('.md') && out.length < MAX_NOTES) out.push(full);
+      else if (e.name.endsWith('.md') && out.length < MAX_FILES) out.push(full);
     }
   }
   await walk(dir, 0);
-  return out;
+  const files = (await Promise.all(out.map(async (file) => { const st = await fsp.stat(file).catch(() => null); return st && { file, mtime: st.mtimeMs, born: st.birthtimeMs }; }))).filter(Boolean);
+  if (files.length <= MAX_NOTES) return files;
+  // they do not all fit: the ones touched last stay
+  const last = new Set([...files].sort((a, b) => b.mtime - a.mtime).slice(0, MAX_NOTES));
+  return files.filter((f) => last.has(f));
+}
+
+const git = (dir, args) => new Promise((ok) => { execFile('git', ['-C', dir, ...args], { timeout: 5000, maxBuffer: 32e6 }, (err, out) => ok(err ? '' : String(out))); });
+const sameName = (p) => p.normalize('NFC'); // on a Mac, the disk and git may write the accents in two ways
+// What git knows of each note, by its path inside `dir`: its first and last commit, how many, and whether it has changes since.
+async function gitDates(dir) {
+  const [log, changed] = await Promise.all([
+    git(dir, ['log', '-z', '--no-renames', '--relative', '--name-only', '--format=%x01%ct', '--', '.']),
+    git(dir, ['diff', '-z', '--name-only', '--relative', 'HEAD', '--', '.']),
+  ]);
+  const known = new Map();
+  let at = 0;
+  for (const raw of log.split('\0')) {
+    const t = raw.replace(/^\n/, '');
+    if (t[0] === '\x01') { at = t.slice(1) * 1000; continue; }
+    if (!t) continue;
+    const k = known.get(sameName(t));
+    if (k) { k.first = at; k.n++; } else known.set(sameName(t), { first: at, last: at, n: 1 }); // the newest comes first
+  }
+  for (const p of changed.split('\0')) { const k = known.get(sameName(p)); if (k) k.dirty = true; }
+  return known;
+}
+// When a note was created and when it was last modified, with what the disk and git say.
+//   Created: many programs save by writing the file again, and then the disk says it has just been born; some disks do not
+//   know (0). Whichever says it is older is right.
+//   Modified: a clone or a change of branch also writes the file. If it is as in its last commit but was written later, that
+//   is what happened, and the date is that of the commit.
+export function datesOf({ born, mtime }, g) {
+  const created = Math.min(mtime, born || mtime, g?.first || Infinity);
+  const byGit = g && !g.dirty && mtime > g.last + 2000;
+  return { created, mtime: !byGit ? mtime : g.n > 1 ? g.last : created };
 }
 
 function excerpt(text) {
@@ -66,22 +102,19 @@ function excerpt(text) {
 export async function brainGraph(root) {
   const dir = brainDir(root);
   if (!dir) return null;
-  const files = await listMd(dir);
+  const [files, known] = await Promise.all([listMd(dir), gitDates(dir)]);
   const notes = [];
   const byBase = new Map();
   const byRel = new Map();
-  for (const file of files) {
+  for (const { file, mtime: written, born } of files) {
     const rel = path.relative(dir, file).replace(/\.md$/, '');
     let text = '';
-    let mtime = 0;
-    try {
-      text = await fsp.readFile(file, 'utf8');
-      mtime = (await fsp.stat(file)).mtimeMs;
-    } catch { continue; }
+    try { text = await fsp.readFile(file, 'utf8'); } catch { continue; }
+    const { created, mtime } = datesOf({ born, mtime: written }, known.get(sameName(path.relative(dir, file).split(path.sep).join('/'))));
     const fm = text.match(/^---[\s\S]*?\ntitle:\s*["']?(.+?)["']?\s*\n[\s\S]*?---/);
     const h1 = text.match(/^#\s+(.+)$/m);
     const title = (fm?.[1] || h1?.[1] || path.basename(rel)).trim();
-    const note = { id: rel, title, folder: rel.includes('/') ? rel.split('/')[0] : '', mtime, excerpt: excerpt(text), text, links: [] };
+    const note = { id: rel, title, folder: rel.includes('/') ? rel.split('/')[0] : '', mtime, created, excerpt: excerpt(text), text, links: [] };
     notes.push(note);
     byRel.set(rel.toLowerCase(), note);
     const b = path.basename(rel).toLowerCase();

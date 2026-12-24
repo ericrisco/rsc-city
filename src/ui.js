@@ -17,7 +17,7 @@ export function agentName(id) {
   return NAMES[h % NAMES.length];
 }
 
-export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, onProjects, onAgent, onSummon, onSendHome, onNewAgent, onHide, onTag, onBoard, onArea, where = () => '', onStyle, onPlay, themes = [], style, demo }) {
+export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, onLeaveBrain, onNote, onPointNote, onDelete, onProjects, onAgent, onSummon, onSendHome, onNewAgent, onHide, onTag, onBoard, onArea, where = () => '', onStyle, onPlay, themes = [], style, demo }) {
   const root = document.getElementById('ui');
   root.innerHTML = `
     <header class="brand card">
@@ -34,6 +34,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
     <button class="play card" title="${say('Walk into the HQ yourself and move around the city (G key)')}"><span>${icon('play', { size: 18 })}</span><b>${say('Play')}</b><small>G</small></button>
     <section class="totals card"></section>
     <nav class="projects card"><h2>${say('Projects')} <button class="allp" title="${say('See every project and choose which ones show (P)')}">${icon('filter', { size: 12 })} ${say('Filter')}</button></h2><ul></ul><div class="hiddenp"></div></nav>
+    <aside class="newest card"></aside>
     <aside class="panel card"></aside>
     <div class="controls">
       <button data-a="rl" title="${say('Rotate (Q)')}">⟲</button>
@@ -70,6 +71,17 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
   $('.areas').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) onArea(b.dataset.k); });
   $('.play').addEventListener('click', () => onPlay());
   $('.projects ul').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bye]');
+    if (b) {
+      const { bye, id } = b.dataset;
+      asking = bye === 'ask' ? id : null;
+      if (bye === 'yes') { leaving.add(id); Promise.resolve(onDelete(id)).catch(() => {}).finally(() => { leaving.delete(id); again(); }); }
+      again();
+      if (bye === 'ask') $('.projects .bye-ask [data-bye="no"]')?.focus();
+      if (bye === 'no') backToBin(id);
+      return;
+    }
+    if (e.target.closest('.bye-ask')) return;
     const who = e.target.closest('[data-agent]');
     if (who) { onAgent(who.dataset.agent); return; }
     const li = e.target.closest('li[data-id]');
@@ -77,9 +89,38 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
     if (e.target.closest('.hide')) { e.stopPropagation(); onHide(li.dataset.id); return; }
     onOpen(li.dataset.id);
   });
+  const backToBin = (id) => [...root.querySelectorAll('.projects .bin')].find((x) => x.dataset.id === id)?.focus();
+  $('.projects ul').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !e.target.closest('.bye-ask')) return;
+    e.stopPropagation(); // it says no, and does not leave the zone
+    const id = asking;
+    asking = null; again(); backToBin(id);
+  });
   $('.projects ul').addEventListener('mouseover', (e) => { const r = e.target.closest('[data-agent]'); if (r) onHover(r.dataset.agent, true); });
   $('.projects ul').addEventListener('mouseout', (e) => { const r = e.target.closest('[data-agent]'); if (r) onHover(r.dataset.agent, false); });
-  const panel = $('.panel');
+  const panel = $('.panel'), newest = $('.newest');
+  // each agent on the left, with its bin; it asks right there, in its row
+  let asking = null, drawn = null; // who it is asking about · the last thing drawn
+  const leaving = new Set(); // you have said yes and it is not gone yet
+  const again = () => { if (drawn) api.render(...drawn); };
+  const crewRow = (a) => (leaving.has(a.id) ? `<div class="who leaving">${say('Deleting {name}…', { name: esc(agentName(a.id)) })}</div>` : asking === a.id
+    ? `<div class="who bye-ask" role="alertdialog" aria-label="${say('Delete {name}?', { name: esc(agentName(a.id)) })}"><span>${say('Delete {name}?', { name: `<b>${esc(agentName(a.id))}</b>` })}</span><button data-bye="yes" data-id="${esc(a.id)}">${say('Yes')}</button><button data-bye="no" data-id="${esc(a.id)}">${say('No')}</button></div>`
+    : `<div class="who"><button data-agent="${esc(a.id)}" title="${say('Open its chat · {a}', { a: esc(a.title || ts(a.activity)) })}"><i class="dot ${a.status}"></i><b>${esc(agentName(a.id))}</b>${tagChip(a.tag)}</button><button class="bin" data-bye="ask" data-id="${esc(a.id)}" title="${say('Delete {name}: its session goes to the trash', { name: esc(agentName(a.id)) })}" aria-label="${say('Delete {name}?', { name: esc(agentName(a.id)) })}">${icon('trash', { size: 15 })}</button></div>`);
+  const painted = new WeakMap();
+  // what: what is being painted there; if it is still the same, it stays scrolled as it was
+  function paint(el, html, what = '') {
+    const was = painted.get(el);
+    if (was?.html === html && el.childElementCount) return;
+    const at = was?.what === what ? el.scrollTop : 0, on = el.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
+    el.innerHTML = html; painted.set(el, { html, what });
+    el.scrollTop = at;
+    // the one that had the focus has it again (a note can be twice, and one of them hidden)
+    if (on && Object.keys(on).length) [...el.querySelectorAll('button')].find((b) => b.offsetParent && Object.keys(on).every((k) => b.dataset[k] === on[k]))?.focus({ preventScroll: true });
+  }
+  for (const el of [panel, newest]) {
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-note]'); if (b) onNote(b.dataset.note); });
+    for (const [on, id] of [['mouseover', true], ['focusin', true], ['mouseout', false], ['focusout', false]]) el.addEventListener(on, (e) => { const b = e.target.closest('[data-note]'); if (b) onPointNote(id ? b.dataset.note : null); });
+  }
   panel.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
     if (act) { e.stopPropagation(); if (act.dataset.act === 'call') onSummon(act.dataset.id); else if (act.dataset.act === 'home') onSendHome?.(act.dataset.id); else if (act.dataset.act === 'new') onNewAgent(); else if (act.dataset.act === 'tag') onTag(act.dataset.id, act); else onAgent(act.dataset.id); return; }
@@ -92,7 +133,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
   panel.addEventListener('mouseover', (e) => { const r = e.target.closest('[data-agent]'); if (r) onHover(r.dataset.agent, true); });
   panel.addEventListener('mouseout', (e) => { const r = e.target.closest('[data-agent]'); if (r) onHover(r.dataset.agent, false); });
 
-  return {
+  const api = {
     ready() { $('.loading').remove(); },
     version: $('.ver'),
     offline(off) {
@@ -104,22 +145,23 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
       for (const p of state.projects) for (const a of p.agents) c[a.status]++;
       $('.totals').innerHTML = ['working', 'help', 'done', 'idle']
         .map((s) => `<div class="tot ${s}"><b>${c[s]}</b><span>${STATUS_LABEL[s]}</span></div>`).join('');
-      $('.projects ul').innerHTML = state.projects.map((p) => {
+      drawn = [state, openId];
+      paint($('.projects ul'), state.projects.map((p) => {
         const counts = { working: 0, help: 0, done: 0, idle: 0 };
         for (const a of p.agents) if (a.status in counts) counts[a.status]++;
         const dots = Object.entries(counts).filter(([, v]) => v).sort((a, b) => ORDER[a[0]] - ORDER[b[0]])
           .map(([s, v]) => `<span class="chip ${s}">${v}</span>`).join('');
         return `<li data-id="${esc(p.id)}" class="${p.id === openId ? 'on' : ''}">
           <span class="tier">${'▮'.repeat(p.tier)}</span><span class="pname">${esc(p.name)}</span><span class="chips">${dots}</span><button class="hide" title="${say('Remove from the HQ')}">${icon('eyeOff', { size: 13 })}</button>
-          ${p.agents.length ? `<div class="crew">${[...p.agents].sort((a, b) => ORDER[a.status] - ORDER[b.status]).map((a) => `<button data-agent="${esc(a.id)}" title="${say('Open its chat · {a}', { a: esc(a.title || ts(a.activity)) })}"><i class="dot ${a.status}"></i><b>${esc(agentName(a.id))}</b>${tagChip(a.tag)}</button>`).join('')}</div>` : ''}</li>`;
-      }).join('');
+          ${p.agents.length ? `<div class="crew">${[...p.agents].sort((a, b) => ORDER[a.status] - ORDER[b.status]).map(crewRow).join('')}</div>` : ''}</li>`;
+      }).join(''));
       $('.hiddenp').textContent = state.hiddenCount ? say('{n} out of the HQ · manage', { n: state.hiddenCount }) : '';
     },
     renderPanel(project, now) {
       if (!project) { panel.classList.remove('show'); return; }
       panel.classList.add('show');
       const agents = [...project.agents].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.lastActivity - a.lastActivity);
-      panel.innerHTML = `
+      paint(panel, `
         <button class="back">${icon('back', { size: 14 })} ${say('See the whole HQ')} <kbd>Esc</kbd></button>
         <h2>${esc(project.name)}</h2>
         <p class="path">${esc(project.path)}</p>
@@ -149,12 +191,17 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
                 ${(a.subagents || []).map((s) => `<div class="sub" data-agent="${esc(a.id + '/' + s.id)}">${icon('screen', { size: 12 })} ${s.nick ? `${esc(s.nick)}: ` : ''}${esc(ts(s.activity))}</div>`).join('')}
               </div>
             </li>`).join('') || `<li class="none">${say('Nobody around these days. Create an agent and it will sit at its desk.')}</li>`}
-        </ul>`;
+        </ul>`, 'zone ' + project.id);
     },
     renderBrain(project, stats, note) {
       if (!project) return;
       panel.classList.add('show');
-      panel.innerHTML = `
+      const row = (n, at) => `<li><button data-note="${esc(n.id)}" title="${esc(n.title)}"><b>${esc(n.title)}</b><small>${esc(n.folder || say('root'))} · ${esc(timeAgo(Date.now() - at))}</small></button></li>`;
+      const list = (title, notes, key, none) => `<h4>${title}</h4>${notes.length ? `<ul class="lastnotes">${notes.map((n) => row(n, n[key])).join('')}</ul>` : `<p class="hint">${none}</p>`}`;
+      const created = stats ? list(say('Last notes created'), stats.created, 'created', say('No notes yet.')) : '';
+      // written again only when something changes, so that a list is not redrawn under your mouse
+      paint(newest, created);
+      paint(panel, `
         <button class="back up-btn">${icon('up', { size: 14 })} ${say('Back to the HQ')} <kbd>Esc</kbd></button>
         <h2>${icon('brain', { size: 18 })} ${say('Brain of {p}', { p: esc(project.name) })}</h2>
         <p class="path">${esc(project.path)}/02-DOCS</p>
@@ -164,14 +211,18 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
           <div><b>${fmt(stats.links)}</b><span>${say('links')}</span></div>
           <div><b>${stats.fresh}</b><span>${say('edited today')}</span></div>
         </div>
-        <div class="note ${note ? '' : 'empty'}">
-          ${note ? `<small>${esc(note.folder || say('root'))}</small><h3>${esc(note.title)}</h3><p>${esc(note.excerpt || say('No text.'))}</p><div class="afoot">${say('{n} links · edited {ago} · click to open the note', { n: note.links, ago: esc(timeAgo(Date.now() - note.mtime)) })}</div>`
-            : say('Hover over a note in the graph to read it. Click to open it.')}
-        </div>
+        <div class="note"></div>
+        <div class="narrow">${created}</div>
+        ${list(say('Last notes modified'), stats.modified, 'mtime', say('No note has been modified since it was created.'))}
         <h4>${say('The most connected notes')}</h4>
-        <ol class="topnotes">${stats.top.map((t) => `<li><span>${esc(t.title)}</span><b>${t.degree}</b></li>`).join('')}</ol>
+        <ol class="topnotes">${stats.top.map((t) => `<li><button data-note="${esc(t.id)}"><span>${esc(t.title)}</span><b>${t.degree}</b></button></li>`).join('')}</ol>
         <p class="hint">${say('The white pulsing notes were edited in the last 24 h.')}</p>`
-        : `<p class="hint">${say('Reading the brain…')}</p>`}`;
+        : `<p class="hint">${say('Reading the brain…')}</p>`}`, 'brain ' + project.id);
+      const box = panel.querySelector('.note');
+      if (!box) return;
+      box.classList.toggle('empty', !note);
+      box.innerHTML = note ? `<small>${esc(note.folder || say('root'))}</small><h3>${esc(note.title)}</h3><p>${esc(note.excerpt || say('No text.'))}</p><div class="afoot">${say('{n} links · edited {ago} · click to open the note', { n: note.links, ago: esc(timeAgo(Date.now() - note.mtime)) })}</div>`
+        : say('Hover over a note in the graph to read it. Click to open it.');
     },
     toast(text, kind, ico, onClick) {
       const t = document.createElement('div');
@@ -188,4 +239,5 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
       setTimeout(() => t.remove(), 5600);
     },
   };
+  return api;
 }
