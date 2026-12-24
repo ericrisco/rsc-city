@@ -272,7 +272,7 @@ function agyReader() {
     } else if (e.event === 'result') {
       out.push(...flush());
       if (d.status === 'SUCCESS') out.push({ type: 'done', ok: true });
-      else if (/^(CANCELED|INTERRUPTED)$/.test(d.status)) out.push({ type: 'stopped' }); // by you: not an error
+      else if (/^(CANCELED|INTERRUPTED)$/.test(d.status) || /^interrupted$/i.test(d.error || '')) out.push({ type: 'stopped' }); // by you: not an error
       else if (/authentication (failed|required|timed)|not (logged|signed) in|please (log|sign) in/i.test(d.error || '')) out.push({ type: 'error', text: `Antigravity is not signed in. Open a terminal, run this, sign in and try again: ${signIn()}` });
       else out.push({ type: 'error', text: d.error || 'It stopped before finishing' });
     }

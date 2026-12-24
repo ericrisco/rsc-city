@@ -117,6 +117,9 @@ const clip = (s, n = 70) => {
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 };
 
+// for the line under the name: the links keep only their text
+export const firstLine = (text) => (text.split('\n').find((l) => l.trim()) || '').trim().slice(0, 1000).replace(/\[([^\][]+)\]\((?=[^()\s]*[/.#])(?:[^()\s]|\([^()\s]*\))+\)/g, '$1');
+
 export function describeTool(name, input = {}) {
   switch (name) {
     case 'Read': return `Reading ${base(input.file_path)}`;
@@ -217,7 +220,7 @@ function claudeState(entries) {
         const text = lastText(content);
         if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; }
         else { status = 'done'; activity = 'Finished'; }
-        if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
+        if (text) activity += ': ' + clip(firstLine(text), 60);
         said = gist(text, status === 'help');
       } else if (m.stop_reason === 'max_tokens' || m.stop_reason === 'refusal') {
         status = 'help'; activity = 'Stopped halfway';
@@ -315,7 +318,7 @@ function codexState(entries) {
         const text = p.last_agent_message || '';
         if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; }
         else { status = 'done'; activity = 'Finished'; }
-        if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
+        if (text) activity += ': ' + clip(firstLine(text), 60);
         said = gist(text, status === 'help');
         break;
       }
@@ -478,7 +481,7 @@ export function agyState(entries, quiet = 0) {
     if (answers.length || (e.status && e.status !== 'DONE' && !failedStep(e))) { status = 'working'; activity = 'Thinking…'; break; }
     const text = String(e.content || '');
     if (failedStep(e)) { status = 'help'; activity = 'Stopped halfway'; } else if (endsAsking(text)) { status = 'help'; activity = 'Asked you a question'; } else { status = 'done'; activity = 'Finished'; }
-    if (text) activity += ': ' + clip(text.split('\n').find((l) => l.trim()) || '', 60);
+    if (text) activity += ': ' + clip(firstLine(text), 60);
     said = gist(text, status === 'help');
     break;
   }

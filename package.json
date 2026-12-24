@@ -1,17 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "There is a helipad next to the HQ, with a helicopter you can fly.",
-      "In space it is a ship, on Mars a tiltrotor and in the medieval city a dragon that breathes fire.",
-      "Press the Helipad button at the bottom right, then G, and F to get in."
+      "Antigravity works in the city: tried with the real program, from the first message to the last.",
+      "Stopping one of its agents no longer shows an error.",
+      "New since 0.13: a helipad with something to fly in each style, and a dragon in the medieval city."
     ],
     "es": [
-      "Hay un helipuerto junto a la sede, con un helicóptero que puedes pilotar.",
-      "En el espacio es una nave, en Marte un convertiplano y en la ciudad medieval un dragón que escupe fuego.",
-      "Pulsa el botón Helipuerto, abajo a la derecha, luego G, y F para subir."
+      "Antigravity funciona en la ciudad: probado con el programa de verdad, del primer mensaje al último.",
+      "Parar a uno de sus agentes ya no enseña un error.",
+      "Nuevo desde la 0.13: un helipuerto con algo que pilotar en cada estilo, y un dragón en la ciudad medieval."
     ]
   },
   "type": "module",

@@ -5,6 +5,24 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.13.1 (2026-12-24)
+
+The city, tried with the real Antigravity (`agy` 1.6.4).
+
+**Tried**
+
+- A new conversation, going on with it, creating files, running commands, choosing the model, Plan mode, stopping halfway and going on
+  afterwards. A conversation that no longer exists says so.
+
+**Fixed**
+
+- Stopping an Antigravity agent showed the error "interrupted". You had stopped it: it is not an error.
+- The line under an agent's name showed the links of its answer raw. Now it shows only their text.
+
+**Good to know**
+
+- What Antigravity does without asking depends on its own settings. With its permissions on Auto, it runs commands straight away.
+
 ## v0.13.0 (2026-12-24)
 
 The empty plot next to the HQ is now a helipad, and what stands on it can be flown.
