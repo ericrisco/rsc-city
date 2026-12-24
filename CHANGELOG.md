@@ -5,6 +5,30 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.13.0 (2026-12-24)
+
+The empty plot next to the HQ is now a helipad, and what stands on it can be flown.
+
+**New**
+
+- **One craft per style.** A helicopter in the city, a ship in space, a tiltrotor on Mars, and in the medieval city a dragon: it sleeps on
+  its nest, next to its treasure, and you ride it.
+- **You fly it** with `W` `A` `S` `D`, `Space` up, `C` down, `Q` and `E` sideways and `⇧` to go faster. Let go and it hovers. `F` lands it and lets you
+  out, from any height.
+- **It is armed**: machine gun and cannon, aimed with the mouse. The dragon breathes fire and spits fireballs, and roars with `H`.
+- **It can be shot down.** The police shoot at you up there too, and walls hurt. Landing on its pad mends it. If you lose it,
+  there is another one a few seconds later.
+- **The Helipad button**, at the bottom right, takes you there; press `G` and you appear next to it.
+
+**Changed**
+
+- The Gun and Whip buttons are now on the bottom row, next to the camera ones, to make room for the new one.
+
+**Good to know**
+
+- You can land on the roofs, but you only get out on the ground.
+- There is none in the Wasteland.
+
 ## v0.12.0 (2026-12-24)
 
 The agents of Google Antigravity live in the city too.

@@ -1,5 +1,7 @@
 import { logo } from './providers.js';
 import { icon } from './icons.js';
+import { T } from './theme.js';
+import { padName } from './fly/names.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { tagChip } from './tags.js';
 import { COLUMNS, boardOf } from './tasks.js';
@@ -47,6 +49,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
       <button data-k="cafe" title="${say('See who is in the café')}">${icon('coffee', { size: 15 })} Café</button>
       <button data-k="court" title="${say('Watch the game')}">${icon('ball', { size: 15 })} ${say('Court')}</button>
       <button data-k="skate" title="${say('See who is skating')}">${icon('skate', { size: 17 })} ${say('Skatepark')}</button>
+      <button data-k="pad" title="${say('See what you can fly')}">${icon('fly', { size: 16 })} ${padName(T.id)}</button>
     </div>
     <div class="legend card">
       <span><i class="dot working"></i>${say('Working')}</span>

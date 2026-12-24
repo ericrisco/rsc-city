@@ -79,11 +79,13 @@ export function createWeapons({ scene, r, sfx, onShake, hitRay, solidAt, blast, 
   const vfx = []; // tracers, shells, fire, smoke
   const _o = new THREE.Vector3(), _d = new THREE.Vector3();
 
-  function mount(mesh) {
+  // hidden: the shots leave from there and there is no gun to be seen (the mouth of a dragon)
+  function mount(mesh, { hidden = null } = {}) {
     unmount();
     host = mesh;
     turret = makeTurret();
-    const at = mesh.userData.mount;
+    const at = hidden || mesh.userData.mount;
+    turret.t.visible = !hidden;
     if (at) at.add(turret.t);
     else {
       const box = new THREE.Box3().setFromObject(mesh);

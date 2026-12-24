@@ -13,6 +13,9 @@ import { screenMaterial, syncSubScreens } from './desks.js';
 import { createCourt } from './court.js';
 import { createPark, PARK } from '../skate/park.js';
 import { drawPark } from '../skate/draw.js';
+import { createCraft, RESTING } from '../fly/craft.js';
+import { specOf } from '../fly/flight.js';
+import { drawPad, TOP as PAD_TOP } from '../fly/pad.js';
 
 export const FLOOR_Y = 0.34;
 const GROUND_Y = 0.26;
@@ -525,6 +528,22 @@ export function createHQ(projects, city) {
   const inX = parkX + PARK.W / 2 + 1.6, inZ = parkZ + 0.5;
   const skatePlace = { s: mainS, out: [w(inX, inZ, GROUND_Y), w(hallX, inZ, GROUND_Y), doorOut, w(hallX, Z1 - 0.8), sp(hallX, mainS)] };
 
+  // ---------- the pad: on the lawn between the court and the street ----------
+  const lawnZ = Math.max(COURT.L / 2 + 2.2, front), padR = Math.max(5, Math.min(7.6, (edgeE - X1 - 6.4) / 2 - 1, (edgeS - 7 - lawnZ) / 2));
+  const padX = (X1 + 4.2 + edgeE - 2.2) / 2, padZ = (lawnZ + edgeS - 6.4) / 2;
+  for (const [x, z, hx, hz, h] of drawPad({ b, lamp: (...a) => lampBk.box(...a), S, style: T.id, r, x: padX, y: GROUND_Y, z: padZ, R: padR })) colliders.push({ minX: ox + x - hx, maxX: ox + x + hx, minZ: oz + z - hz, maxZ: oz + z + hz, h: GROUND_Y + h });
+  { const x0 = hallX + 2.2, x1 = padX - padR + 0.2; b.box(x1 - x0, 0.034, 2.2, S.pave, (x0 + x1) / 2, 0.27, padZ); } // the way there from the path to the door
+  const spec = specOf(T.id), craft = createCraft(spec.kind);
+  const pad = {
+    spec, craft, x: ox + padX, z: oz + padZ, y: GROUND_Y + PAD_TOP, r: padR, w: padR * 2, d: padR * 2, yaw: 0.35,
+    minX: ox + padX - padR, maxX: ox + padX + padR, minZ: oz + padZ - padR, maxZ: oz + padZ + padR,
+    // how high the ground is there for whoever walks; null outside
+    height: (x, z) => (Math.hypot(x - ox - padX, z - oz - padZ) < padR ? GROUND_Y + PAD_TOP : null),
+    // back to its place
+    home() { craft.live = false; craft.g.visible = true; craft.g.scale.setScalar(1); group.add(craft.g); craft.g.position.set(padX, GROUND_Y + PAD_TOP, padZ); craft.g.rotation.set(0, pad.yaw, 0, 'YXZ'); },
+  };
+  pad.home();
+
   // ---------- bake ----------
   fixed.add(b.mesh());
   if (gl.parts.length) { const m = gl.mesh(glassMat, false); m.geometry.deleteAttribute('color'); fixed.add(m); }
@@ -611,11 +630,12 @@ export function createHQ(projects, city) {
     }
     court.update(dt, t);
     parkView.update(dt);
+    if (!craft.live) craft.update(dt, t, RESTING);
   }
 
   return {
     key: layoutKey(planOf(projects)), group, zones, colliders, seats, orders, court, bounds, inside, update, route, simplify,
-    exit, courtPlace, skate, skatePlace, gatePt, doorOut, glassMat, H: F + WALL_H,
+    exit, courtPlace, skate, skatePlace, pad, gatePt, doorOut, glassMat, H: F + WALL_H,
     spawn: w(hallX + 1.2, Z1 + 5, GROUND_Y),
     barista: { pos: w(X1 - 1.7, (Z0 + 1.2 + spine - 3.0) / 2 + 1.2), yaw: -Math.PI / 2 },
     cafe: { x: ox + X1 - CAFE_W / 2, z: oz + spine, w: CAFE_W, d: Math.min(D, 2 * BAND + HALL), minX: ox + CX, maxX: bounds.maxX, minZ: bounds.minZ, maxZ: bounds.maxZ },

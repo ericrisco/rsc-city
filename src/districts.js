@@ -141,7 +141,7 @@ function plaza(g, r, ctx, life, lot, animated) {
     b.add(coneGeo(0.45, 1.2, 10), 0xe0622a, 0, 4.7, 0);
     for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; b.box(0.08, 1.0, 0.7, 0x3a3c42, Math.cos(a) * 0.55, 1.1, Math.sin(a) * 0.55, 0, -a); }
   }
-  obs.push({ circle: true, x: 0, z: 0, r: 3.2 });
+  obs.push({ circle: true, x: 0, z: 0, r: 3.2, top: 5 });
   // benches facing the centre
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8, R = 6.0;
@@ -293,11 +293,12 @@ function park(g, r, ctx, life, lot, idx, animated) {
   const fac = T.facility({ ...lot, x: 0, z: 0 }, r, idx, animated);
   fac.position.set(0, 0, 0);
   g.add(fac);
+  const top = new THREE.Box3().setFromObject(fac).max.y; // for whoever flies
   // what moves (fountains, antennas, swings…) stays apart; the rest is merged
   mergeExceptAnimated(fac, animated.slice(n0));
   fac.traverse((o) => { o.userData.keep = true; });
   life.spots.push(spotAt(lot, 6.5, 6.5), spotAt(lot, -6.5, -6.0));
-  return [{ circle: true, x: 0, z: 0, r: 7.0 }];
+  return [{ circle: true, x: 0, z: 0, r: 7.0, top }];
 }
 
 // ---------- laying out the districts ----------
@@ -325,7 +326,7 @@ export function buildDistrict(ctx, lot, ring, idx, life) {
   ctx.group.add(g);
   // obstacles in world coordinates (for play mode)
   for (const o of obs) {
-    if (o.circle) ctx.obstacles.push({ circle: true, x: lot.x + o.x, z: lot.z + o.z, r: o.r });
+    if (o.circle) ctx.obstacles.push({ circle: true, x: lot.x + o.x, z: lot.z + o.z, r: o.r, top: o.top });
     else {
       const [x, z, hx, hz, h] = o;
       ctx.obstacles.push({ minX: lot.x + x - hx, maxX: lot.x + x + hx, minZ: lot.z + z - hz, maxZ: lot.z + z + hz, h });

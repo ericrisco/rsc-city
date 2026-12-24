@@ -7,7 +7,7 @@ const S = 240, C = S / 2;
 const css = (n) => '#' + n.toString(16).padStart(6, '0');
 const _col = new THREE.Color();
 
-export function drawMinimap(g, { me, yaw, turn, city, hq, world, solids, cars, mine, peds, police, raiders, pickups, area, time, fast }) {
+export function drawMinimap(g, { me, yaw, turn, city, hq, world, solids, cars, mine, peds, police, raiders, pickups, pad, area, time, fast }) {
   const range = world ? 170 : 62 + Math.min(34, fast * 1.4), sc = (C - 6) / range; // it opens up with the speed
   const s = Math.sin(turn), c = Math.cos(turn);
   // forward (where the camera looks) goes up
@@ -29,7 +29,7 @@ export function drawMinimap(g, { me, yaw, turn, city, hq, world, solids, cars, m
   g.fillStyle = 'rgba(190, 206, 236, .42)';
   for (let a = 0; a <= city.n; a++) g.fillRect(city.roadX(a) - 3, -city.D / 2 - 3, 6, city.D + 6);
   for (let b = 0; b <= city.m; b++) g.fillRect(-city.W / 2 - 3, city.roadZ(b) - 3, city.W + 6, 6);
-  if (hq) { rect(hq.campus, 'rgba(20, 28, 52, 1)'); rect(hq.bounds, 'rgba(56, 225, 255, .3)'); rect(hq.courtArea, 'rgba(255, 138, 61, .8)'); rect(hq.cafe, 'rgba(255, 210, 122, .55)'); for (const z of hq.zones.values()) rect(z, '#' + _col.set(z.accent).getHexString()); }
+  if (hq) { rect(hq.campus, 'rgba(20, 28, 52, 1)'); rect(hq.bounds, 'rgba(56, 225, 255, .3)'); rect(hq.courtArea, 'rgba(255, 138, 61, .8)'); rect(hq.cafe, 'rgba(255, 210, 122, .55)'); rect(hq.pad, 'rgba(255, 255, 255, .2)'); for (const z of hq.zones.values()) rect(z, '#' + _col.set(z.accent).getHexString()); }
   for (const b of solids) if (!b.circle && !b.edge && !b.hq && near(b.minX, b.minZ, 30)) rect(b, 'rgba(86, 102, 142, .75)');
   if (area) { g.fillStyle = `rgba(80, 130, 255, ${0.16 + 0.1 * Math.sin(time * 6)})`; g.beginPath(); g.arc(area.x, area.z, area.r, 0, Math.PI * 2); g.fill(); }
   g.restore();
@@ -55,6 +55,7 @@ export function drawMinimap(g, { me, yaw, turn, city, hq, world, solids, cars, m
     for (const L of raiders.loot) dot(L.grp.position.x, L.grp.position.z, 3, '#4ade80');
   }
   if (hq) { const b = hq.bounds; dot((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 4.5, '#38e1ff', true); }
+  if (pad) { dot(pad.x, pad.z, 7, '#0b1020', true); dot(pad.x, pad.z, 5, '#ffffff', true); } // what you can fly
   // you
   g.translate(C, C); g.rotate(turn - yaw + Math.PI);
   g.fillStyle = '#ff8a3d'; g.strokeStyle = '#0b1020'; g.lineWidth = 2;

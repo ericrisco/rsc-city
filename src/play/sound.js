@@ -64,6 +64,10 @@ export function createSound() {
   const tyre = loop(1150, 7), wheels = loop(420, 0.7), steel = loop(3100, 5), blades = loop(260, 1.2, 'lowpass');
   const chop = hum('square'), chopG = ctx.createGain();
   chop.frequency.value = 11; chopG.gain.value = 0; chop.connect(chopG); chopG.connect(blades.g.gain);
+  // what you fly: the blades that beat the air, or the engine that sings
+  const lift = loop(260, 1.1, 'lowpass'), beat = hum('square'), beatG = ctx.createGain(), song = hum('sawtooth'), songF = ctx.createBiquadFilter(), songG = ctx.createGain();
+  beat.frequency.value = 11; beatG.gain.value = 0; beat.connect(beatG); beatG.connect(lift.g.gain);
+  songF.type = 'lowpass'; songF.frequency.value = 500; songG.gain.value = 0; song.connect(songF); songF.connect(songG); songG.connect(master);
   const glide = (p, v, k = 0.06) => p.setTargetAtTime(v, now(), k);
   // gears: the note climbs, falls and climbs again
   function engine(speed, throttle, top = 30, on = true) {
@@ -76,12 +80,20 @@ export function createSound() {
   const roll = (v, rough = false) => { glide(wheels.g.gain, v * (rough ? 0.42 : 0.2), 0.05); glide(wheels.f.frequency, (rough ? 240 : 380) + v * 520); };
   const scrape = (v) => glide(steel.g.gain, v * 0.12, 0.03);
   const skid = (v) => glide(tyre.g.gain, Math.min(0.13, v * 0.13), 0.05);
+  // power: 0-1 · push: how fast it goes
+  const HOVER = { heli: { hiss: 0.26, beat: 0.24, hz: 11, air: 260, song: 0.012, note: 74 }, tilt: { hiss: 0.17, beat: 0.1, hz: 26, air: 620, song: 0.03, note: 168 }, ship: { hiss: 0.2, beat: 0, hz: 6, air: 340, song: 0.05, note: 58 }, dragon: { hiss: 0.16, beat: 0, hz: 6, air: 380, song: 0, note: 60 } };
+  function hover(kind, power = 0, push = 0) {
+    const h = HOVER[kind], on = h ? power : 0, wind = kind === 'dragon' ? push : 0.75 + push * 0.45;
+    glide(lift.g.gain, h ? h.hiss * on * wind : 0, 0.12); glide(beatG.gain, h ? h.beat * on : 0, 0.12); glide(songG.gain, h ? h.song * on * (0.7 + push * 0.6) : 0, 0.12);
+    if (!h) return;
+    glide(beat.frequency, h.hz * (0.35 + on * 0.65 + push * 0.12)); glide(lift.f.frequency, h.air * (0.7 + push * 0.9)); glide(song.frequency, h.note * (0.45 + on * 0.55 + push * 0.6)); glide(songF.frequency, 260 + push * 900);
+  }
   function rotor(at) { const v = at ? far(at) : 0; glide(blades.g.gain, v * 0.3, 0.15); glide(chopG.gain, v * 0.28, 0.15); }
 
   return {
-    ctx, master, blip, noise, shot, boom, launch, click, reload, draw, whoosh, thud, crash, whizz, pickup, horn, bounce, swish, rim, perfect, cheer, whistle, clink, engine, skid, roll, scrape, rotor,
+    ctx, master, blip, noise, shot, boom, launch, click, reload, draw, whoosh, thud, crash, whizz, pickup, horn, bounce, swish, rim, perfect, cheer, whistle, clink, engine, skid, roll, scrape, rotor, hover,
     listen(p) { ear = p; },
-    quiet() { engine(0, 0, 1, false); skid(0); roll(0); scrape(0); rotor(null); },
+    quiet() { engine(0, 0, 1, false); skid(0); roll(0); scrape(0); rotor(null); hover(null); },
     mute() { const m = master.gain.value > 0; master.gain.value = m ? 0 : 0.5; localStorage.setItem('rsc-mute', m ? '1' : '0'); return m; },
   };
 }
