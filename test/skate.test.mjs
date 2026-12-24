@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPark, PARK } from '../src/skate/park.js';
-import { createRide } from '../src/skate/ride.js';
+import { createRide, FULL } from '../src/skate/ride.js';
 import { createScore } from '../src/skate/tricks.js';
 import { createPilot, PLACES, ENTRY } from '../src/skate/pilot.js';
 
@@ -122,6 +122,16 @@ test('after a fall, the next turn counts on its own', () => {
     return log.filter(([w]) => w === 'trick').map(([, d]) => d.id);
   };
   assert.deepEqual(turn(true), turn(false)); assert.deepEqual(turn(true), ['spin']);
+});
+
+test('you can go fast: pushing, more on the ramps, and the edge of the park does not throw you', () => {
+  const run = (power, ctl, secs, at = [4.5, 4.2, WEST]) => { let top = 0, fell = 0, high = 0; const q = createRide(park, { r: () => 0.5, power, on: (w) => { if (w === 'bail') fell++; } }); q.place(...at); for (let t = 0; t < secs; t += DT) { q.step(DT, ctl(q, t)); top = Math.max(top, q.speed); high = Math.max(high, q.p.y); } return { top, fell, high, q }; };
+  const push = () => ({ push: true });
+  const calm = run(undefined, push, 1.6), full = run(FULL, push, 1.6);
+  assert.ok(full.top > 11 && full.top > calm.top + 2.5, `${calm.top.toFixed(1)} → ${full.top.toFixed(1)} m/s in 1.6 s`);
+  const line = run(FULL, (q) => ({ push: true, jump: q.mode === 'ground' && !!park.ground(q.p.x, q.p.z).lip && q.p.x > -19.8 }), 14, [-4, -9, WEST]);
+  assert.ok(line.top > 16 && line.high > 6 && line.high < 12.5, `${line.top.toFixed(1)} m/s, ${line.high.toFixed(1)} m`);
+  for (const yaw of [0, 0.5, 1, 2.6, Math.PI]) { const e = run(FULL, push, 3, [5.8, 4, yaw]); assert.equal(e.fell, 0, `against the edge, ${yaw}`); }
 });
 
 test('whatever the keys, the board stays in the park, over the ground and in one piece', () => {

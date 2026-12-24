@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rsc-city-history-'));
-Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: path.join(tmp, 'claude'), RSC_CITY_CODEX_DIR: path.join(tmp, 'codex'), RSC_CITY_HOME: path.join(tmp, 'home') });
+Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: path.join(tmp, 'claude'), RSC_CITY_CODEX_DIR: path.join(tmp, 'codex'), RSC_CITY_ANTIGRAVITY_DIR: path.join(tmp, 'gemini'), RSC_CITY_HOME: path.join(tmp, 'home') });
 fs.mkdirSync(path.join(tmp, 'claude', 'p'), { recursive: true });
 fs.mkdirSync(path.join(tmp, 'codex'));
 const { history, detail } = await import('../server/history.mjs');

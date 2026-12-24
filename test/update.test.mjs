@@ -56,7 +56,7 @@ async function open(entry, { npx = 'exit 1', claude = 'exec /bin/sleep 60', env 
   fs.writeFileSync(path.join(logs, 's.jsonl'), JSON.stringify({ type: 'assistant', cwd: project, timestamp: new Date().toISOString(), message: { role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text: 'Ready' }] } }) + '\n');
   const port = await freePort();
   const child = spawn(process.execPath, [entry, '--port', String(port), '--no-open', ...args], {
-    env: { ...process.env, ...env, PATH: bin, RSC_CITY_CLAUDE_DIR: path.join(tmp, name, 'claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_HOME: dir('home'), RSC_CITY_REGISTRY: `http://127.0.0.1:${registry.address().port}` },
+    env: { ...process.env, ...env, PATH: bin, RSC_CITY_CLAUDE_DIR: path.join(tmp, name, 'claude'), RSC_CITY_CODEX_DIR: dir('codex'), RSC_CITY_ANTIGRAVITY_DIR: dir('gemini'), RSC_CITY_HOME: dir('home'), RSC_CITY_REGISTRY: `http://127.0.0.1:${registry.address().port}` },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   running.push(child);

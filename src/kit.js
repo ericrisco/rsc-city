@@ -1,6 +1,7 @@
 // Palette, shared materials, tweens and small helpers.
 import * as THREE from 'three';
 import { say } from './i18n.js';
+import { logo } from './providers.js';
 
 // Space port palette
 export const SPACE = {
@@ -50,8 +51,6 @@ export const COLORS = {
     idle: 0x9ca3af,
     home: 0x6b7280,
   },
-  claude: 0xd97757,
-  codex: 0x10a37f,
   // pastel facades, one per project
   facades: [0xf2c6a0, 0xa8d5e2, 0xf6e3a1, 0xc9b6e4, 0xf4b6b6, 0xb7e1c1, 0xe8d3b9, 0xa9c4eb, 0xf0c9de, 0xcfe3a3],
   roofs: [0xe07a5f, 0x3d5a80, 0x81b29a, 0xf2cc8f, 0x6d597a, 0xb56576, 0x457b9d, 0x9a8c98],
@@ -216,14 +215,14 @@ export function logoTexture(provider) {
   g.fill();
   const img = new Image();
   img.onload = () => {
-    if (provider === 'codex') {
+    if (provider !== 'claude') {
       g.drawImage(img, 22, 22, 84, 84);
     } else {
       g.drawImage(img, 14, 14, 100, 100);
     }
     tex.needsUpdate = true;
   };
-  img.src = provider === 'codex' ? 'logos/openai.svg' : 'logos/claude.png';
+  img.src = logo(provider);
   texCache.set(provider, tex);
   return tex;
 }

@@ -35,7 +35,7 @@ function listening(id) {
 // how your message gets to it: 'inbox' or 'queue' (its window takes it), 'deaf' (it is open, but the window will not
 // notice) or '' (not open: the city launches it)
 export async function wayTo(provider, id, maxAge = 1000) {
-  if (!id || !ID.test(id) || isRunning(id)) return '';
+  if (!id || !ID.test(id) || isRunning(id) || provider === 'antigravity') return ''; // nobody tells whether Antigravity has it open
   if (provider === 'codex') { const file = await sessionFile('codex', id); return file && await openCodex(file, maxAge) ? 'queue' : ''; }
   const { ok, open } = await openClaude(maxAge), heard = listening(id).length > 0;
   return heard && (open.has(id) || !ok) ? 'inbox' : open.has(id) ? 'deaf' : ''; // if Claude does not answer, the window itself is believed

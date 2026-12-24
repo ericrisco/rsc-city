@@ -5,6 +5,32 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.12.0 (2026-12-24)
+
+The agents of Google Antigravity live in the city too.
+
+**New**
+
+- **You see them** with the others, in the zone of their project: the ones of the app, of its IDE and of its terminal program. What they are
+  doing, whether they need your permission, their subagents, and the whole conversation with every step to open.
+- **You talk to them** from the chat, give them cards on the board and start new ones. The city uses their terminal program, `agy`, and also
+  finds it where the app leaves it, outside the PATH.
+- **If `agy` is missing, a notice says so**, with the command to install it and a button to look again. What you had written is kept, and
+  goes out when it is there.
+
+**Changed**
+
+- **You can go fast on the skatepark.** You push harder and up to some 55 km/h, loading the jump on a ramp gives twice as much, and with that you fly
+  7 metres over the wall. The edge of the park and the sides of things no longer throw you: you slide along them or bounce.
+
+**Good to know**
+
+- A conversation without a folder belongs to no project, so it does not show.
+- Deleting one takes it out of the city only: in Antigravity it stays.
+- Talking to it is tested with a made-up `agy`, and that the real one finds the conversations of the app. A whole conversation with the real one is
+  still to be tried: if something looks odd, open an issue.
+- Nobody tells the city whether the app is open on a conversation. If it is working there, wait for it to finish before you write.
+
 ## v0.11.0 (2026-12-24)
 
 A skatepark in front of the HQ, and you really skate in it.

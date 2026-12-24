@@ -3,8 +3,9 @@ import path from 'node:path';
 import { collect, knownProject } from './collect.mjs';
 import { brainGraph, noteDetail } from './brain.mjs';
 import { TOKEN, hiddenList, setTag } from './state.mjs';
-import { capabilities, stop, isRunning, markStopped, remove, restore, openPath, MODELS, MODES } from './agents.mjs';
+import { capabilities, stop, isRunning, markStopped, remove, restore, openPath, MODELS, MODES, providerOf, sawModel } from './agents.mjs';
 import { history, detail, stampOf } from './history.mjs';
+import { missingAgy } from './antigravity.mjs';
 import { version, updateInfo, updateAction } from './update.mjs';
 import { isWaiting } from './live.mjs';
 import { post, wayTo, lettersOf, hasInbox, installInbox, sweep } from './windows.mjs';
@@ -65,8 +66,13 @@ let last = null;
 let timer = null;
 let closed = false;
 
+// the program that is missing to talk to this one; the page tells you how to install it
+const lack = (provider) => (provider === 'antigravity' ? { missing: missingAgy() } : {});
+const NO_AGY = () => ({ error: 'The Antigravity program, agy, is not installed on this computer', missing: missingAgy() });
+
 function withTasks(state) {
   if (closed) return state; // this read was on its way when a new version took over: its queues are not ours any more
+  for (const p of state.projects) for (const a of p.agents) if (a.provider === 'antigravity') sawModel(a.model);
   for (const p of state.projects) { p.agents.forEach(markStopped); settleTasks(p.path, p.agents); runQueues(p.path, p.agents, pushTasks); p.tasks = tasksOf(p.path); }
   state.version = version; // the page reloads if it belongs to another one
   return state;
@@ -170,7 +176,7 @@ export async function handleApi(req, res) {
       const stamp = await stampOf(agent.provider, agent.id);
       const letters = lettersOf(agent.id), same = !!q('live') && q('stamp') === stamp, h = same ? {} : await history(agent.provider, agent.id);
       const way = await wayTo(agent.provider, agent.id, 10_000);
-      const now = { stamp, running: isRunning(agent.id), way, inbox: way === 'deaf' && hasInbox(), letters: same ? letters : lettersOf(agent.id, h.messages), status: agent.status, activity: agent.activity, asks: isWaiting(agent.id) };
+      const now = { stamp, running: isRunning(agent.id), way, inbox: way === 'deaf' && hasInbox(), letters: same ? letters : lettersOf(agent.id, h.messages), status: agent.status, activity: agent.activity, asks: isWaiting(agent.id) || (agent.provider === 'antigravity' && agent.status === 'help' && /^Needs your permission/.test(agent.activity)), ...lack(agent.provider) };
       if (q('live')) { json(res, 200, { ...now, ...(same ? {} : h) }); return true; }
       const caps = await capabilities(agent.provider, project.path, agent.id);
       json(res, 200, { ...h, ...caps, ...now, models: MODELS[agent.provider], modes: MODES[agent.provider], cwd: agent.cwd, project: project.path });
@@ -188,13 +194,13 @@ export async function handleApi(req, res) {
     }
     if (url.pathname === '/api/project/caps' && !isPost) {
       const project = q('project');
-      const provider = q('provider') === 'codex' ? 'codex' : 'claude';
+      const provider = providerOf(q('provider'));
       if (!knownProject(project)) { json(res, 404, { error: 'Unknown project' }); return true; }
-      json(res, 200, { messages: [], meta: {}, ...(await capabilities(provider, project, null)), models: MODELS[provider], modes: MODES[provider], cwd: project, project });
+      json(res, 200, { messages: [], meta: {}, ...lack(provider), ...(await capabilities(provider, project, null)), models: MODELS[provider], modes: MODES[provider], cwd: project, project });
       return true;
     }
     if (url.pathname === '/api/agent/send' && isPost) {
-      const provider = data.provider === 'codex' ? 'codex' : 'claude';
+      const provider = providerOf(data.provider);
       let cwd = null;
       if (data.id) cwd = findAgent(provider, data.id)?.agent.cwd;
       // new agent, or a session just created that the city has not read yet
@@ -202,6 +208,7 @@ export async function handleApi(req, res) {
         const c = data.cwd ? path.resolve(String(data.cwd)) : '';
         cwd = c && (c === data.project || c.startsWith(data.project + path.sep)) ? c : data.project;
       }
+      if (lack(provider).missing) { json(res, 409, NO_AGY()); return true; }
       if (!cwd || !String(data.text || '').trim()) { json(res, 400, { error: 'The agent or the message is missing' }); return true; }
       const model = MODELS[provider].some((m) => m.id === data.model) ? data.model : '';
       const mode = MODES[provider].some((m) => m.id === data.mode) ? data.mode : '';
@@ -237,6 +244,7 @@ export async function handleApi(req, res) {
           // the agent, from what the city already knows: it has to belong to this project
           const found = data.agentId ? findAgent(data.provider, data.agentId) : null;
           if (data.agentId && found?.project.path !== project) throw new Error('That agent does not belong to this project');
+          if (lack(found?.agent.provider || data.provider).missing) { json(res, 409, NO_AGY()); return true; }
           state = startTask(project, data.id, { ...data, agent: found?.agent }, pushTasks);
         } else throw new Error('Unknown action');
       } catch (e) { json(res, 400, { error: e.message }); return true; }

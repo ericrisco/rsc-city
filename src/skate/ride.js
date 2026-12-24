@@ -3,7 +3,11 @@
 import { FLIPS, GRABS, GRINDS, OTHERS, createScore, special_ } from './tricks.js';
 
 const G = 17, G_VERT = 14.5; // up there you hang a little longer
-const TOP = 9.5, FAST = 15.5; // what pushing gives · what the ramps can give
+// push: how fast you go by pushing · fast: what the ramps can give · kick, late: how hard you push, at first and when you already go fast · pump: what loading on a curve gives · carve: how it turns
+// when it is fast · crash: from here on, the side of something throws you
+export const CALM = { push: 9.5, fast: 15.5, kick: 5.2, late: 5.2, pump: 6, carve: 1.6, crash: 6.5 }; // the agents, each in its lane
+export const FULL = { push: 15.5, fast: 23, kick: 14, late: 8, pump: 13, carve: 2.3, crash: 15 }; // you
+const UP = 15; // straight up from a lip, at most: some 8 m
 const H = 1 / 240;
 const SPIN = 7.6; // radians per second
 const BAIL = 1.7; // seconds on the ground
@@ -22,7 +26,8 @@ function turnAround(f, n, a) { // f turns about n
 }
 const normalOf = (s) => unit({ x: -s.gx, y: 1, z: -s.gz });
 
-export function createRide(park, { on = () => {}, r = Math.random } = {}) {
+export function createRide(park, { on = () => {}, r = Math.random, power = CALM } = {}) {
+  const { push: TOP, fast: FAST } = power;
   const p = { x: 0, y: 0, z: 0 }, v = { x: 0, y: 0, z: 0 };
   let f = { x: 0, y: 0, z: 1 }, n = { x: 0, y: 1, z: 0 };
   let mode = 'ground', u = 0, stance = 1, time = 0, left = 0;
@@ -51,7 +56,7 @@ export function createRide(park, { on = () => {}, r = Math.random } = {}) {
     const q = lip.of(p.x, p.z), w = vel(), vs = w.x * q.ax + w.z * q.az;
     const c = lip.at(q.s, -HANG);
     p.x = c.x; p.z = c.z;
-    fly(q.ax * vs, up + more, q.az * vs, { lip, s: q.s, vs });
+    fly(q.ax * vs, Math.min(UP, up + more), q.az * vs, { lip, s: q.s, vs });
   }
   function bail(why) {
     if (mode === 'bail') return;
@@ -161,15 +166,15 @@ export function createRide(park, { on = () => {}, r = Math.random } = {}) {
     const curved = !!s.lip;
     u -= G * f.y * h;
     // loading the jump on a curve also pumps: that is how height is gained
-    if (curved && held && f.y < -0.1) u += 6 * h;
+    if (curved && held && f.y < -0.1) u += power.pump * h;
     if (!manual) {
-      if (c.push && u < TOP && !curved) u += (u < 3 ? 9 : 5.2) * h;
+      if (c.push && u < TOP && !curved) u += (u < 3 ? 9 : u < TOP * 0.7 ? power.kick : power.late) * h;
       if (c.brake) u -= Math.min(u, 10 * h);
     }
     u -= u * (s.tag === 'stairs' ? 0.9 : manual ? 0.16 : 0.055) * h;
     if (u > FAST) u = FAST;
     if (u < 0) { u = -u; f = { x: -f.x, y: -f.y, z: -f.z }; stance = -stance; } // it rolls back: now the other end leads
-    if (!manual || !c.lean) turnAround(f, n, -(c.turn || 0) * (manual ? 1.1 : 2.9 - Math.min(1.3, u * 0.1)) * h);
+    if (!manual || !c.lean) turnAround(f, n, -(c.turn || 0) * (manual ? 1.1 : Math.max(power.carve, 2.9 - u * 0.1)) * h);
     const nx = p.x + f.x * u * h, nz = p.z + f.z * u * h, wy = f.y * u;
 
     if (curved) {
@@ -188,10 +193,14 @@ export function createRide(park, { on = () => {}, r = Math.random } = {}) {
         return;
       }
     }
-    if (!park.inside(nx, nz, -0.3)) { if (u > 7) return bail('fence'); u *= 0.2; f = { x: -f.x, y: f.y, z: -f.z }; stance = -stance; return; }
+    if (!park.inside(nx, nz, -0.3)) { // the edge: you slide along it, or you come back if you go straight at it
+      const side = !park.inside(nx, p.z, -0.3), g = { x: side ? 0 : f.x, y: 0, z: side ? f.z : 0 }, k = len(g);
+      if (k > 0.5) { f = unit(g); u *= 1 - (1 - k) * 0.6; } else { f = { x: side ? -f.x : f.x, y: f.y, z: side ? f.z : -f.z }; u *= 0.45; }
+      on('bump', { speed: u }); return;
+    }
     const t = park.ground(nx, nz), rise = t.y - (p.y + wy * h);
     const steep = Math.hypot(t.gx, t.gz) * u * h * 1.6;
-    if (rise > 0.26 + steep) { if (u > 6.5) return bail('wall'); u *= 0.25; f = { x: -f.x, y: -f.y, z: -f.z }; stance = -stance; return; }
+    if (rise > 0.26 + steep) { if (u > power.crash) return bail('wall'); u *= 0.25; f = { x: -f.x, y: -f.y, z: -f.z }; stance = -stance; return; }
     // from a deck to the ramp below: it drops in
     if (t.lip && !curved && rise < -0.02 && t.lip.of(nx, nz).d > -0.5 && u < 7) {
       const q = t.lip.of(nx, nz), x = t.lip.at(q.s, -0.14);
@@ -250,7 +259,7 @@ export function createRide(park, { on = () => {}, r = Math.random } = {}) {
     const step = Math.hypot(p.x - ox, p.z - oz), was = park.ground(ox, oz).y;
     if (s.y - oy > 0.3 + Math.hypot(s.gx, s.gz) * step * 1.6 && was <= oy + 0.01) { // against the side of something
       p.x = ox; p.z = oz;
-      if (Math.hypot(v.x, v.z) > 5) { bail('wall'); return; }
+      if (Math.hypot(v.x, v.z) > power.crash * 0.8) { bail('wall'); return; }
       v.x *= -0.4; v.z *= -0.4; return;
     }
     land(s);

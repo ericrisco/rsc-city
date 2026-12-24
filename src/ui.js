@@ -1,3 +1,4 @@
+import { logo } from './providers.js';
 import { icon } from './icons.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { tagChip } from './tags.js';
@@ -177,7 +178,7 @@ export function createUI({ onOpen, onClose, onRotate, onZoom, onHover, onBrain, 
         <ul class="agents">
           ${agents.map((a) => `
             <li data-agent="${esc(a.id)}" class="${a.status}">
-              <img src="logos/${a.provider === 'codex' ? 'openai.svg' : 'claude.png'}" alt="">
+              <img src="${logo(a.provider)}" alt="">
               <div class="ainfo">
                 <div class="atop"><b title="${say('Open its chat')}">${esc(agentName(a.id))}</b><span class="pill ${a.status}">${STATUS_LABEL[a.status]}</span></div>
                 <button class="tagedit" data-act="tag" data-id="${esc(a.id)}" title="${say('Change what it works on')}">${a.tag ? tagChip(a.tag) + icon('edit', { size: 11 }) : `${icon('tag', { size: 11 })} ${say('Add a tag')}`}</button>

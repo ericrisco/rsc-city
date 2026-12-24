@@ -20,7 +20,7 @@ const PORT = Number(argVal('--port', process.env.RSC_CITY_PORT || 4317));
 const HOST = '127.0.0.1'; // no option to change it: whoever reaches the city can give orders to your agents
 
 if (args.includes('--help') || args.includes('-h')) {
-  console.log(`rsc-city — watch your Claude Code and Codex agents at work in a 3D city
+  console.log(`rsc-city — watch your Claude Code, Codex and Antigravity agents at work in a 3D city
 
 Usage: npx rsc-city [--port 4317] [--no-open] [--no-updates]
 

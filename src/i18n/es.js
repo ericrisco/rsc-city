@@ -640,6 +640,20 @@ export default {
     'Stripe or Adyen?': '¿Stripe o Adyen?',
     'Hunted down by the gang {gang}': 'Te ha cazado la banda {gang}',
     '{a} takes down {b}': '{a} abate a {b}',
+
+    // Antigravity
+    'A program is missing: {name}': 'Falta un programa: {name}',
+    'To talk to Antigravity from the city you need its terminal program, and it is not on this computer. Without it you can still see its agents.': 'Para hablar con Antigravity desde la ciudad necesitas su programa de terminal, y no está en este ordenador. Sin él puedes seguir viendo a sus agentes.',
+    'Open a terminal and paste this:': 'Abre un terminal y pega esto:',
+    'Open it once and sign in with your account:': 'Ábrelo una vez y entra con tu cuenta:',
+    'Come back here and press “Look again”.': 'Vuelve aquí y pulsa «Buscar otra vez».',
+    'Official guide': 'Guía oficial',
+    'Look again': 'Buscar otra vez',
+    'It is not there yet. If you have just installed it, wait for it to finish.': 'Aún no está. Si lo acabas de instalar, espera a que termine.',
+    'Found it. You can now talk to Antigravity.': 'Encontrado. Ya puedes hablar con Antigravity.',
+    'Take it out of the city. In Antigravity the conversation stays': 'Sacarlo de la ciudad. En Antigravity la conversación se queda',
+    'To talk to Antigravity you need its terminal program, agy, and it is not on this computer.': 'Para hablar con Antigravity necesitas su programa de terminal, agy, y no está en este ordenador.',
+    'How to install it': 'Cómo instalarlo',
   },
 
   // what the server says (server/*.mjs), always in English: ts() recognises it. The most specific goes first.
@@ -719,6 +733,11 @@ export default {
     'Not found': 'No existe',
     "I can't find the agent's folder.": 'No encuentro la carpeta del agente.',
     'Could not start {tool}: {text}': 'No se pudo lanzar {tool}: {text}',
+
+    // Antigravity
+    'The Antigravity program, agy, is not installed on this computer': 'El programa de Antigravity, agy, no está instalado en este ordenador',
+    'Antigravity cannot find this conversation any more': 'Antigravity ya no encuentra esta conversación',
+    'Antigravity is not signed in. Open a terminal, run this, sign in and try again: {text}': 'Antigravity no tiene la sesión iniciada. Abre un terminal, ejecuta esto, entra y vuelve a probar: {text}',
 
     // a new version
     'There is no newer version': 'No hay ninguna versión más nueva',

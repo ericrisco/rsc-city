@@ -5,12 +5,13 @@ import { STATUS_LABEL, timeAgo } from './kit.js';
 import { agentName } from './ui.js';
 import { tagChip } from './tags.js';
 import { openShell, api } from './modals.js';
+import { logo, PROVIDERS } from './providers.js';
+import { askInstall } from './install.js';
 import { COLUMNS, boardOf, queueOf } from './tasks.js';
 import { say, tn, ts } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ORDER = { help: 0, working: 1, done: 2, idle: 3, home: 4 };
-const logo = (p) => `logos/${p === 'codex' ? 'openai.svg' : 'claude.png'}`;
 const free = (a) => ['done', 'idle', 'home'].includes(a.status);
 const prefs = (p) => { try { return JSON.parse(localStorage.getItem('rsc-prefs-' + p) || '{}'); } catch { return {}; } };
 
@@ -37,16 +38,18 @@ export function openBoardModal(project, { demo, where, onAgent, onNewAgent, onTa
   const $ = (s) => m.querySelector(s);
   let p = project, drag = null, picker = null, last = '', editing = false;
 
-  async function act(action, data = {}) {
+  // agy is missing: how to install it and, when it is there, the same again
+  const lookAgy = async () => (await (await api(`/api/project/caps?project=${encodeURIComponent(p.path)}&provider=antigravity`)).json()).missing;
+  async function act(action, data = {}, again) {
     try {
       if (demo) dispatchEvent(new CustomEvent('rsc-demo-task', { detail: { project: p.id, action, ...data } }));
       else return await api('/api/task', { project: p.path, action, ...data });
       return { ok: true };
-    } catch (e) { toast(e.message, 'help'); return false; }
+    } catch (e) { if (e.missing) askInstall(e.missing, { look: lookAgy, found: again, toast }); else toast(e.message, 'help'); return false; }
   }
   async function give(id, agent, provider = 'claude') {
     closePicker();
-    const r = await act('start', { id, agentId: agent?.id, provider: agent?.provider || provider, mode: 'auto', ...prefs(agent?.provider || provider) });
+    const r = await act('start', { id, agentId: agent?.id, provider: agent?.provider || provider, mode: 'auto', ...prefs(agent?.provider || provider) }, () => give(id, agent, provider));
     if (r) toast(!agent ? say('A new agent is coming for this task') : (r.state || (free(agent) ? 'doing' : 'queued')) === 'queued' ? say("In {name}'s queue: it starts when {name} finishes", { name: agentName(agent.id) }) : say('{name} is on it', { name: agentName(agent.id) }), 'done');
   }
 
@@ -93,8 +96,7 @@ export function openBoardModal(project, { demo, where, onAgent, onNewAgent, onTa
     picker = document.createElement('div');
     picker.className = 'tagpop bpick';
     picker.innerHTML = `<h5>${say('Who gets it?')}</h5>
-      <button data-new="claude"><img src="${logo('claude')}" alt=""><b>${say('New agent')}</b><small>Claude Code</small></button>
-      <button data-new="codex"><img src="${logo('codex')}" alt=""><b>${say('New agent')}</b><small>Codex</small></button>
+      ${Object.entries(PROVIDERS).map(([k, x]) => `<button data-new="${k}"><img src="${x.logo}" alt=""><b>${say('New agent')}</b><small>${x.name}</small></button>`).join('')}
       ${ok.map((a) => `<button data-who="${esc(a.id)}"><img src="${logo(a.provider)}" alt=""><b>${esc(agentName(a.id))}</b>${tagChip(a.tag)}<small>${esc(turn(a))}</small></button>`).join('')}
       <p>${say('Whoever is free starts as soon as you choose. Whoever is busy takes it when they finish, in the same conversation.')}</p>`;
     m.appendChild(picker);
