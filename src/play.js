@@ -17,6 +17,8 @@ import { createCafe } from './play/cafe.js';
 import { createCamera, LOW } from './play/camera.js';
 import { rideSpec, stepDrive } from './play/driving.js';
 import { createEffects } from './play/effects.js';
+import { flyText } from './fly/names.js';
+import { createFlying } from './play/flight.js';
 import { createHoops } from './play/hoops.js';
 import { createHud } from './play/hud.js';
 import { makeKatana, slashTrail, cutPerson } from './play/katana.js';
@@ -59,7 +61,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let nitro = 1, sirenOn = false, slide = 0;
   // made once per game (they travel with you)…
   let hud = null, sound = null, effects = null, arsenal = null, katana = null;
-  let hoops = null, cafe = null, skate = null; // you on the court · at a table of the café · on the skatepark
+  let hoops = null, cafe = null, skate = null, fly = null; // you on the court · at a table of the café · on the skatepark · in the air
   // …and once per world
   let solids = null, weapons = null, police = null, raiders = null, people = null, traffic = null, pickups = null, skids = null;
   const wrecks = [], parked = []; // vehicles that have blown up · the ones you have left somewhere
@@ -75,10 +77,11 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
 
   const gangsOn = () => !!realm || RAIDERS_FLAG;
   const hqNow = () => (realm ? null : getHQ());
-  const me = () => (car ? car.mesh.position : player.pos);
-  const indoors = () => { const q = hqNow(); return !!q && !!player && !car && q.inside(player.pos.x, player.pos.z); };
+  const riding = () => !!car || !!fly?.on; // in a vehicle, on the ground or in the air
+  const me = () => (fly?.on ? fly.pos : car ? car.mesh.position : player.pos);
+  const indoors = () => { const q = hqNow(); return !!q && !!player && !riding() && q.inside(player.pos.x, player.pos.z); };
   // the ground: the agents' city is flat; the Wasteland brings its relief, its obstacles and its water
-  const groundY = (x, z) => (world ? world.heightAt(x, z) : hqNow()?.inside(x, z) ? FLOOR_Y : hqNow()?.skate.height(x, z) ?? 0.26);
+  const groundY = (x, z) => (world ? world.heightAt(x, z) : hqNow()?.inside(x, z) ? FLOOR_Y : hqNow()?.skate.height(x, z) ?? hqNow()?.pad.height(x, z) ?? 0.26);
   const carY = (x, z) => (world ? world.heightAt(x, z) + ((T.vehicleY ?? 0.3) - 0.1) : (T.vehicleY ?? 0.3));
   const blocked = (x, z) => !!world && /^(water|void)$/.test(world.surfaceAt(x, z));
   // the people standing still in the city (benches, terraces, groups, stops): they can be run over too
@@ -142,10 +145,15 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     });
     hoops = createHoops({ scene, cam, hud, sound, effects, addScore, banner, onShake: shake, getPerson: () => player.person, getCrew });
     skate = createSkate({ scene, cam, hud, sound, effects, onShake: shake, getPerson: () => player.person, getHQ: hqNow });
+    fly = createFlying({ scene, hud, sound, effects, size: SIZE, onShake: shake, hint, getPerson: () => player.person });
     cafe = createCafe({ hud, sound, view, getPerson: () => player.person, getCrew, about: aboutAgent, onDrink: () => { if (hp >= 99.5) return; hp = Math.min(100, hp + 20); effects.text(player.pos.clone().setY(player.pos.y + 2), `+20<small>${goodsName.health}</small>`, 'loot'); } });
     setupSession();
     raise('pistol');
     hint(gangsOn() ? say('Three gangs are killing each other and, if you come close or shoot them, they will come for you. Pick up the loot they drop.') : say('Go into the HQ through the door ahead: <kbd>Enter</kbd> talks to your agents, and with <kbd>F</kbd> you sit with them or join their game. Or take any vehicle.'), 8);
+    if (opts.at === 'pad' && getHQ().pad) { // you were looking at it: you appear next to it
+      const q = getHQ().pad;
+      player.pos.set(q.x + 1.6, 0, q.z + 3); player.pos.y = groundY(player.pos.x, player.pos.z); player.person.root.position.copy(player.pos); hint('');
+    }
     if (opts.world === 'wasteland') travel(); // for the interface button that plays in the Wasteland
   }
 
@@ -172,7 +180,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     const count = Math.round(Math.min(70, 26 + city.n * 4) * (gangsOn() ? 0.35 : 1)); // few civilians are left in the Wasteland
     people = createPeople({ scene, r, city, count, groundY, collide: solids.collide, burst: effects.burst, getYou: () => (player ? me() : null), hidden: (p) => !onScreen(p) });
     const share = { scene, T, r, getCity: () => city, collide: solids.collide, burst: effects.burst, addScore, floatText: effects.text, explode: (...a) => weapons?.explode(...a), smoke: (...a) => weapons?.smoke(...a), carY };
-    const target = () => ({ pos: me(), carPos: car?.mesh.position, inCar: !!car, mesh: car?.mesh, vel: drive?.vel || player.vel, speed: drive ? drive.vel.length() : 0 });
+    const target = () => ({ pos: me(), carPos: riding() ? me() : undefined, inCar: riding(), mesh: car?.mesh, vel: fly.on ? fly.vel : drive?.vel || player.vel, speed: fly.on ? fly.vel.length() : drive ? drive.vel.length() : 0 });
     police = gangsOn() ? null : createPolice({ ...share, sound, getTarget: target, rayClear: solids.rayClear, roofAt: solids.roofAt, groundY, fire: enemyFire, onDrop: (p, kind) => pickups?.drop(p, kind) });
     // gangs: in the Wasteland (or with ?raiders=1); there is no police there
     raiders = gangsOn() ? createRaiders({
@@ -181,9 +189,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     }) : null;
     pickups = createPickups({ scene, r, spots: goodsAt(), groundY, onTake: takeGoods });
     if (city.lookAhead) {
-      traffic = createTraffic({ getCity: () => city, getPeople: () => crowd, getUnits: () => police?.units || [], getYou: () => (dead ? null : { pos: player.pos, inCar: !!car }), getSiren: () => (sirenOn && car ? car.mesh.position : null), horn: (p) => { sound.blip(420, 420, 0.3, 'square', 0.16, p); sound.blip(520, 520, 0.3, 'square', 0.12, p); } });
+      traffic = createTraffic({ getCity: () => city, getPeople: () => crowd, getUnits: () => police?.units || [], getYou: () => (dead ? null : { pos: player.pos, inCar: riding() }), getSiren: () => (sirenOn && car ? car.mesh.position : null), horn: (p) => { sound.blip(420, 420, 0.3, 'square', 0.16, p); sound.blip(520, 520, 0.3, 'square', 0.12, p); } });
       city.lookAhead(traffic.ahead);
     }
+    fly.setup(hqNow()?.pad || null, { hq: hqNow(), city, solids, groundY });
     lastGang = -1; gangsAt = -1; hp = 100; dead = false; lastHurt = -10;
     { const c = hqNow()?.court; if (c) c.listener = (what, d) => hoops?.heard(c, what, d); }
     hud.el.classList.toggle('gangs', gangsOn());
@@ -208,6 +217,8 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     getUp();
     { const c = getHQ()?.court; if (c) { c.listener = null; c.paused = false; } }
     if (car) leaveCar();
+    if (fly.on) getOff();
+    fly.teardown();
     letGo();
     sound?.quiet();
     city.lookAhead?.(null); traffic = null;
@@ -311,7 +322,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     active = false; roofOpen = false; talkTo = null; boardBy = null; paused = false;
     if (realm) leaveWasteland();
     sun = null; sunHome = null; shadowHome = null;
-    hoops.dispose(); hoops = null; cafe = null; skate.dispose(); skate = null;
+    hoops.dispose(); hoops = null; cafe = null; skate.dispose(); skate = null; fly = null;
     arsenal.dispose(); arsenal = null;
     effects.dispose(); effects = null;
     katana = null;
@@ -329,7 +340,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   // whip crack: the agent you point at with the mouse or, failing that, the nearest one in front of you
   let lashCd = 0, talkTo = null, boardBy = null; // who you can talk to · the board in front of you
   function lashAgent() {
-    if (car || dead || lashCd > 0 || realm) return;
+    if (riding() || dead || lashCd > 0 || realm) return;
     let hit = null, bd = Infinity;
     for (const a of agents.targets) {
       const p = a.person.root.getWorldPosition(new THREE.Vector3()), d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
@@ -357,6 +368,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let place = null; // what you can join from here: { court } or { seat, names }
   function findPlace() {
     const q = hqNow();
+    if (q && fly.near(player.pos)) return { fly: fly.craft.kind };
     if (!q || !getCrew()) return null;
     const { x, z } = player.pos, a = q.courtArea, s = q.skate;
     if (x > s.minX - 1.5 && x < s.maxX + 2 && z > s.minZ - 1.5 && z < s.maxZ + 1.5) return { skate: s };
@@ -365,6 +377,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     return seat ? { seat, names: cafe.company(seat).map((id) => getAgents().find((g) => g.id === id)?.name).filter(Boolean) } : null;
   }
   function joinIn(p) {
+    if (p.fly) { takeOff(); return; }
     if ((p.court || p.skate) && police?.stars > 0) { hint(say('Not with the police after you: lose them first'), 3, true); return; }
     letGo(); player.vel.set(0, 0, 0); player.onGround = true;
     player.person.moveYaw = null; player.person.aiming = false; player.person.setAir?.(false);
@@ -408,7 +421,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     letGo();
     custom = openCustomizer({
       onSave: (look) => {
-        if (!player || car) return;
+        if (!player || riding()) return;
         const old = player.person.root, person = createPerson('player', 'claude', { look, logo: false });
         person.root.position.copy(old.position); person.root.rotation.copy(old.rotation); person.root.scale.copy(old.scale);
         katana.parent?.remove(katana); arsenal.drop();
@@ -430,7 +443,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     const hand = player.person.handR;
     if (hand) { katana.position.set(0, 0, 0); katana.rotation.set(0, 0, 0); katana.scale.setScalar(1); hand.add(katana); } else { katana.position.set(0.34, 0.95, 0.12); katana.rotation.set(-0.5, 0, -0.15); player.person.root.add(katana); }
   }
-  function raise(id) { if (car || dead) return; if (id === 'next') arsenal.next(1); else if (!arsenal.select(id)) return; grab(); if (arsenal.ammo.now.id === 'katana') sound.blip(1800, 2600, 0.12, 'sine', 0.1); }
+  function raise(id) { if (riding() || dead) return; if (id === 'next') arsenal.next(1); else if (!arsenal.select(id)) return; grab(); if (arsenal.ammo.now.id === 'katana') sound.blip(1800, 2600, 0.12, 'sine', 0.1); }
   const goodsName = { ak: say('AK-47 AMMO'), rocket: say('ROCKETS'), health: say('HEALTH'), armour: say('ARMOUR') };
   function takeGoods(kind, pos) {
     if (dead) return false;
@@ -449,7 +462,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let blowCd = 0;
   const front = (p, dir, range, arc) => { const dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz); return d < range && d > 0.01 && (dx * dir.x + dz * dir.z) / d > arc && Math.abs(p.y - player.pos.y) < 2; };
   function attack() {
-    if (car || dead || blowCd > 0) return;
+    if (riding() || dead || blowCd > 0) return;
     const blade = arsenal.ammo.now.id === 'katana';
     const pr = player.person.root;
     if (aimOk) { const dx = aimAt.x - player.pos.x, dz = aimAt.z - player.pos.z; if (dx * dx + dz * dz > 0.25) pr.rotation.y = Math.atan2(dx, dz); }
@@ -605,10 +618,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     people.scare(p, 34, 4); if (!realm) city.life?.scare(p, 26);
     // it reaches you too
     if (time < safeT) return;
-    const k = car ? Math.max(0, 1 - me().distanceTo(p) / R) : reach(me());
+    const k = riding() ? Math.max(0, 1 - me().distanceTo(p) / R) : reach(me());
     if (!k) return;
     if (npc && raiders.creditGang >= 0) { lastGang = raiders.creditGang; lastGangAt = time; }
-    if (car) hurtCar(75 * k * power, p); else { hurt(85 * k * power, p); if (!dead) { _v.set(me().x - p.x, 0, me().z - p.z).normalize().multiplyScalar(9 * k); player.vel.x += _v.x; player.vel.z += _v.z; player.vel.y = 6 * k; player.onGround = false; } }
+    if (fly.on) hurtFlying(75 * k * power, p); else if (car) hurtCar(75 * k * power, p); else { hurt(85 * k * power, p); if (!dead) { _v.set(me().x - p.x, 0, me().z - p.z).normalize().multiplyScalar(9 * k); player.vel.x += _v.x; player.vel.z += _v.z; player.vel.y = 6 * k; player.onGround = false; } }
   }
 
   // ---------- they shoot you ----------
@@ -616,21 +629,21 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const red = neon(0xff6a5a, 3);
   function enemyFire(from, { dmg, spread, kind }) {
     if (dead) return;
-    const p = me(), o = from.clone(), d = new THREE.Vector3(p.x - o.x, p.y + (car ? 0.8 : 1.1) - o.y, p.z - o.z);
+    const p = me(), o = from.clone(), d = new THREE.Vector3(p.x - o.x, p.y + (fly.on ? 1.6 : car ? 0.8 : 1.1) - o.y, p.z - o.z);
     const L = d.length();
     d.divideScalar(L);
-    const miss = spread * (drive ? 1 + drive.vel.length() / 45 : 1 + Math.hypot(player.vel.x, player.vel.z) / 14);
+    const miss = spread * (fly.on ? 1 + fly.vel.length() / 30 : drive ? 1 + drive.vel.length() / 45 : 1 + Math.hypot(player.vel.x, player.vel.z) / 14);
     d.x += (r() - 0.5) * miss * 2; d.y += (r() - 0.5) * miss; d.z += (r() - 0.5) * miss * 2; d.normalize();
     const range = L + 14;
     let end = solids.rayWalls(o, d, range), kindHit = end < range ? 'wall' : null;
     for (const c of city.cars) if (c !== car) { const t = rayBody(o, d, c.mesh, end); if (t != null && t > 1.5) { end = t; kindHit = 'metal'; } }
-    const mine = car ? rayBody(o, d, car.mesh, end) : rayPerson(o, d, p, end)?.t ?? null;
+    const mine = fly.on ? raySphere(o, d, p.x, p.y + 1.6, p.z, 1.7, end) : car ? rayBody(o, d, car.mesh, end) : rayPerson(o, d, p, end)?.t ?? null;
     sound.shot('cop', o);
-    if (mine != null) { end = mine; kindHit = car ? 'metal' : 'flesh'; }
+    if (mine != null) { end = mine; kindHit = riding() ? 'metal' : 'flesh'; }
     arsenal.tracer(o, d, end, red);
     if (kindHit) effects.impact(o.clone().addScaledVector(d, end), kindHit);
     if (mine == null) { if (end > L - 1) sound.whizz(); return; }
-    if (car) hurtCar(dmg, from); else hurt(dmg, from);
+    if (fly.on) hurtFlying(dmg * 0.5, from); else if (car) hurtCar(dmg, from); else hurt(dmg, from);
   }
   // the side it comes from, seen from the camera
   const sideOf = (from) => (from ? -wrap(Math.atan2(from.x - me().x, from.z - me().z) - (view.yaw + Math.PI)) : null);
@@ -666,6 +679,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (dead) return;
     dead = true; deadT = 0;
     if (car) leaveCar();
+    if (fly.on) getOff();
     letGo();
     const lost = Math.round(score * 0.2);
     score -= lost; combo = 1; comboT = 0;
@@ -694,7 +708,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     lastGang = g; lastGangAt = time;
     let from = null, bd = Infinity;
     for (const m of [...raiders.men, ...raiders.cars]) if (m.g === g && !m.wreck) { const d = m.pos.distanceTo(me()); if (d < bd) { bd = d; from = m.pos; } }
-    if (car) hurtCar(carDmg, from); else hurt(footDmg, from);
+    if (fly.on) hurtFlying(carDmg, from); else if (car) hurtCar(carDmg, from); else hurt(footDmg, from);
   }
   function takeLoot(kind, pos, label) {
     let txt;
@@ -789,6 +803,62 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   function giveBack(c) {
     c.mine = false; c.stunned = 0;
     if (c.police && police) { city.removeCar(c); police.store(c.mesh); } else city.releaseCar(c);
+  }
+
+  // ---------- in the air ----------
+  function takeOff() {
+    letGo(); player.vel.set(0, 0, 0); player.onGround = true;
+    player.person.moveYaw = null; player.person.aiming = false;
+    grab(false); talkTo = boardBy = place = null;
+    fly.enter(weapons); hint('');
+    Object.assign(view, { yaw: fly.flight.yaw + Math.PI, pitch: 0.24, touched: -10 });
+  }
+  // off it, on your feet: next to it, on the side where there is room
+  function getOff() {
+    const at = fly.leave(weapons), yaw = fly.flight.yaw, s = Math.sin(yaw), k = Math.cos(yaw);
+    if (!at) return;
+    let out = null;
+    for (const [side, along] of [[2.3, 0.3], [-2.3, 0.3], [0, 3.6], [0, -3.6]]) { const q = new THREE.Vector3(at.x + k * side + s * along, 0, at.z - s * side + k * along), was = q.clone(); solids.collide(q, PLAYER_R); if (q.distanceTo(was) < 0.5) { out = q; break; } out ??= q; }
+    solids.collide(out, PLAYER_R);
+    player.pos.copy(out).setY(groundY(out.x, out.z)); player.vel.set(0, 0, 0); player.onGround = true;
+    player.person.root.position.copy(player.pos);
+    held.mg = held.cannon = false;
+    if (!dead) grab();
+  }
+  function hurtFlying(n, from = null) {
+    if (!fly.on || fly.falling) return;
+    lastHurt = time;
+    if (from) hud.hurt(sideOf(from), n);
+    if (!fly.hurt(n)) return;
+    letGo(); shake(0.8);
+    weapons.explode(fly.pos.clone().setY(fly.pos.y + 1.6), 4, 0.5);
+    banner(`<b class="ko">${say('GOING DOWN')}</b>`, 2.2);
+  }
+  // it has hit the ground
+  function crashDown() {
+    const at = fly.pos.clone();
+    getOff(); fly.wreck();
+    weapons.explode(at.setY(at.y + 0.8), 9, 1.2);
+    if (!dead) hurt(400, at);
+  }
+  const _ram = { vel: new THREE.Vector3() };
+  function flying(dt, t, fwdIn, sideIn) {
+    const f = fly.flight;
+    const now = fly.update(dt, t, { fwd: fwdIn, turn: sideIn, side: (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0), up: (k('Space') ? 1 : 0) - (k('KeyC') ? 1 : 0), turbo: k('ShiftLeft', 'ShiftRight') },
+      { trigger: held.mg && aimOk, at: aimAt, smoke: (...a) => weapons.smoke(...a), hitRay });
+    player.pos.copy(fly.pos);
+    if (now.down) { crashDown(); return; }
+    if (now.out) { getOff(); return; }
+    if (now.crash && crashCd <= 0) { crashCd = 0.3; sound.crash(Math.min(0.8, now.crash / 26)); shake(Math.min(0.9, now.crash / 26)); effects.impact(_c.copy(fly.pos).setY(fly.pos.y + 1.5), 'metal'); hurtFlying((now.crash - 6) * 3.2); }
+    // near the ground it takes with it whoever is in front
+    if (!f.landed && f.height < 1.7 && !f.onRoof) {
+      _ram.vel.copy(fly.vel); runOver(fly.craft.g, _ram, f.speed);
+      if (police && f.speed > 3) police.runOver(fly.craft.g, _ram.vel, f.speed);
+      if (!fly.on) return;
+      for (const c of city.cars) { const h = !c.wrecked && Math.abs(c.mesh.position.x - fly.pos.x) < 7 && overlap(fly.craft.g, c.mesh); if (h) { c.stunned = Math.max(c.stunned || 0, 1.2); c.shove = { x: h.x * 5, z: h.z * 5 }; } }
+    }
+    // the camera settles behind, further when you go fast
+    if (time - view.touched > 1.1) { view.yaw += wrap(f.yaw + Math.PI - view.yaw) * Math.min(1, dt * 3); view.pitch += (0.24 - Math.max(-0.2, Math.min(0.3, fly.vel.y * 0.012)) - view.pitch) * Math.min(1, dt * 1.4); }
   }
 
   // your vehicle against the walls: two circles, front and back, so that it slides along them and turns
@@ -985,7 +1055,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     else if (c) html = c.police && (c.unit || c.car.crew > 0) ? say('<kbd>F</kbd> steal the patrol') : c.car?.mine || c.car?.parked ? say('<kbd>F</kbd> get in') : say('<kbd>F</kbd> steal this vehicle');
     if (place) {
       const list = place.names || [], who = list.length > 1 ? `${list.slice(0, -1).join(', ')} ${say('and')} ${list.at(-1)}` : list[0];
-      const text = place.skate ? say('<kbd>F</kbd> skate') : place.court ? (place.n ? say('<kbd>F</kbd> join the game') : say('<kbd>F</kbd> play basketball')) : who ? say('<kbd>F</kbd> sit with <b>{names}</b>', { names: escHtml(who) }) : say('<kbd>F</kbd> sit down');
+      const text = place.fly ? flyText(place.fly) : place.skate ? say('<kbd>F</kbd> skate') : place.court ? (place.n ? say('<kbd>F</kbd> join the game') : say('<kbd>F</kbd> play basketball')) : who ? say('<kbd>F</kbd> sit with <b>{names}</b>', { names: escHtml(who) }) : say('<kbd>F</kbd> sit down');
       html = html ? `${html} · ${text}` : text;
     }
     // what is next to you goes before any other notice
@@ -997,7 +1067,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   const mouse = new THREE.Vector2(), centre = new THREE.Vector2(0, 0), aimAt = new THREE.Vector3(), caster = new THREE.Raycaster();
   let mouseIn = false, aimOk = false, aimFoe = false, aimHeld = false;
   function updateAim() {
-    const armed = !dead && !busy() && (!!car || arsenal.ammo.now.id !== 'hands');
+    const armed = !dead && !busy() && !fly.falling && (riding() || arsenal.ammo.now.id !== 'hands');
     document.body.classList.toggle('aiming', armed && (mouseIn || aimHeld));
     aimOk = false; aimFoe = false;
     if (!mouseIn && !aimHeld) return;
@@ -1025,7 +1095,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   }
   // near the edge of the window, the pointer pulls the camera
   function edgeLook(dt) {
-    if (car || aimHeld || drag || !mouseIn || !ranged() || dead || busy()) return;
+    if (riding() || aimHeld || drag || !mouseIn || !ranged() || dead || busy()) return;
     const pull = (v, from) => Math.sign(v) * Math.max(0, (Math.abs(v) - from) / (1 - from)) ** 1.5;
     const x = pull(mouse.x, 0.72), y = pull(mouse.y, 0.8);
     if (x || y) view.turn(x * dt * 2.6, -y * dt * 1.5, time);
@@ -1053,9 +1123,9 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (e.code === 'KeyN') travel(); // to the Wasteland / back to the city
     if (dead) return;
     if (busy()) { busyKey(e); return; }
-    if (e.code === 'KeyF') { if (car) leaveCar(); else { const p = findPlace(), c = p ? null : nearestCar(); if (p) joinIn(p); else if (c) takeCar(c); } }
-    if (e.code === 'KeyH') { if (car?.police) sirenOn = !sirenOn; else if (car) horn(); }
-    if (car) return;
+    if (e.code === 'KeyF') { if (fly.on) { if (fly.canLeave()) getOff(); else fly.land(); } else if (car) leaveCar(); else { const p = findPlace(), c = p ? null : nearestCar(); if (p) joinIn(p); else if (c) takeCar(c); } }
+    if (e.code === 'KeyH') { if (car?.police) sirenOn = !sirenOn; else if (car) horn(); else if (fly.on) { if (fly.craft.mouth) { fly.roar(); people.scare(me(), 26, 3); city.life?.scare(me(), 20); } else horn(); } }
+    if (riding()) return;
     const n = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
     if (n) raise(ARMS[n[1] - 1].id);
     if (e.code === 'KeyQ') raise('next');
@@ -1082,12 +1152,12 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (hoops.on) { if (e.button === 0) hoops.act(); else if (e.button === 2) hoops.key('KeyE'); return; }
     if (cafe.on) { drag = [e.clientX, e.clientY]; return; }
     if (e.button === 2) {
-      if (car) held.cannon = true;
+      if (riding()) held.cannon = true;
       else if (ranged()) { aimHeld = true; try { labels.requestPointerLock?.()?.catch?.(() => {}); } catch { /* without the lock, dragging also works */ } } else drag = [e.clientX, e.clientY];
       return;
     }
     if (e.button !== 0) return;
-    if (car) held.mg = true;
+    if (riding()) held.mg = true;
     else if (ranged()) held.fire = true;
     else { attack(); drag = [e.clientX, e.clientY]; } // with your hands or the katana, dragging also turns the camera
   });
@@ -1118,7 +1188,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   function update(real, t) {
     if (!active) return;
     { const c = hqNow()?.court; if (c) c.paused = paused || isBlocked(); }
-    if (paused || isBlocked()) { if (keys.size || held.fire || held.mg || held.cannon || aimHeld) letGo(); document.body.classList.remove('aiming'); sound.engine(0, 0, 1, false); sound.skid(0); skate.quiet(); return; }
+    if (paused || isBlocked()) { if (keys.size || held.fire || held.mg || held.cannon || aimHeld) letGo(); document.body.classList.remove('aiming'); sound.engine(0, 0, 1, false); sound.skid(0); skate.quiet(); fly.quiet(); return; }
     agents.update(real);
     if (paused) return;
     let dt = real;
@@ -1138,12 +1208,14 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     // everybody the drivers have to brake for
     crowd = people.list.filter((p) => p.state === 'walk').map((p) => p.person.root.position);
     for (const c of police?.cops || []) if (c.state === 'run') crowd.push(c.pos);
+    if (fly.on && fly.flight.height < 3) crowd.push(fly.pos);
+    fly.tick(dt, me(), onScreen);
     edgeLook(dt);
     updateAim();
 
     const fwdIn = dead ? 0 : (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     const sideIn = dead ? 0 : (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
-    if (car) driving(dt, t, fwdIn, sideIn); else if (busy()) withThem(dt, t, fwdIn, sideIn); else walking(dt, t, fwdIn, sideIn);
+    if (fly.on) flying(dt, t, fwdIn, sideIn); else if (car) driving(dt, t, fwdIn, sideIn); else if (busy()) withThem(dt, t, fwdIn, sideIn); else walking(dt, t, fwdIn, sideIn);
     scrap(dt);
 
     // your shots: from your chest to the crosshair
@@ -1152,18 +1224,19 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (aimOk) _at.copy(aimAt); else _at.copy(_eye).add(_v.set(Math.sin(yaw) * 60, 0, Math.cos(yaw) * 60));
     const speed = Math.hypot(player.vel.x, player.vel.z);
     const steady = (view.aim > 0.5 ? 0.35 : 1) * (player.onGround ? 1 : 2.2) * (1 + speed / 9);
-    arsenal.update(dt, { trigger: held.fire && !car && !dead && !busy(), eye: _eye, at: _at, steady });
-    weapons.update(dt, { mg: !!car && held.mg, cannon: !!car && held.cannon, aimYaw: view.yaw + Math.PI, aimAt: car && aimOk ? aimAt : null });
+    arsenal.update(dt, { trigger: held.fire && !riding() && !dead && !busy(), eye: _eye, at: _at, steady });
+    const armed = riding() && !fly.falling;
+    weapons.update(dt, { mg: armed && held.mg && !(fly.on && fly.craft.mouth), cannon: armed && held.cannon, aimYaw: view.yaw + Math.PI, aimAt: armed && aimOk ? aimAt : null });
 
     // everyone else
-    const fast = drive && drive.vel.length() > 11 ? drive : null, scary = !car && !busy() && (arsenal.ammo.now.id !== 'hands');
+    const fast = drive && drive.vel.length() > 11 ? drive : null, scary = !riding() && !busy() && (arsenal.ammo.now.id !== 'hands');
     people.update(dt, t, { danger: (p) => {
       if (fast) { const dx = p.x - me().x, dz = p.z - me().z, d = Math.hypot(dx, dz); if (d < 11 && (dx * fast.vel.x + dz * fast.vel.z) > 0) return me(); }
       if (scary && !dead && Math.hypot(p.x - player.pos.x, p.z - player.pos.z) < 5) return player.pos;
       return raiders?.dangerNear(p, 16) || null;
     } });
     if (!realm && scary && (time % 0.5) < dt) city.life?.scare(player.pos, 6);
-    pickups.update(dt, me(), car ? 2.4 : 1.3);
+    pickups.update(dt, me(), fly.on ? (fly.flight.height < 2.5 ? 2.4 : 0) : car ? 2.4 : 1.3);
     const hunt = police?.update(dt, { mySiren: sirenOn });
     if (!active) return;
     if (raiders) {
@@ -1183,10 +1256,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (realm) realm.update(p.x, p.z, dt, { zoom: 1, halfHeight: wide });
     if (sun && sunOff) { sun.target.position.set(p.x, 0, p.z); sun.position.copy(sun.target.position).add(sunOff); sun.target.updateMatrixWorld(); }
 
-    const v = drive ? drive.vel.length() : 0;
-    _at.copy(p).setY(p.y + (car ? 1.4 : 1.75));
+    const v = fly.on ? fly.vel.length() : drive ? drive.vel.length() : 0;
+    _at.copy(p).setY(p.y + (fly.on ? 2.4 : car ? 1.4 : 1.75));
     if (cafe.on) { _at.copy(cafe.table); }
-    if (!hoops.on && !skate.on) view.update(real, { at: _at, aiming: aimHeld && !car && !dead, fov: 58 + (car ? Math.min(26, v * 0.55) : 0), far: car ? 1.3 : 1, indoors: indoors(), hq: hqNow(), solids, floorAt: (x, z) => (world ? world.heightAt(x, z) + 1 : groundY(x, z)), r });
+    if (!hoops.on && !skate.on) view.update(real, { at: _at, aiming: aimHeld && !riding() && !dead, fov: 58 + (riding() ? Math.min(26, v * 0.5) : 0), far: fly.on ? 1.75 + Math.min(0.4, v * 0.008) : car ? 1.3 : 1, indoors: indoors(), hq: hqNow(), solids, floorAt: (x, z) => (world ? world.heightAt(x, z) + 1 : groundY(x, z)), r });
     if (backdrop) backdrop.update(dt, 1, wide);
     screen(dt, hunt, v, steady);
   }
@@ -1195,10 +1268,10 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   let foldAt = 25;
   function screen(dt, hunt, speed, steady) {
     const a = arsenal.ammo, x = aimHeld ? innerWidth / 2 : ((mouse.x + 1) / 2) * innerWidth, y = aimHeld ? innerHeight / 2 : ((1 - mouse.y) / 2) * innerHeight;
-    hud.life(hp / 100, armour / 100, car ? car.hp / car.maxHp : null);
+    hud.life(hp / 100, armour / 100, fly.on ? fly.life : car ? car.hp / car.maxHp : null);
     hud.weapon(a.now, a.stock, a.loading);
     hud.guns(weapons.cannonReady, !!car?.police);
-    hud.aim(x, y, car ? 8 : 5 + (a.spread * steady * innerHeight) / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
+    hud.aim(x, y, riding() ? 8 : 5 + (a.spread * steady * innerHeight) / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
     hud.onTarget(aimFoe);
     hud.combo(combo, comboT / 4);
     if (police) hud.stars(police.stars, hunt?.searching);
@@ -1206,7 +1279,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     if (hintUntil && time > hintUntil) hint('');
     if (foldAt && time > foldAt) { foldAt = 0; hud.foldKeys(); } // they are there the first times; then, with Tab
     hud.tick(dt);
-    drawMinimap(hud.mini, { me: me(), yaw: car ? drive.heading : player.person.root.rotation.y, turn: view.yaw, city, hq: hqNow(), world, solids: solids.list, cars: city.cars, mine: car, peds: people.list, police, raiders, pickups, area: hunt?.area, time, fast: speed });
+    drawMinimap(hud.mini, { me: me(), yaw: fly.on ? fly.flight.yaw : car ? drive.heading : player.person.root.rotation.y, turn: view.yaw, city, hq: hqNow(), world, solids: solids.list, cars: city.cars, mine: car, peds: people.list, police, raiders, pickups, pad: fly.port && !fly.on && !fly.gone ? fly.pos : null, area: hunt?.area, time, fast: speed });
   }
 
   return {
@@ -1215,7 +1288,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
     get away() { return !!realm; }, // in the Wasteland
     get position() { return player ? me() : null; },
     get score() { return score; },
-    toggle() { if (active) stop(); else start(); },
+    toggle(opts) { if (active) stop(); else start(opts); },
     getUp() { return active && getUp(); }, // Esc: first you leave the table or the court
     start, stop, update,
     resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); },
@@ -1225,7 +1298,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
       get car() { return car; }, get drive() { return drive; }, get spec() { return spec; }, get world() { return world; }, get realm() { return realm; }, get player() { return player; }, get peds() { return people?.list; },
       get hp() { return hp; }, set hp(v) { hp = v; }, get armour() { return armour; }, set armour(v) { armour = v; }, get dead() { return dead; },
       get police() { return police; }, get raiders() { return raiders; }, get arsenal() { return arsenal; }, get weapons() { return weapons; }, get pickups() { return pickups; }, get solids() { return solids; }, get wrecks() { return wrecks; }, get parked() { return parked; },
-      get hoops() { return hoops; }, get cafe() { return cafe; }, get skate() { return skate; }, get place() { return place; }, joinIn, getUp,
+      get hoops() { return hoops; }, get cafe() { return cafe; }, get skate() { return skate; }, get fly() { return fly; }, takeOff, getOff, hurtFlying, held, get place() { return place; }, joinIn, getUp,
       get agents() { return agents; }, get talkTo() { return talkTo; }, get aim() { return { ok: aimOk, foe: aimFoe, held: aimHeld, at: aimAt.toArray() }; }, get siren() { return sirenOn; },
       view, cam, travel, raise, attack, hitRay, lashAgent, indoors, takeCar, nearestCar, leaveCar, hurt, hurtCar, blast,
     },

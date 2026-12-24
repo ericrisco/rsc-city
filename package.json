@@ -1,17 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.12.0",
-  "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court and a skatepark.",
+  "version": "0.13.0",
+  "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "The Antigravity agents of your projects are in the HQ too: what they do, their conversation and each step.",
-      "Talk to them from the city, give them cards, or start a new one.",
-      "On the skatepark you can now go really fast, and fly higher."
+      "There is a helipad next to the HQ, with a helicopter you can fly.",
+      "In space it is a ship, on Mars a tiltrotor and in the medieval city a dragon that breathes fire.",
+      "Press the Helipad button at the bottom right, then G, and F to get in."
     ],
     "es": [
-      "Los agentes de Antigravity de tus proyectos también están en la sede: qué hacen, su conversación y cada paso.",
-      "Habla con ellos desde la ciudad, dales tarjetas o empieza uno nuevo.",
-      "En el skatepark ya puedes coger velocidad de verdad, y volar más alto."
+      "Hay un helipuerto junto a la sede, con un helicóptero que puedes pilotar.",
+      "En el espacio es una nave, en Marte un convertiplano y en la ciudad medieval un dragón que escupe fuego.",
+      "Pulsa el botón Helipuerto, abajo a la derecha, luego G, y F para subir."
     ]
   },
   "type": "module",

@@ -282,6 +282,7 @@ Want to make one? The contract is in [src/themes/README.md](src/themes/README.md
 </tr>
 <tr>
 <td width="50%"><img alt="The customizer, with the character in 3D and the list of models." src="docs/assets/character.webp" /></td>
+<td width="50%"><img alt="You ride the red dragon of the medieval city over the houses while it breathes fire." src="docs/assets/game-dragon.webp" /></td>
 </tr>
 </table>
 
@@ -294,6 +295,9 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
   higher. In the air, `J` turns the board, `K` grabs it and the arrows choose the trick and spin you. `L` next to a rail or a lip grinds it.
   `W` and `S` one after the other hold a manual, which links one jump with the next. `R` starts a two-minute run with seven goals. The
   agents who are resting skate too.
+- **Fly from the helipad.** It is next to the HQ: `F` to get in, `Space` up, `C` down, `W` `A` `S` `D` to fly and turn, `⇧` to go faster. `F` again
+  lands it and lets you out. The city has a helicopter, space a ship, Mars a tiltrotor, and the medieval city a dragon that breathes fire.
+  They carry a machine gun and a cannon, and the police can shoot you down.
 - **Sit with them in the café.** `F` next to a free chair. You drink (it gives you health), you toast, and they tell you what they are
   up to: their last task, their project, what is waiting on the board. It comes from what the city already knows. Sitting, playing and
   toasting send nothing to anybody and cost nothing. `Enter` opens the chat, and `B` takes the table to the court.
@@ -595,6 +599,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `city.js`, `districts.js`, `life.js` | Streets, districts and neighbours |
 | `person.js`, `people/` | Animated people |
 | `skate/` | The skatepark: its shape, how a board moves, the tricks, how the agents skate and what you see |
+| `fly/` | The helipad: how a craft moves in the air, and the helicopter, the ship, the tiltrotor and the dragon |
 | `play.js`, `play/` | Play mode: weapons, driving, police, traffic and gangs |
 | `world.js`, `world/` | Endless terrain. The Wasteland uses it |
 | `whip.js`, `kill.js` | Whip and gun |

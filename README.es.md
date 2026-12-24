@@ -281,6 +281,7 @@ espacial, donde siempre es de noche.
 </tr>
 <tr>
 <td width="50%"><img alt="El personalizador, con el personaje en 3D y la lista de modelos." src="docs/assets/character.webp" /></td>
+<td width="50%"><img alt="Vas montado en el dragón rojo de la ciudad medieval, sobre las casas, mientras escupe fuego." src="docs/assets/game-dragon.webp" /></td>
 </tr>
 </table>
 
@@ -293,6 +294,9 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
   más. En el aire, `J` gira la tabla, `K` la agarra, y las flechas eligen el truco y te hacen girar. `L` junto a una barandilla o un borde
   te engancha a ellos. `W` y `S` seguidas hacen un manual, que une un salto con el siguiente. `R` empieza una partida de dos minutos con
   siete metas. Los agentes que descansan también patinan.
+- **Vuela desde el helipuerto.** Está junto a la sede: `F` para subir, `Espacio` sube, `C` baja, `W` `A` `S` `D` para volar y girar, `⇧` para ir
+  más rápido. `F` otra vez aterriza y te deja salir. La ciudad tiene un helicóptero, el espacio una nave, Marte un convertiplano, y la ciudad
+  medieval un dragón que escupe fuego. Llevan ametralladora y cañón, y la policía puede derribarte.
 - **Siéntate con ellos en el café.** `F` junto a una silla libre. Bebes (te da vida), brindas, y te cuentan en qué andan: su último
   encargo, su proyecto, lo que espera en el tablón. Sale de lo que la ciudad ya sabe. Sentarse, jugar y brindar no manda nada a nadie y
   no cuesta nada. `Intro` abre el chat, y `B` se lleva la mesa a la cancha.
@@ -593,6 +597,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `city.js`, `districts.js`, `life.js` | Calles, barrios y vecinos |
 | `person.js`, `people/` | Personas animadas |
 | `skate/` | El skatepark: su forma, cómo se mueve una tabla, los trucos, cómo patinan los agentes y lo que ves |
+| `fly/` | El helipuerto: cómo se mueve un aparato en el aire, y el helicóptero, la nave, el convertiplano y el dragón |
 | `play.js`, `play/` | Modo juego: armas, conducción, policía, tráfico y bandas |
 | `world.js`, `world/` | Terreno sin fin. Lo usa el Páramo |
 | `whip.js`, `kill.js` | Látigo y pistola |

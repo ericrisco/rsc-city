@@ -59,7 +59,10 @@
 .hguns > span { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); position: relative; overflow: hidden; white-space: nowrap; }
 .hcannon i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
 .hcannon u { display: block; height: 100%; background: #ffb347; }
-.hguns .hsiren { display: none; }
+.hguns .hsiren, .hguns .hflame, .hguns .hfb { display: none; }
+.hud.ondragon .hguns > span:first-child, .hud.ondragon .hcn { display: none; }
+.hud.ondragon .hguns .hflame { display: inline-flex; }
+.hud.ondragon .hguns .hfb { display: inline; }
 .hguns .hsiren.on { display: inline-flex; }
 .hspeed { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .3s; text-shadow: 0 3px 12px rgba(0, 0, 0, .7); }
 .hspeed.on { opacity: 1; }
@@ -183,6 +186,14 @@ body.wasteland .labels > *:not(.hpop) { display: none !important; }
 .hud.gangs .hgangs { top: 122px; }
 @media (max-width: 1100px) { .harms > span { width: 60px; } .harms small { display: none; } .hhint { max-width: calc(100vw - 40px); } .hud:not(.keys) .hkeys { bottom: 96px; } }
 @media (prefers-reduced-motion: reduce) { .hstars.search i.on, .hud.low .hhp b { animation: none; } }
+
+/* in the air: the height next to the speed, and the keys always in sight */
+.hspeed .halt { display: none; position: absolute; left: calc(100% - 40px); bottom: 26px; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); font-style: normal; font-size: 16px; white-space: nowrap; }
+.hspeed .halt.on { display: inline-flex; }
+.hspeed .halt b { font-size: 20px; font-style: normal; letter-spacing: 0; }
+.hud.flying .hacts { display: flex; bottom: 190px; }
+.hud.flying .hhint { bottom: 246px; }
+.hud.flying .hkeys { display: none; }
 
 /* on the skatepark: points, time, the special bar, your letters, the goals, your balance and the combo */
 .hskate { position: absolute; inset: 0; pointer-events: none; }

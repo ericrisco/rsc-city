@@ -411,7 +411,7 @@ export function createLife(city, ctx, data) {
   bus.mover = { x: 0, z: 0, hx: 1.3, hz: 1.3 };
 
   // ---------- elevated train (not in medieval): viaduct one block behind the campus ----------
-  let train = null;
+  let train = null, viaduct = null;
   if (theme !== 'medieval') {
     const z = city.roadZ(city.E - 1), x0 = city.roadX(0) - 4, x1 = city.roadX(city.n) + 4, H = 7.2;
     const b = new Baker();
@@ -423,8 +423,9 @@ export function createLife(city, ctx, data) {
       const x = city.lotX(i);
       b.box(0.55, H, 0.55, beam, x, H / 2, z);
       b.box(2.4, 0.5, 1.0, beam, x, H - 0.55, z);
-      pillars.push({ circle: true, x, z, r: 0.5 });
+      pillars.push({ circle: true, x, z, r: 0.5, top: H });
     }
+    viaduct = { minX: x0, maxX: x1, minZ: z - 1.3, maxZ: z + 1.3, base: H - 0.8, h: H + 0.75 }; // only for whoever flies: the street goes on below
     // two stations with platform and canopy
     const stations = [city.roadX(Math.floor(city.n * 0.3)) + 14, city.roadX(Math.ceil(city.n * 0.7)) - 14];
     for (const sx of stations) {
@@ -768,6 +769,7 @@ export function createLife(city, ctx, data) {
 
   return {
     group, update, setPlay, targets, knock, scare,
+    viaduct,
     get movers() { return bus ? [bus.mover] : []; },
     get count() { return all.length; },
   };

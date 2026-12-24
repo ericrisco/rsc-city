@@ -24,17 +24,17 @@ export function createHud({ best, onRealm }) {
     </div>
     <div class="hgangs"><small>${icon('warn', { size: 14 })} ${say('Danger · your kills')}</small>${GANGS.map((g) => `<p style="--c:${g.css}"><i></i><b>${g.name}</b><u><s></s></u><em>0</em></p>`).join('')}<span class="hloot">${icon('tool', { size: 14 })} ${say('Loot <b>0</b>')}</span></div>
     <button class="hrealm"></button>
-    <div class="hguns"><span>${icon('zap', { size: 16 })} ${say('Machine gun <kbd>Click</kbd>')}</span><span class="hcannon">${icon('rocket', { size: 16 })} ${say('Cannon <kbd>Right click</kbd>')}<i><u></u></i></span><span class="hsiren">${icon('siren', { size: 16 })} ${say('Siren <kbd>H</kbd>')}</span></div>
+    <div class="hguns"><span>${icon('zap', { size: 16 })} ${say('Machine gun <kbd>Click</kbd>')}</span><span class="hflame">${icon('flame', { size: 16 })} ${say('Fire <kbd>Click</kbd>')}</span><span class="hcannon">${icon('rocket', { size: 16 })} <span class="hcn">${say('Cannon <kbd>Right click</kbd>')}</span><span class="hfb">${say('Fireball <kbd>Right click</kbd>')}</span><i><u></u></i></span><span class="hsiren">${icon('siren', { size: 16 })} ${say('Siren <kbd>H</kbd>')}</span></div>
     <div class="hmatch"><p><span class="hus"></span><b class="ha">0</b><i>–</i><b class="hb">0</b><span class="hthem"></span></p><small></small></div>
     <div class="hmeter"><s></s><u></u></div>
     <div class="hacts"></div>
     <div class="hbanner"></div>
     <div class="hhint"></div>
     <div class="harms">${ARMS.map((a) => `<span data-arm="${a.id}"><kbd>${a.key}</kbd>${icon(a.id, { size: 34, stroke: 1.7 })}<small>${a.name}</small></span>`).join('')}</div>
-    <div class="hspeed"><b>0</b><small>km/h</small><i><u></u></i><em class="hnitro">${icon('zap', { size: 14 })}<i><u></u></i></em></div>
+    <div class="hspeed"><b>0</b><small>km/h</small><i><u></u></i><em class="hnitro">${icon('zap', { size: 14 })}<i><u></u></i></em><em class="halt">${icon('up', { size: 16 })} <b></b> m</em></div>
     <div class="hkeys"><b class="hkeyst">${say('<kbd>Tab</kbd> Keys')}</b><div>
       ${row(['W', 'A', 'S', 'D'], say('move'))}${row(['⇧'], say('run · turbo in a vehicle'))}${row([say('Space')], say('jump · handbrake'))}
-      ${row(['F'], say('get in, steal or get out · sit down · play ball'))}${row(['1', '–', '5'], say('weapons · <kbd>Q</kbd> the next one'))}${row(['R'], say('reload'))}
+      ${row(['F'], say('get in, steal or get out · sit down · play · fly'))}${row(['1', '–', '5'], say('weapons · <kbd>Q</kbd> the next one'))}${row(['R'], say('reload'))}
       ${row([say('Click')], say('shoot at the pointer'))}${row([say('Right click')], say('aim · in a vehicle, cannon'))}${row(['E'], say('hit'))}
       ${row(['H'], say('horn · siren in a patrol'))}${row(['Enter'], say('talk to an agent · <kbd>L</kbd> whip'))}
       ${row(['C'], say('your character'))}${row(['M'], say('sound'))}${row(['N'], say('Wasteland / city'))}${row(['Esc'], say('leave'))}
@@ -91,6 +91,8 @@ export function createHud({ best, onRealm }) {
       if (kmh == null) return;
       wide('.hspeed > i u', k); wide('.hnitro u', nitro); put('boost', !!boost, (v) => $('.hnitro').classList.toggle('on', v));
     },
+    mounted(kind) { el.classList.toggle('ondragon', kind === 'dragon'); }, // what your two buttons do
+    height(m) { put('height', m, (v) => { $('.halt').classList.toggle('on', v != null); if (v != null) $('.halt b').textContent = v; }); },
     // --- the court and the café: what you can do changes, so the keys are always in sight ---
     court(on) { el.classList.toggle('court', on); if (!on) { this.meter(null); this.actions([]); } },
     seated(on) { el.classList.toggle('seated', on); if (!on) this.actions([]); },
