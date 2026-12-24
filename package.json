@@ -1,17 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.10.0",
-  "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café and a basketball court.",
+  "version": "0.11.0",
+  "description": "A 3D headquarters where you watch your Claude Code and Codex agents work, on your own computer: one zone per project, a café, a basketball court and a skatepark.",
   "news": {
     "en": [
-      "The chat shows the same as your window: open each step to see its command, its answer and the lines it changed.",
-      "The whole conversation, from the first message: scroll up and it loads.",
-      "What you write while an agent works, and the pictures you send it, now show too."
+      "A skatepark in front of the HQ: press G, go there and press F. Flips, grabs, grinds and manuals.",
+      "Two-minute runs with combos, seven goals, your record and a punk riff.",
+      "The agents who are resting also skate, and now and then they fall."
     ],
     "es": [
-      "El chat enseña lo mismo que tu ventana: abre cada paso y ves su orden, su respuesta y las líneas que cambió.",
-      "La conversación entera, desde el primer mensaje: sube y se va cargando.",
-      "Lo que escribes mientras un agente trabaja, y las imágenes que le mandas, ahora también salen."
+      "Un skatepark delante de la sede: pulsa G, ve hasta allí y pulsa F. Flips, agarres, barandillas y manuales.",
+      "Partidas de dos minutos con combos, siete metas, tu récord y un riff de punk.",
+      "Los agentes que descansan también patinan, y de vez en cuando se caen."
     ]
   },
   "type": "module",

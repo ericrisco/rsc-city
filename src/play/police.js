@@ -221,7 +221,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, rayClea
     u.speed += (want - u.speed) * Math.min(1, dt * (Math.abs(want) < Math.abs(u.speed) ? 3.4 : 1.5));
     u.heading += Math.max(-1, Math.min(1, dh * 1.6)) * 2.9 * dt * Math.min(1, Math.abs(u.speed) / 5 + 0.1) * Math.sign(u.speed || 1);
     p.x += Math.sin(u.heading) * u.speed * dt; p.z += Math.cos(u.heading) * u.speed * dt;
-    const n = collide(p, 1.15);
+    const n = collide(p, 1.15, true);
     if (n && Math.abs(u.speed) > 2) u.speed *= 0.7;
     if (!stop && u.stunned <= 0 && Math.abs(u.speed) < 1.6 && u.reverse <= 0) { if ((u.stuck += dt) > 1) { u.reverse = 1; u.stuck = 0; } } else u.stuck = 0;
     if (stop && Math.abs(u.speed) < 2.5) {
@@ -264,7 +264,7 @@ export function createPolice({ scene, T, r, getCity, collide, getTarget, rayClea
     scene.remove(u.mesh);
     const c = getCity();
     if (c.cars.filter((x) => x.police).length < BEAT + 1) { c.releaseCar(c.addCar(u.mesh, { police: true, crew: 2, hp: u.hp, maxHp: 200 })); return true; }
-    if (dist < 60) { scene.add(u.mesh); u.speed = Math.min(12, u.speed + 8 * dt); const p = u.mesh.position, ox = p.x, oz = p.z; p.x += Math.sin(u.heading) * u.speed * dt; p.z += Math.cos(u.heading) * u.speed * dt; if (collide(p, 1.15)) { p.x = ox; p.z = oz; u.heading += dt * 2; } settle(u, dt, 0); if (u.life > 40) store(u.mesh); return u.life > 40; }
+    if (dist < 60) { scene.add(u.mesh); u.speed = Math.min(12, u.speed + 8 * dt); const p = u.mesh.position, ox = p.x, oz = p.z; p.x += Math.sin(u.heading) * u.speed * dt; p.z += Math.cos(u.heading) * u.speed * dt; if (collide(p, 1.15, true)) { p.x = ox; p.z = oz; u.heading += dt * 2; } settle(u, dt, 0); if (u.life > 40) store(u.mesh); return u.life > 40; }
     store(u.mesh);
     return true;
   }

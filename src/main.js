@@ -512,7 +512,7 @@ function buildHQ(projects) {
     hq.group.add(tag);
     zones.set(p.id, { zone, tag, basement: null, graphData: null });
   }
-  for (const k of ['cafe', 'court']) {
+  for (const k of ['cafe', 'court', 'skate']) {
     const t = areaTags[k] = floatTag('btag area', () => focusArea(k));
     hq.group.add(t);
   }
@@ -529,7 +529,7 @@ function buildHQ(projects) {
 function placeTags() {
   const fx = -Math.sign(Math.sin(Math.PI / 4 + azIndex * Math.PI / 2)), fz = -Math.sign(Math.cos(Math.PI / 4 + azIndex * Math.PI / 2));
   const put = (t, a, y) => t.position.set(a.x - hq.group.position.x + fx * a.w * 0.1, y, a.z - hq.group.position.z + fz * a.d * 0.5);
-  put(areaTags.cafe, hq.cafe, 4.6); put(areaTags.court, hq.courtArea, 7);
+  put(areaTags.cafe, hq.cafe, 4.6); put(areaTags.court, hq.courtArea, 7); put(areaTags.skate, hq.skate, 5.4);
   for (const { zone: z, tag } of zones.values()) tag.position.set(z.x + fx * z.w * 0.12 - hq.group.position.x, FLOOR_Y + 3.4, z.z + fz * z.d * 0.46 - hq.group.position.z);
 }
 
@@ -617,6 +617,8 @@ function updateAreaTags(dt) {
   const n = crew.inCafe();
   set(areaTags.cafe, `${ico('coffee', { size: 13 })}<span class="bname">Café</span>${n ? `<span class="chip idle">${n}</span>` : ''}`);
   set(areaTags.court, `${ico('ball', { size: 13 })}<span class="bname">${say('Court')}</span><span class="bloc">${escapeHtml(hq.court.text)}</span>`);
+  const s = crew.onSkate();
+  set(areaTags.skate, `${ico('skate', { size: 14 })}<span class="bname">${say('Skatepark')}</span>${s ? `<span class="chip idle">${s}</span>` : ''}`);
 }
 
 let pendingKey = '', pendingAt = 0;
@@ -674,7 +676,7 @@ function moveCamera(target, zoom, dur = 1.1) {
   }, { easing: ease.inOut });
 }
 
-let area = null; // 'cafe' | 'court': looking at a common area
+let area = null; // 'cafe' | 'court' | 'skate': looking at a common area
 function lookAt(rect, { h = 3, pad = 1.25, panel = false } = {}) {
   const f = frameRect(rect, h);
   const side = panel && innerWidth > 900 ? 380 : 0, left = !panel && innerWidth > 900 ? 290 : 0;
@@ -698,12 +700,12 @@ function enterZone(id) {
   if (lastState) { updateTags(lastState.projects); ui.render(lastState, openId); ui.renderPanel(currentProject(), lastState.now); }
 }
 
-// the café or the court up close
+// the café, the court or the skatepark up close
 function focusArea(k) {
   if (!hq) return;
   if (openId) exitZone(true);
   area = k;
-  lookAt(k === 'cafe' ? hq.cafe : hq.courtArea, { pad: 1.1 });
+  lookAt({ cafe: hq.cafe, court: hq.courtArea, skate: hq.skate }[k], { pad: 1.1 });
 }
 
 // ---------- basement: the brain ----------
@@ -897,7 +899,7 @@ labels.domElement.addEventListener('pointerup', (e) => {
   const zone = at && hq.zoneAt(at.x, at.z);
   if (zone) { if (openId !== zone.id) enterZone(zone.id); return; }
   const inRect = (r) => at && at.x > r.minX && at.x < r.maxX && at.z > r.minZ && at.z < r.maxZ;
-  for (const [k, r] of [['cafe', hq.cafe], ['court', hq.courtArea]]) if (inRect(r)) { if (area !== k) focusArea(k); return; }
+  for (const [k, r] of [['cafe', hq.cafe], ['court', hq.courtArea], ['skate', hq.skate]]) if (inRect(r)) { if (area !== k) focusArea(k); return; }
   exitZone();
 });
 // where the mouse ray touches the floor of the HQ

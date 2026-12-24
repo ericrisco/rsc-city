@@ -183,3 +183,43 @@ body.wasteland .labels > *:not(.hpop) { display: none !important; }
 .hud.gangs .hgangs { top: 122px; }
 @media (max-width: 1100px) { .harms > span { width: 60px; } .harms small { display: none; } .hhint { max-width: calc(100vw - 40px); } .hud:not(.keys) .hkeys { bottom: 96px; } }
 @media (prefers-reduced-motion: reduce) { .hstars.search i.on, .hud.low .hhp b { animation: none; } }
+
+/* on the skatepark: points, time, the special bar, your letters, the goals, your balance and the combo */
+.hskate { position: absolute; inset: 0; pointer-events: none; }
+.hud.skating .hscore, .hud.skating .harms, .hud.skating .hammo, .hud.skating .hmini, .hud.skating .hkeys, .hud.skating .hstatus, .hud.skating .hrealm, .hud.skating .hhint { display: none; }
+.hud.skating .hacts { display: flex; }
+.sktop { position: absolute; top: 16px; left: 24px; right: 24px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; }
+.skscore small { display: block; font-size: 15px; font-weight: 800; letter-spacing: .08em; opacity: .85; }
+.skscore b { display: inline-block; transform-origin: left; font-size: 52px; line-height: 1; font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 rgba(0, 0, 0, .45), 0 6px 22px rgba(0, 0, 0, .6); }
+.skscore b.pump { animation: pump .35s cubic-bezier(.2, 1.6, .4, 1); }
+.skscore em { display: block; margin-top: 4px; font-style: normal; font-size: 16px; font-weight: 600; text-shadow: 0 2px 6px rgba(0, 0, 0, .8); }
+.sktime { font-size: 58px; line-height: 1; font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 rgba(0, 0, 0, .45), 0 6px 22px rgba(0, 0, 0, .6); }
+.sktime.free { font-size: 18px; font-style: normal; font-weight: 700; padding: 10px 16px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); text-shadow: none; }
+.sktime.few { color: #ff6b6b; }
+.skspecial { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); width: 250px; height: 22px; border-radius: 7px; background: rgba(9, 13, 27, .75); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .28); overflow: hidden; }
+.skspecial u { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #ff3d5a, #ffb627); transition: width .25s; }
+.skspecial span { position: relative; display: block; text-align: center; font-size: 14px; line-height: 22px; font-weight: 900; letter-spacing: .16em; text-shadow: 0 1px 3px #000; }
+.skspecial.hot { box-shadow: 0 0 22px #ffb627, inset 0 0 0 2px #ffe08a; } .skspecial.hot u { background: linear-gradient(90deg, #ffb627, #fff2b0, #ffb627); background-size: 200% 100%; animation: skhot 1s linear infinite; } .skspecial.hot span { color: #1a1206; text-shadow: none; }
+@keyframes skhot { to { background-position: 200% 0; } }
+.skword { justify-self: end; grid-column: 3; display: flex; gap: 5px; font-size: 32px; font-weight: 900; font-style: italic; }
+.skword i { width: 38px; text-align: center; border-radius: 8px; color: rgba(255, 255, 255, .4); background: rgba(9, 13, 27, .5); transition: .25s; } .skword i.on { color: #10121c; background: #ffd23f; transform: translateY(-3px) rotate(-4deg); }
+.skside { position: absolute; top: 132px; left: 24px; width: 316px; display: grid; gap: 10px; }
+.skgoals, .skhelp { margin: 0; padding: 12px 16px; list-style: none; display: grid; gap: 7px; font-size: 16px; font-weight: 600; border-radius: 14px; background: rgba(9, 13, 27, .55); }
+.skhelp { font-size: 15px; font-weight: 500; line-height: 1.35; } .skhelp kbd { margin-right: 3px; }
+.skgoals li { display: flex; align-items: center; gap: 8px; opacity: .92; } .skgoals li.on { color: #8ff0b8; opacity: .8; }
+.skcombo { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: min(1100px, 92vw); text-align: center; opacity: 0; transition: opacity .2s; }
+.skcombo[data-how='live'], .skcombo[data-how='good'], .skcombo[data-how='bad'] { opacity: 1; }
+.skcombo p { margin: 0 0 4px; font-size: 24px; line-height: 1.25; font-weight: 800; font-style: italic; text-shadow: 0 2px 0 rgba(0, 0, 0, .5), 0 3px 14px #000; } .skcombo p i { opacity: .6; }
+.skcombo b { font-size: 46px; line-height: 1; font-weight: 900; font-style: italic; color: #ffd23f; font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 rgba(0, 0, 0, .5), 0 5px 22px #000; }
+.skcombo[data-how='good'] b { color: #6ee7a8; } .skcombo[data-how='bad'] b { color: #ff6b6b; }
+.skcombo.pump b { animation: pump .28s cubic-bezier(.2, 1.6, .4, 1); }
+.skbal { position: absolute; top: 0; left: 0; display: none; }
+.skbal[data-how='grind'], .skbal[data-how='manual'] { display: block; }
+.skbal i { position: absolute; width: 190px; height: 74px; left: -95px; top: -60px; border-top: 9px solid rgba(255, 255, 255, .85); border-radius: 50% 50% 0 0 / 100% 100% 0 0; filter: drop-shadow(0 2px 5px #000); }
+.skbal u { position: absolute; left: -6px; top: 26px; width: 12px; height: 84px; margin-top: -84px; transform-origin: 50% 100%; transform: rotate(calc(var(--b, 0) * 62deg)); } .skbal u::after { content: ''; position: absolute; top: -8px; left: -3px; width: 18px; height: 24px; border-radius: 6px; background: #6ee7a8; box-shadow: 0 0 0 2px #10121c; }
+.skbal.risk u::after { background: #ff5a5a; }
+.skbal[data-how='manual'] { margin-left: 74px; }
+.skbal[data-how='manual'] i { width: 10px; height: 150px; left: 0; top: 0; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .85); }
+.skbal[data-how='manual'] u { width: 30px; height: 16px; left: -10px; top: 67px; margin: 0; transform: translateY(calc(var(--b, 0) * -67px)); } .skbal[data-how='manual'] u::after { top: 0; left: 0; width: 30px; height: 16px; }
+@media (max-width: 1100px) { .skside { display: none; } .skcombo { bottom: 160px; } }
+@media (prefers-reduced-motion: reduce) { .skspecial.hot u { animation: none; } }

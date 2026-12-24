@@ -169,7 +169,7 @@ html:not(.js) #markbox { display: none; }
 .bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin-top: 54px; }
 .bento li { position: relative; grid-column: span 2; height: 430px; border: 1px solid var(--line); border-radius: var(--r3); overflow: hidden; transition: border-color .3s; }
 .bento li:hover { border-color: var(--accent); }
-.bento .w4 { grid-column: span 4; } .bento .w3 { grid-column: span 3; }
+.bento .w4 { grid-column: span 4; } .bento .w3 { grid-column: span 3; } .bento .w6 { grid-column: span 6; } .bento li.w6 { height: 560px; }
 .bento img, .bento video { height: 100%; object-fit: cover; }
 .bento [src*=front] { object-position: 50% 12%; }
 .bento div { position: absolute; inset: auto 0 0; padding: 90px 24px 22px; background: linear-gradient(transparent, oklch(0.1 0.012 260 / .94) 58%); }
@@ -251,6 +251,7 @@ footer .wrap { display: grid; gap: 8px; }
   #window .win-top { flex-wrap: wrap; } #window .win-top span { line-height: 44px; }
   .stage { aspect-ratio: 4 / 5; }
   .bento li, .bento .w3, .bento .w4 { grid-column: span 6; height: 340px; }
+  .bento li.w6 { height: 340px; }
   .notes li { padding-left: 18px; }
   .keys { grid-template-columns: 1fr; } .keys li { display: grid; grid-template-columns: 98px 1fr; align-items: start; } .keys kbd { grid-row: span 2; justify-self: start; } .keys h3 { margin-top: 0; }
   thead { display: none; } table, tbody, tr, tbody th, tbody td { display: block; }

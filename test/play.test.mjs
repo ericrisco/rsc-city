@@ -6,6 +6,7 @@ import { createAmmo, ARMS, armOf } from '../src/play/ammo.js';
 import { rideSpec, stepDrive } from '../src/play/driving.js';
 import { createWanted, STAR_HEAT } from '../src/play/wanted.js';
 import { bodyDist, overlap, pushOut, rayBody } from '../src/play/bodies.js';
+import { createPark } from '../src/skate/park.js';
 import { createSolids } from '../src/play/solids.js';
 import { createTraffic } from '../src/play/traffic.js';
 import { createPlayAgents } from '../src/play/agents.js';
@@ -136,6 +137,24 @@ test('walls stop bullets and eyes, up to their height', () => {
   const p = at(2.2, 0, 0), n = s.collide(p, 0.45);
   assert.ok(Math.abs(p.x - 2.45) < 1e-6 && n.x === 1);
   const edge = at(99.5, 0, 0); s.collide(edge, 0.45); assert.ok(edge.x < 100, 'nobody leaves the city');
+});
+
+test('the skatepark: on foot you go over it, a vehicle does not, and its ramps stop bullets', () => {
+  const park = createPark(), X = 40, height = (x, z) => (park.inside(x - X, z) ? 0.27 + park.height(x - X, z) : null);
+  const walls = park.walls.map(([x0, x1, z0, z1]) => ({ minX: X + x0, maxX: X + x1, minZ: z0, maxZ: z1 }));
+  const skate = { y: 0.27, top: 3.5, minX: X - 22, maxX: X + 22, minZ: -15, maxZ: 15, height, walls };
+  const s = createSolids({ city: { ...flat, obstacles: [] }, world: null, hq: { colliders: [], skate }, realm: null });
+  const car = at(X - 20.5, 0, 0), foot = car.clone();
+  assert.ok(s.collide(car, 1, true) && Math.hypot(car.x - foot.x, car.z - foot.z) > 0.9);
+  assert.equal(s.collide(foot, 0.45), null);
+  assert.equal(s.collide(at(X - 3, 0, 5), 1, true), null, 'the open floor is free');
+  assert.ok(s.collide(at(X - 3, 0, -3.2), 1, true), 'nor through the box');
+  const hit = s.rayWalls(at(X - 10, 1.2, -5), at(-1, 0, 0), 14); assert.ok(hit > 7 && hit < 11, `the big wall stops it: ${hit}`);
+  assert.ok(s.rayWalls(at(X - 30, 1.2, -5), at(1, 0, 0), 14) < 9, 'also from behind');
+  assert.equal(s.rayWalls(at(X - 10, 4, -5), at(-1, 0, 0), 14), 14, 'over it');
+  assert.equal(s.rayWalls(at(X - 8, 1.2, 4), at(1, 0, 0), 8), 8, 'and nothing on the flat');
+  assert.ok(s.solidAt(at(X - 21, 1, 0)) && !s.solidAt(at(X - 21, 4, 0)) && !s.solidAt(at(X - 8, 0.3, 4)));
+  assert.ok(s.roofAt(X - 21, 0) > 3);
 });
 
 test('drivers brake for you, for the car in front and for the siren', () => {

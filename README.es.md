@@ -121,11 +121,11 @@ Cada sesión es una persona, con un nombre inventado que siempre es el mismo y e
 | Azul | **Trabajando** | Teclea en su mesa | Está en marcha él, un subagente suyo o un comando largo |
 | Rojo | **Necesita ayuda** | Levanta la mano y no se mueve | Te ha hecho una pregunta, espera tu permiso o que apruebes su plan, o se quedó a medias |
 | Verde | **Ha terminado** | Levanta la mano y, a los 3 minutos, se va a descansar | Acabó su turno |
-| Gris | **Libre** | Al café o a la cancha | No tiene nada en marcha, o lo has interrumpido |
+| Gris | **Libre** | Al café, a la cancha o al skatepark | No tiene nada en marcha, o lo has interrumpido |
 | Gris oscuro | **En casa** | Sale del edificio y camina hasta su casa | Solo si lo mandas tú |
 
 En el café piden en la barra, se sientan y charlan. En la cancha, uno solo tira a canasta; de dos en adelante hay partido, con
-pases, rebotes y marcador. En cuanto escribes a alguien, vuelve corriendo a su mesa.
+pases, rebotes y marcador. En el skatepark van de rampa en rampa, con sus trucos y sus caídas. En cuanto escribes a alguien, vuelve corriendo a su mesa.
 
 - **Llamar** hace que vuelva a su mesa y te abre su chat.
 - **A casa** lo saca del edificio. Vuelve cuando se pone a trabajar o cuando le llamas.
@@ -272,7 +272,10 @@ espacial, donde siempre es de noche.
 <td width="50%"><img alt="Tú y tres de tus agentes levantáis la taza en una mesa del café." src="docs/assets/game-cafe.webp" /></td>
 </tr>
 <tr>
+<td width="50%"><img alt="Vas por una barandilla en el skatepark de delante de la sede, con tu combo, el tiempo que queda y tus metas en pantalla." src="docs/assets/game-skate.webp" /></td>
 <td width="50%"><img alt="El Páramo: una fortaleza de chatarra en el desierto al atardecer." src="docs/assets/wasteland.webp" /></td>
+</tr>
+<tr>
 <td width="50%"><img alt="El personalizador, con el personaje en 3D y la lista de modelos." src="docs/assets/character.webp" /></td>
 </tr>
 </table>
@@ -282,6 +285,10 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 - **Juega al baloncesto contra tus agentes.** Entra en la cancha y pulsa `F`. Los que están descansando vienen a jugar, en dos equipos,
   a 15 puntos. Para tirar, mantén el clic y suelta en el verde; desde detrás de la línea vale tres. Si corres hasta el aro, es un mate.
   Pasa, roba y tapona. Si ganas, el siguiente partido es más difícil.
+- **Patina delante de la sede.** Acércate al skatepark y pulsa `F`. Mantén `Espacio` y suelta para saltar; cárgalo en una rampa para subir
+  más. En el aire, `J` gira la tabla, `K` la agarra, y las flechas eligen el truco y te hacen girar. `L` junto a una barandilla o un borde
+  te engancha a ellos. `W` y `S` seguidas hacen un manual, que une un salto con el siguiente. `R` empieza una partida de dos minutos con
+  siete metas. Los agentes que descansan también patinan.
 - **Siéntate con ellos en el café.** `F` junto a una silla libre. Bebes (te da vida), brindas, y te cuentan en qué andan: su último
   encargo, su proyecto, lo que espera en el tablón. Sale de lo que la ciudad ya sabe. Sentarse, jugar y brindar no manda nada a nadie y
   no cuesta nada. `Intro` abre el chat, y `B` se lleva la mesa a la cancha.
@@ -579,6 +586,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `sky.js` | El cielo de cada estilo, fijo al mundo |
 | `city.js`, `districts.js`, `life.js` | Calles, barrios y vecinos |
 | `person.js`, `people/` | Personas animadas |
+| `skate/` | El skatepark: su forma, cómo se mueve una tabla, los trucos, cómo patinan los agentes y lo que ves |
 | `play.js`, `play/` | Modo juego: armas, conducción, policía, tráfico y bandas |
 | `world.js`, `world/` | Terreno sin fin. Lo usa el Páramo |
 | `whip.js`, `kill.js` | Látigo y pistola |

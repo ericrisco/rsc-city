@@ -121,11 +121,11 @@ Each session is a person, with a made-up name that never changes and the Claude 
 | Blue | **Working** | Types at its desk | It is running, or one of its subagents is, or a long command |
 | Red | **Needs help** | Raises its hand and stays put | It asked you something, wants your permission or your yes to its plan, or stopped halfway |
 | Green | **Finished** | Raises its hand and, after 3 minutes, takes a break | Its turn is over |
-| Grey | **Free** | Off to the café or the court | It has nothing running, or you interrupted it |
+| Grey | **Free** | Off to the café, the court or the skatepark | It has nothing running, or you interrupted it |
 | Dark grey | **At home** | Leaves the building and walks home | Only if you send it |
 
 In the café they order at the bar, sit down and chat. On the court, one alone shoots hoops; from two up there is a game, with
-passes, rebounds and a scoreboard. As soon as you write to somebody, they run back to their desk.
+passes, rebounds and a scoreboard. In the skatepark they go from ramp to ramp, with their tricks and their falls. As soon as you write to somebody, they run back to their desk.
 
 - **Call** brings it back to its desk and opens its chat.
 - **Go home** takes it out of the building. It comes back when it starts working or when you call it.
@@ -273,7 +273,10 @@ Want to make one? The contract is in [src/themes/README.md](src/themes/README.md
 <td width="50%"><img alt="You and three of your agents raise your cups at a table of the café." src="docs/assets/game-cafe.webp" /></td>
 </tr>
 <tr>
+<td width="50%"><img alt="You grind a rail on the skatepark in front of the HQ, with your combo, the time left and your goals on the screen." src="docs/assets/game-skate.webp" /></td>
 <td width="50%"><img alt="The Wasteland: a scrap fort in the desert at dusk." src="docs/assets/wasteland.webp" /></td>
+</tr>
+<tr>
 <td width="50%"><img alt="The customizer, with the character in 3D and the list of models." src="docs/assets/character.webp" /></td>
 </tr>
 </table>
@@ -283,6 +286,10 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 - **Play basketball against your agents.** Step on the court and press `F`. The agents who are resting come and play, in two teams,
   first to 15. Hold the click and let go in the green to shoot; from behind the line it is worth three. Run to the rim and it is a dunk.
   Pass, steal and block. Win and the next match is harder.
+- **Skate in front of the HQ.** Walk up to the skatepark and press `F`. Hold `Space` and let go to jump; load it on a ramp to go
+  higher. In the air, `J` turns the board, `K` grabs it and the arrows choose the trick and spin you. `L` next to a rail or a lip grinds it.
+  `W` and `S` one after the other hold a manual, which links one jump with the next. `R` starts a two-minute run with seven goals. The
+  agents who are resting skate too.
 - **Sit with them in the café.** `F` next to a free chair. You drink (it gives you health), you toast, and they tell you what they are
   up to: their last task, their project, what is waiting on the board. It comes from what the city already knows. Sitting, playing and
   toasting send nothing to anybody and cost nothing. `Enter` opens the chat, and `B` takes the table to the court.
@@ -581,6 +588,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `sky.js` | The sky of each style, hung from the world |
 | `city.js`, `districts.js`, `life.js` | Streets, districts and neighbours |
 | `person.js`, `people/` | Animated people |
+| `skate/` | The skatepark: its shape, how a board moves, the tricks, how the agents skate and what you see |
 | `play.js`, `play/` | Play mode: weapons, driving, police, traffic and gangs |
 | `world.js`, `world/` | Endless terrain. The Wasteland uses it |
 | `whip.js`, `kill.js` | Whip and gun |

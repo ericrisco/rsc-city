@@ -42,8 +42,8 @@ installed globally.
 - Listens: only on 127.0.0.1. There is no option to open it to the network.
 - Sends: nothing about the person, the projects or the agents. It asks the npm registry, when it starts and then once a day (every hour
   while npm does not answer), which version of `rsc-city` is the latest; `--no-updates` or a checkbox in the page turns that off. Messages the person writes to an agent go through their own `claude` or `codex`.
-- Messages sent from the city do not show live in a terminal or editor window that is already open on
-  that session. They show when the session is opened again.
+- If the session is open in a terminal or editor window, messages sent from the city go to that window. Codex needs nothing else.
+  Claude Code needs the `city-inbox` plugin above; without it, that window does not find out until the session is opened again.
 
 ## Options
 
@@ -51,7 +51,7 @@ installed globally.
 - `--no-open`: do not open the browser
 - `--no-updates`: never ask npm whether there is a new version
 - `--version`, `--help`
-- `G` in the page: go down to the street as a person and play, GTA style
+- `G` in the page: go down to the street as a person and play, GTA style. In front of the building there is a skatepark: `F` to get on a board
 - `?lang=es` in the address: Spanish. `?demo`: a made-up building, with no real agents
 
 It is developed on macOS and its server tests also pass on Linux. Nobody has tried it on Windows.

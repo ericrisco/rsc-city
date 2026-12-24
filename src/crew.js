@@ -9,13 +9,16 @@ import { agentName } from './ui.js';
 import { tagChip } from './tags.js';
 import { say, ts } from './i18n.js';
 import { createTable } from './hq/table.js';
+import { createRide } from './skate/ride.js';
+import { createSkater } from './skate/draw.js';
+import { createPilot, PLACES, ENTRY } from './skate/pilot.js';
 
 const SCALE = 1.25;
 const DONE_AT_DESK_MS = 3 * 60_000; // when done, it waits at its desk with its hand up; then, a break
 const WALK = 2.3, RUN = 5.6;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-const PLACE = { desk: say('At its desk'), cafe: say('At the café'), court: say('On the court'), home: say('At home') };
+const PLACE = { desk: say('At its desk'), cafe: say('At the café'), court: say('On the court'), skate: say('Skating'), home: say('At home') };
 
 // getHQ(), getCity(): the current HQ and city · called(id): you called it a moment ago
 // held: ids of the agents who are with you (in the demo, nobody gives them work meanwhile)
@@ -55,7 +58,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
   }
   function placeText(rec) {
     if (rec.goal === 'home') return rec.moving ? say('Going home') : PLACE.home;
-    if (rec.moving) return { desk: say('Back to its desk'), cafe: say('Off to the café'), court: say('Off to the court') }[rec.goal];
+    if (rec.moving) return { desk: say('Back to its desk'), cafe: say('Off to the café'), court: say('Off to the court'), skate: say('Off to skate') }[rec.goal];
     return PLACE[rec.goal];
   }
 
@@ -66,6 +69,25 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
     rec.spot = null;
     speak(rec.id, ''); // what it was saying stays at the table
     getHQ().court.leave(rec.id);
+    offBoard(rec);
+  }
+  // ---------- on the skatepark ----------
+  const skaters = () => [...people.values()].filter((p) => p.goal === 'skate');
+  function onBoard(rec) {
+    const s = getHQ().skate, taken = new Set(skaters().map((p) => p.skate?.lane)), lane = [...Array(PLACES).keys()].find((k) => !taken.has(k));
+    if (lane == null) return false;
+    const ride = createRide(s.park), body = createSkater(rec.person, { size: SCALE, floor: s.y, ox: s.x, oz: s.z, look: 1 + lane + rec.id.length });
+    ride.place(ENTRY.x, ENTRY.z, ENTRY.yaw);
+    getCity().group.add(body.board);
+    rec.skate = { lane, ride, body, pilot: createPilot(ride, lane) };
+    return true;
+  }
+  function offBoard(rec) {
+    if (!rec.skate) return;
+    rec.skate.body.off(); rec.skate = null;
+    rec.person.setPose('stand');
+    const at = rec.person.root.position, y = getHQ().skate.height(at.x, at.z);
+    if (y != null) at.y = y; // it may have been in the air
   }
   function freeDesk(rec) {
     const zone = getHQ().zones.get(rec.projectId);
@@ -98,6 +120,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
   }
   function pickBreak(not) {
     const c = getHQ().court;
+    if (not !== 'skate' && skaters().length < PLACES && Math.random() < (skaters().length ? 0.3 : 0.45)) return 'skate';
     const going = [...people.values()].filter((p) => p.goal === 'court').length;
     if (not !== 'court' && going + (match ? 1 : 0) < 6 && !c.full && (going === 1 || Math.random() < 0.6)) return 'court';
     return 'cafe';
@@ -119,7 +142,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
     if (goal === 'cafe' && !spot) { spot = freeSeat(); if (!spot) goal = hq.court.full ? 'cafe' : 'court'; }
     if (spot) spot.takenBy = rec.id;
     rec.goal = goal; rec.spot = spot; rec.until = 0;
-    const place = goal === 'court' ? hq.courtPlace : goal === 'home' ? hq.exit : spot?.place || hq.exit;
+    const place = goal === 'court' ? hq.courtPlace : goal === 'skate' ? hq.skatePlace : goal === 'home' ? hq.exit : spot?.place || hq.exit;
     const p = rec.person;
     if (instant) { arrive(rec, place); return; }
 
@@ -186,6 +209,10 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
       if (Math.abs(p.root.position.x - o.x) + Math.abs(p.root.position.z - o.z) > 3) p.root.position.set(o.x + rnd(0, 6), o.y, o.z + rnd(-6, 6));
       if (!hq.court.join(rec.id, agentName(rec.id), p)) { go(rec, 'cafe'); return; } // there is no room for one more
       rec.until = rnd(60, 130);
+    } else if (rec.goal === 'skate') {
+      if (!p.root.parent) getCity().group.add(p.root);
+      if (!onBoard(rec)) { go(rec, 'cafe'); return; } // the park is full
+      rec.until = rnd(70, 150);
     } else if (rec.goal === 'cafe') {
       if (s) {
         p.root.position.copy(s.pos); p.root.rotation.y = s.yaw;
@@ -231,7 +258,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
       if (a.status !== 'done') rec.doneFor = 0;
       if (frozen.has(a.id)) continue;
       const want = wants(rec);
-      const onBreak = rec.goal === 'cafe' || rec.goal === 'court';
+      const onBreak = rec.goal === 'cafe' || rec.goal === 'court' || rec.goal === 'skate';
       if (isNew) {
         if (first || want === 'home') go(rec, want === 'break' ? pickBreak() : want, { instant: true });
         else { rec.person.root.position.copy(getHQ().exit.out[0]); go(rec, want === 'break' ? pickBreak() : want); } // a new one comes in through the door
@@ -261,9 +288,9 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
     for (const rec of people.values()) {
       const p = rec.person;
       p.root.parent?.remove(p.root);
-      p.setAir(false); p.path = null;
+      offBoard(rec); p.setAir(false); p.path = null;
       rec.spot = null; rec.moving = false; rec.order = null; rec.wait = null;
-      const want = rec.goal === 'cafe' || rec.goal === 'court' ? rec.goal : wants(rec) === 'break' ? pickBreak() : wants(rec);
+      const want = rec.goal === 'cafe' || rec.goal === 'court' || rec.goal === 'skate' ? rec.goal : wants(rec) === 'break' ? pickBreak() : wants(rec);
       rec.goal = null; rec.at = getHQ().exit;
       getCity().group.add(p.root);
       go(rec, want, { instant: true });
@@ -273,10 +300,10 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
   // ---------- you, among them ----------
   const near = (a, b) => a.distanceTo(b) < 0.6;
   const free = (rec) => !rec.person.dead && rec.agent.status !== 'home' && wants(rec) === 'break';
-  // who plays with you: the ones on the court and, if they are few, the ones resting in the café
+  // who plays with you: the ones on the court and, if they are few, the ones resting in the café and then the ones skating
   function callPlayers({ even = true } = {}) {
     const on = [...people.values()].filter((p) => p.goal === 'court' && !p.person.dead);
-    const rest = [...people.values()].filter((p) => p.goal === 'cafe' && free(p));
+    const rest = [...people.values()].filter((p) => (p.goal === 'cafe' || p.goal === 'skate') && free(p)).sort((a, b) => (a.goal === 'skate') - (b.goal === 'skate'));
     for (const p of on.sort((a, b) => b.moving - a.moving).splice(0, Math.max(0, on.length - 5))) go(p, 'cafe'); // six and you do not fit: first the ones still on their way
     let n = on.length;
     while ((n < 3 || (even && n < 5 && n % 2 === 0)) && rest.length) { go(rest.shift(), 'court', { hurry: true }); n++; }
@@ -339,6 +366,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
     for (const rec of people.values()) {
       const p = rec.person;
       if (rec.goal === 'home' && !rec.moving) continue;
+      if (rec.skate && p.dead && rec.skate.ride.mode !== 'bail') offBoard(rec); // somebody got it, and not a ramp
       if (frozen.has(rec.id)) { p.update(dt, t); continue; }
       if (rec.agent.status === 'done') rec.doneFor += dt;
       if (rec.moving && p.path && rec.route) {
@@ -350,10 +378,11 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
       if (rec.wait && (rec.wait.t -= dt) <= 0) { const f = rec.wait.then; rec.wait = null; f(); }
       // it fell and got up again: back to the game
       if (rec.goal === 'court' && !rec.moving && !p.dead && !hq.court.game.has(rec.id) && !hq.court.join(rec.id, agentName(rec.id), p)) go(rec, 'cafe');
+      if (rec.goal === 'skate' && !rec.moving && !p.dead && !rec.skate) go(rec, 'skate');
       const withYou = (match && rec.goal === 'court') || (yourSeat && rec.goal === 'cafe' && rec.spot && near(rec.spot.look, yourSeat.look));
       if (withYou) held.add(rec.id);
       if (rec.goal === 'cafe' && !rec.moving && rec.spot && !p.dead && (rec.sipIn -= dt) <= 0) { rec.sipIn = rnd(9, 26); table.start('sip', p, rec.spot); }
-      if (withYou) { if (rec.goal === 'cafe') p.lookTarget = yourPlace; } else if (!rec.moving && (rec.goal === 'cafe' || rec.goal === 'court')) {
+      if (withYou) { if (rec.goal === 'cafe') p.lookTarget = yourPlace; } else if (!rec.moving && (rec.goal === 'cafe' || rec.goal === 'court' || rec.goal === 'skate')) {
         // it rests for a while in each place
         if ((rec.until -= dt) <= 0) { if (wants(rec) === 'break') go(rec, pickBreak(Math.random() < 0.8 ? rec.goal : null)); else rec.until = 20; }
         else if (rec.goal === 'cafe' && rec.spot && chat) {
@@ -362,7 +391,10 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
         }
       }
       if (rec.goal !== 'cafe' || rec.moving) p.lookTarget = null;
+      if (rec.skate) { const { ride, pilot, body } = rec.skate; ride.step(Math.min(dt, 0.05), pilot.step(dt)); ride.pushing = ride.speed < 8 && !ride.crouch; body.update(ride, dt, t); continue; }
       p.update(dt, t);
+      // it leaves the park on foot, over whatever there is
+      if (rec.moving) { const y = hq.skate.height(p.root.position.x, p.root.position.z); if (y != null) p.root.position.y = y; }
     }
   }
 
@@ -418,6 +450,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
     // positions of those who are in the building (for the doors)
     get spots() { return [...people.values()].filter((r) => r.moving).map((r) => r.person.root.position); },
     onCourt: () => [...people.values()].filter((r) => r.goal === 'court' && !r.moving).length,
+    onSkate: () => [...people.values()].filter((r) => r.skate).length,
     inCafe: () => [...people.values()].filter((r) => r.goal === 'cafe' && !r.moving).length,
   };
 }

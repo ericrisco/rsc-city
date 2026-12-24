@@ -61,7 +61,7 @@ export function createSound() {
   engF.type = 'lowpass'; engF.frequency.value = 400; engG.gain.value = 0;
   engA.connect(engF); engB.connect(engF); engF.connect(engG); engG.connect(master);
   const loop = (freq, q, type = 'bandpass') => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = hiss; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start(); return { f, g }; };
-  const tyre = loop(1150, 7), blades = loop(260, 1.2, 'lowpass');
+  const tyre = loop(1150, 7), wheels = loop(420, 0.7), steel = loop(3100, 5), blades = loop(260, 1.2, 'lowpass');
   const chop = hum('square'), chopG = ctx.createGain();
   chop.frequency.value = 11; chopG.gain.value = 0; chop.connect(chopG); chopG.connect(blades.g.gain);
   const glide = (p, v, k = 0.06) => p.setTargetAtTime(v, now(), k);
@@ -72,13 +72,16 @@ export function createSound() {
     glide(engA.frequency, f); glide(engB.frequency, f * 0.5); glide(engF.frequency, 260 + f * 5 + throttle * 420);
     glide(engG.gain, 0.055 + throttle * 0.05 + Math.min(0.03, speed / 900), 0.1);
   }
+  // the skateboard: wheels on the concrete, and metal on a rail
+  const roll = (v, rough = false) => { glide(wheels.g.gain, v * (rough ? 0.42 : 0.2), 0.05); glide(wheels.f.frequency, (rough ? 240 : 380) + v * 520); };
+  const scrape = (v) => glide(steel.g.gain, v * 0.12, 0.03);
   const skid = (v) => glide(tyre.g.gain, Math.min(0.13, v * 0.13), 0.05);
   function rotor(at) { const v = at ? far(at) : 0; glide(blades.g.gain, v * 0.3, 0.15); glide(chopG.gain, v * 0.28, 0.15); }
 
   return {
-    ctx, master, blip, noise, shot, boom, launch, click, reload, draw, whoosh, thud, crash, whizz, pickup, horn, bounce, swish, rim, perfect, cheer, whistle, clink, engine, skid, rotor,
+    ctx, master, blip, noise, shot, boom, launch, click, reload, draw, whoosh, thud, crash, whizz, pickup, horn, bounce, swish, rim, perfect, cheer, whistle, clink, engine, skid, roll, scrape, rotor,
     listen(p) { ear = p; },
-    quiet() { engine(0, 0, 1, false); skid(0); rotor(null); },
+    quiet() { engine(0, 0, 1, false); skid(0); roll(0); scrape(0); rotor(null); },
     mute() { const m = master.gain.value > 0; master.gain.value = m ? 0 : 0.5; localStorage.setItem('rsc-mute', m ? '1' : '0'); return m; },
   };
 }
