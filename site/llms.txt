@@ -37,7 +37,8 @@ installed globally.
   names and descriptions of the skills, plugins and MCP servers, from `~/.claude`, `~/.claude.json`, `~/.codex` and
   `.mcp.json`. It never shows or sends the keys those files may hold.
 - Writes: `~/.rsc-city` (tags, boards, trash, and whether the notice of new versions is off). Deleting a session moves its file there. It changes nothing in the
-  settings of Claude Code or Codex.
+  settings of Claude Code or Codex. Only if the person presses "Connect my windows" in a chat does it install a small plugin in Claude Code,
+  `city-inbox`, so that messages reach the windows already open.
 - Listens: only on 127.0.0.1. There is no option to open it to the network.
 - Sends: nothing about the person, the projects or the agents. It asks the npm registry, when it starts and then once a day (every hour
   while npm does not answer), which version of `rsc-city` is the latest; `--no-updates` or a checkbox in the page turns that off. Messages the person writes to an agent go through their own `claude` or `codex`.

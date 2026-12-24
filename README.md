@@ -148,6 +148,9 @@ hidden or the mouse is over them.
 
 Click the name, the person or "Talk". Your message carries on the same conversation, in the same folder.
 
+- **It is the same conversation as in your window**, from the first message: scroll up and the earlier ones load. Each step opens, with
+  the command, what it answered and the lines it changed in each file. In your window, the text also appears letter by letter, and
+  permissions are answered there.
 - **Model and mode** are chosen under the conversation. The city remembers the last ones you used with each program.
 - **Dictate and listen.** The microphone writes what you say, in the language of the page, and needs Chrome or Edge. "Voice"
   reads the answers aloud.
@@ -436,7 +439,7 @@ see it in the chat.
 | :--- | :--- |
 | Projects | Up to 24, with activity in the last 30 days |
 | Agents | Those that wrote something in the last 3 days |
-| Conversation | The last 40 messages in the chat |
+| Conversation | Whole, loaded as you scroll up. Of each step, the first 100,000 characters and 2,000 changed lines |
 | Ignored | Sessions opened in your home folder, in `/tmp` or in `~/.claude` and `~/.codex` |
 
 ### What it saves, and where
@@ -554,7 +557,8 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `api.mjs` | The API: state, events and actions that need the key |
 | `collect.mjs` | Reads the logs and works out projects, agents and statuses |
 | `gist.mjs` | Shortens what an agent says for the notifications |
-| `agents.mjs` | Launches an agent, stops it, deletes it; its conversation, skills and MCPs |
+| `agents.mjs` | Launches an agent, stops it, deletes it; its skills and MCPs |
+| `history.mjs` | Its conversation, page by page, and what each step ran, answered and changed |
 | `windows.mjs`, `inbox/` | Takes your message to the window you have open, and the plugin for Claude Code |
 | `live.mjs` | Which sessions are open and which ones wait for your permission |
 | `env.mjs` | A clean environment for what it launches |
@@ -568,6 +572,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `hq/` | The HQ: plan, furniture, court, screens and colours |
 | `crew.js` | Where each agent goes and its floating name |
 | `ui.js`, `modals.js` | Panels, chat, projects and notes |
+| `chatlog.js` | The conversation in the chat, with its steps |
 | `i18n.js`, `i18n/es.js` | The language and the Spanish catalog |
 | `markdown.js` | Draws the text of agents and notes so that it cannot run anything |
 | `board.js`, `tasks.js`, `tags.js` | Board and tags |
@@ -601,6 +606,8 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 | `GET /api/brain?project=` | | The graph of the wiki |
 | `GET /api/note?project=&id=` | Yes | A whole note |
 | `GET /api/agent?provider=&id=` | Yes | Conversation, skills and MCPs |
+| `GET /api/agent/older?provider=&id=&before=` | Yes | The messages before a point |
+| `GET /api/agent/step?provider=&id=&step=&at=` | Yes | What a step ran, answered and changed |
 | `GET /api/project/caps?project=&provider=` | Yes | Skills and MCPs for a new agent |
 | `POST /api/agent/send` | Yes | Sends a message; answers in JSON lines |
 | `POST /api/inbox/install` | Yes | Installs the plugin in Claude Code |
