@@ -2,9 +2,9 @@
 
 <div align="center">
 
-<img width="100%" alt="La sede de RSC City vista desde arriba: un edificio sin techo con una zona de color por proyecto, agentes en sus mesas con su nombre encima, una cafetería y una cancha de baloncesto. Alrededor, la ciudad." src="docs/assets/hq.webp" />
+<h1><img src="docs/assets/rsc-city.png" width="360" alt="RSC City" /></h1>
 
-<h1>RSC City</h1>
+<img width="100%" alt="La sede de RSC City vista desde arriba: un edificio sin techo con una zona de color por proyecto, agentes en sus mesas con su nombre encima, una cafetería y una cancha de baloncesto. Alrededor, la ciudad." src="docs/assets/hq.webp" />
 
 <p><a href="README.md">English</a> &bull; <strong>Español</strong></p>
 

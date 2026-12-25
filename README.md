@@ -2,9 +2,9 @@
 
 <div align="center">
 
-<img width="100%" alt="The RSC City HQ seen from above: a roofless building with a coloured zone per project, agents at their desks with their names overhead, a café and a basketball court. The city is all around." src="docs/assets/hq.webp" />
+<h1><img src="docs/assets/rsc-city.png" width="360" alt="RSC City" /></h1>
 
-<h1>RSC City</h1>
+<img width="100%" alt="The RSC City HQ seen from above: a roofless building with a coloured zone per project, agents at their desks with their names overhead, a café and a basketball court. The city is all around." src="docs/assets/hq.webp" />
 
 <p><strong>English</strong> &bull; <a href="README.es.md">Español</a></p>
 
