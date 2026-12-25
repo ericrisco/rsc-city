@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RSC City: a 3D office for your Claude Code, Codex and Antigravity agents</title>
-<meta name="description" content="Watch your Claude Code, Codex and Antigravity agents work in a 3D building in your browser. Free, on your own computer, one command: npx rsc-city.">
+<title>RSC City — A GTA-style city for AI agents</title>
+<meta name="description" content="A GTA-style city for AI agents. Work and play with Claude Code, Codex, and Antigravity.">
 <link rel="canonical" href="https://ericrisco.github.io/rsc-city/">
 <link rel="alternate" hreflang="en" href="https://ericrisco.github.io/rsc-city/">
 <link rel="alternate" hreflang="es" href="https://ericrisco.github.io/rsc-city/es/">
@@ -13,8 +13,8 @@
 <meta name="theme-color" content="#05070c">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="RSC City">
-<meta property="og:title" content="An office for your AI agents">
-<meta property="og:description" content="Watch your Claude Code, Codex and Antigravity agents work in a 3D building in your browser. Free, on your own computer, one command.">
+<meta property="og:title" content="RSC City — A GTA-style city for AI agents">
+<meta property="og:description" content="A GTA-style city for AI agents. Work and play with Claude Code, Codex, and Antigravity.">
 <meta property="og:url" content="https://ericrisco.github.io/rsc-city/">
 <meta property="og:image" content="https://ericrisco.github.io/rsc-city/assets/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <link rel="preload" href="assets/jetbrains-mono-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 <script>document.documentElement.classList.add('js')</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"RSC City","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux (Node.js 18+)","description":"A 3D building in your browser where you watch your Claude Code, Codex and Antigravity agents work, on your own computer.","url":"https://ericrisco.github.io/rsc-city/","downloadUrl":"https://www.npmjs.com/package/rsc-city","softwareHelp":"https://github.com/ericrisco/rsc-city#readme","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://ericrisco.github.io/rsc-city/assets/og.jpg","author":{"@type":"Person","name":"Eric Risco","url":"https://github.com/ericrisco"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"RSC City","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux (Node.js 18+)","description":"A GTA-style city for AI agents. Work and play with Claude Code, Codex, and Antigravity.","url":"https://ericrisco.github.io/rsc-city/","downloadUrl":"https://www.npmjs.com/package/rsc-city","softwareHelp":"https://github.com/ericrisco/rsc-city#readme","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://ericrisco.github.io/rsc-city/assets/og.jpg","author":{"@type":"Person","name":"Eric Risco","url":"https://github.com/ericrisco"}}</script>
 </head>
 <body>
 <a class="skip" href="#install">Skip to how to start it</a>
@@ -36,7 +36,7 @@
 
 <header class="bar" id="bar">
   <div class="wrap">
-    <a class="logo" href="#top"><span class="chip">rsc</span>city</a>
+    <a class="logo" href="#top"><img src="assets/rsc-city.png" alt="RSC City" width="510" height="170"></a>
     <nav aria-label="Sections"><a href="#install">Install</a><a href="#tour">Tour</a><a href="#game">Game</a><a href="#project">Inside</a><a href="#agents">For agents</a><a href="#questions">Questions</a></nav>
     <a class="btn" href="es/" hreflang="es" lang="es">Español</a>
     <a class="btn star" href="https://github.com/ericrisco/rsc-city" aria-label="Star on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17.5l-6 3.3 1.3-6.7-5-4.6 6.8-.8z"/></svg><span>Star on GitHub</span></a>
@@ -48,11 +48,11 @@
   <div class="wrap">
     <div class="hero-head">
       <div>
-        <p class="eyebrow">A 3D office for Claude Code, Codex and Antigravity</p>
-        <h1><span>An office for</span> <span class="accent">your AI agents.</span></h1>
+        <h1><span>A GTA-style city</span> <span class="accent">for AI agents.</span></h1>
+        <p class="tagline">Work and play with <span>Claude Code</span>, Codex, and Antigravity.</p>
       </div>
       <div class="hero-act">
-        <p>Each session is a person at a desk, in a building that runs in your browser. See who works, who has finished and who is waiting for you. Or press G and go down yourself, GTA style.</p>
+        <p>Each coding session gets a desk in a virtual office. See who’s working, who’s done, and who needs you. Press G to join your agents in the city.</p>
         <div class="act"><button class="go" type="button" data-copy="message" data-done="Copied. Paste it to your agent">Copy the message for your agent</button><span class="or">or <code>npx rsc-city</code></span></div>
       </div>
     </div>
