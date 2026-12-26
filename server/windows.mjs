@@ -14,6 +14,7 @@ import { openClaude, openCodex } from './live.mjs';
 import { send, isRunning } from './agents.mjs';
 import { history, sessionFile, stampOf } from './history.mjs';
 import { apart, foldersOf } from './attach.mjs';
+import { newer } from './update.mjs';
 
 const BOX = path.join(HOME_DIR, 'windows');
 const SPEED = Number(process.env.RSC_CITY_SPEED || 1); // the tests do not wait as long
@@ -118,7 +119,7 @@ async function inbox(id, l) {
     const file = boxOf(id, win) + '.in', said = async (ms) => { for (const until = Date.now() + ms; Date.now() < until; await wait(200 / SPEED)) if (stateIn(id, l)) return true; return false; };
     l.win = win;
     try {
-      fs.writeFileSync(file + '.new', JSON.stringify({ id: l.id, text: l.text, at: Date.now() }), { mode: 0o600 });
+      fs.writeFileSync(file + '.new', JSON.stringify({ id: l.id, text: l.text, at: Date.now(), ...(l.now ? { now: true } : {}) }), { mode: 0o600 });
       fs.renameSync(file + '.new', file); // whole or not at all: the window may be reading it
       if (await said(6000 / SPEED)) { fs.rmSync(file, { force: true }); return 'left'; }
       fs.rmSync(file, { force: true }); // nobody took it: it must not come in by surprise another day
@@ -147,7 +148,8 @@ async function deliver(o, write, end) {
   try { if (!o.fresh) way = await wayTo(o.provider, o.id); } catch { /* as always, then */ }
   if (way === 'deaf') { const s = (await openClaude(5000)).open.get(o.id)?.status; if (s && s !== 'idle') return send({ ...o, fork: true }, write, end); } // it is in the middle of something: to a copy
   if (way !== 'inbox' && way !== 'queue') return send(o, write, end);
-  const l = { id: crypto.randomUUID(), provider: o.provider, text: o.text, says: apart(o.text), at: Date.now(), win: '', error: '', settled: false, left: false, seenOpen: Date.now() };
+  // now: what you write in the chat goes into the turn that is running. A card is another job: it waits for this one to end
+  const l = { id: crypto.randomUUID(), provider: o.provider, text: o.text, says: apart(o.text), now: !o.lost, at: Date.now(), win: '', error: '', settled: false, left: false, seenOpen: Date.now() };
   l.done = new Promise((ok) => { l.finish = ok; });
   letters.set(o.id, [...(letters.get(o.id) || []), l]);
   follow();
@@ -169,20 +171,36 @@ async function deliver(o, write, end) {
 // ---------- the plugin for Claude Code ----------
 const PLUGIN = 'city-inbox@rsc-city';
 const CONFIG = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-export const hasInbox = () => !!readJson(path.join(CONFIG, 'plugins', 'installed_plugins.json'))?.plugins?.[PLUGIN];
+const SOURCE = fileURLToPath(new URL('./inbox', import.meta.url));
+const installed = () => readJson(path.join(CONFIG, 'plugins', 'installed_plugins.json'))?.plugins?.[PLUGIN];
+export const hasInbox = () => !!installed();
+// the one you have is older than the one this city brings
+export function oldInbox() {
+  const list = installed(), mine = Array.isArray(list) ? list.find((x) => x?.scope === 'user')?.version : '';
+  return newer(readJson(path.join(SOURCE, 'city-inbox', '.claude-plugin', 'plugin.json'))?.version, mine);
+}
 
 const claude = (args) => new Promise((ok, ko) => {
   execFile('claude', args, { cwd: HOME_DIR, env: cleanEnv(), timeout: 60_000 }, (err, out, errOut) => (err ? ko(new Error(String(errOut || out || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 200))) : ok(out))).stdin?.end();
 });
 // From a folder of its own: with npx, the one of this version may be gone tomorrow.
-export async function installInbox() {
-  const from = fileURLToPath(new URL('./inbox', import.meta.url)), to = path.join(HOME_DIR, 'claude-plugin');
+function copyInbox() {
+  const to = path.join(HOME_DIR, 'claude-plugin');
   fs.mkdirSync(BOX, { recursive: true, mode: 0o700 });
-  fs.cpSync(from, to, { recursive: true });
+  fs.cpSync(SOURCE, to, { recursive: true });
   const js = path.join(to, 'city-inbox', 'hooks', 'register.js');
   fs.writeFileSync(js, fs.readFileSync(js, 'utf8').replace("'__BOX__'", JSON.stringify(BOX)));
-  await claude(['plugin', 'marketplace', 'add', to]);
+  return to;
+}
+export async function installInbox() {
+  await claude(['plugin', 'marketplace', 'add', copyInbox()]);
   await claude(['plugin', 'install', PLUGIN, '--scope', 'user']);
+}
+// Installing it again does not change the one you have. The windows already open keep theirs until /reload-plugins.
+export async function updateInbox() {
+  copyInbox();
+  await claude(['plugin', 'update', PLUGIN, '--scope', 'user']);
+  if (oldInbox()) throw new Error('Claude Code still has the old one');
 }
 // what old sessions left
 export function sweep() {

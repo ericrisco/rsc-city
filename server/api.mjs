@@ -10,7 +10,7 @@ import { history, detail, stampOf } from './history.mjs';
 import { missingAgy } from './antigravity.mjs';
 import { version, updateInfo, updateAction } from './update.mjs';
 import { isWaiting } from './live.mjs';
-import { post, wayTo, lettersOf, hasInbox, installInbox, sweep } from './windows.mjs';
+import { post, wayTo, lettersOf, hasInbox, oldInbox, installInbox, updateInbox, sweep } from './windows.mjs';
 import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTasks, runQueues, joinBoards } from './tasks.mjs';
 import { copyOf } from './copies.mjs';
 import { save, find, compose, sweepFiles, MAX_FILES } from './attach.mjs';
@@ -195,7 +195,7 @@ export async function handleApi(req, res) {
       const stamp = await stampOf(agent.provider, agent.id);
       const letters = lettersOf(agent.id), same = !!q('live') && q('stamp') === stamp, h = same ? {} : await history(agent.provider, agent.id);
       const way = await wayTo(agent.provider, agent.id, 10_000);
-      const now = { stamp, running: isRunning(agent.id), way, inbox: way === 'deaf' && hasInbox(), letters: same ? letters : lettersOf(agent.id, h.messages), status: agent.status, activity: agent.activity, asks: isWaiting(agent.id) || (agent.provider === 'antigravity' && agent.status === 'help' && /^Needs your permission/.test(agent.activity)), ...lack(agent.provider) };
+      const now = { stamp, running: isRunning(agent.id), way, inbox: way === 'deaf' && hasInbox(), old: (way === 'inbox' || way === 'deaf') && oldInbox(), letters: same ? letters : lettersOf(agent.id, h.messages), status: agent.status, activity: agent.activity, asks: isWaiting(agent.id) || (agent.provider === 'antigravity' && agent.status === 'help' && /^Needs your permission/.test(agent.activity)), ...lack(agent.provider) };
       if (q('live')) { json(res, 200, { ...now, ...(same ? {} : h) }); return true; }
       const caps = await capabilities(agent.provider, project.path, agent.id);
       json(res, 200, { ...h, ...caps, ...now, models: MODELS[agent.provider], modes: MODES[agent.provider], cwd: agent.cwd, project: project.path });
@@ -244,6 +244,10 @@ export async function handleApi(req, res) {
     }
     if (url.pathname === '/api/inbox/install' && isPost) {
       try { await installInbox(); json(res, 200, { ok: true }); } catch (e) { json(res, 409, { error: e.message }); }
+      return true;
+    }
+    if (url.pathname === '/api/inbox/update' && isPost) {
+      try { await updateInbox(); json(res, 200, { ok: true }); } catch (e) { json(res, 409, { error: e.message }); }
       return true;
     }
     if (url.pathname === '/api/agent/stop' && isPost) { json(res, 200, { ok: stop(data.id) || stop(data.rid ? 'rid:' + data.rid : '') }); return true; }

@@ -177,7 +177,7 @@ Haz clic en su nombre, en la persona o en «Hablar». Escribes y el mensaje sigu
 | **Bypass** | Antigravity | **Todo, sin preguntar** | `--dangerously-skip-permissions` |
 
 **Si tienes ese agente abierto en una ventana,** en una terminal o en VS Code, tu mensaje va a esa ventana y es ella la que se mueve.
-Si está ocupada, lo lee cuando acaba. Va con el modelo y el modo que tenga la ventana. El chat de la ciudad enseña la misma conversación
+Si está ocupada, lo lee cuando acaba; Claude Code, a mitad del turno. Va con el modelo y el modo que tenga la ventana. El chat de la ciudad enseña la misma conversación
 en directo, escribas aquí o allí.
 
 - **Codex** no necesita nada. Tarda como mucho unos 10 segundos.
@@ -186,7 +186,10 @@ en directo, escribas aquí o allí.
   Lo que puede hacer sin preguntar depende de los ajustes de tu Antigravity: con los permisos en Auto, ejecuta los comandos directamente.
 - **Claude Code** necesita un complemento pequeño de la ciudad. El chat te lo ofrece con un botón, **Conectar mis ventanas**, y se pone
   en tu Claude Code para todos tus proyectos. Las ventanas que abras después ya lo llevan. En las que estaban abiertas, escribe
-  `/reload-plugins`. Hace falta Claude Code 2.1.287 o posterior. Para quitarlo: `claude plugin uninstall city-inbox@rsc-city`.
+  `/reload-plugins`. Hace falta Claude Code 2.1.287 o posterior. Desde la 2.1.333, lo que escribes en el chat entra en el turno en
+  marcha, como si pulsaras Intro en la ventana; antes, espera a que el turno acabe. Una tarjeta del tablón siempre espera. Cuando la
+  ciudad trae un complemento más nuevo que el tuyo, el chat ofrece **Actualizar**; después escribe `/reload-plugins` en las ventanas que
+  estaban abiertas. Para quitarlo: `claude plugin uninstall city-inbox@rsc-city`.
 
 > Sin el complemento, la ciudad lanza otro Claude Code sobre la misma sesión, como siempre: tu ventana abierta no se entera. Si el agente
 > está trabajando en ese momento, tu mensaje va a una copia de la sesión.
@@ -645,6 +648,7 @@ Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
 | `GET /api/attach?id=&name=` | Sí | Ese archivo |
 | `POST /api/agent/send` | Sí | Manda un mensaje; responde por líneas JSON |
 | `POST /api/inbox/install` | Sí | Instala el complemento en Claude Code |
+| `POST /api/inbox/update` | Sí | Lo actualiza al que trae esta ciudad |
 | `POST /api/agent/stop` | Sí | Para a un agente lanzado desde la ciudad |
 | `POST /api/agent/tag` | Sí | Pone su etiqueta |
 | `POST /api/agent/delete` | Sí | Lo mueve a la papelera |

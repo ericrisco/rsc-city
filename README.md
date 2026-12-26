@@ -178,7 +178,7 @@ Click the name, the person or "Talk". Your message carries on the same conversat
 | **Bypass** | Antigravity | **Everything, without asking** | `--dangerously-skip-permissions` |
 
 **If you have that agent open in a window,** in a terminal or in VS Code, your message goes to that window and it is that window that
-moves. If it is busy, it reads it when it finishes. It goes with the model and the mode the window has. The chat of the city shows the
+moves. If it is busy, it reads it when it finishes; Claude Code, halfway through the turn. It goes with the model and the mode the window has. The chat of the city shows the
 same conversation live, whether you write here or there.
 
 - **Codex** needs nothing. It takes up to about 10 seconds.
@@ -187,7 +187,9 @@ same conversation live, whether you write here or there.
   What it may do without asking is up to your own Antigravity settings: with its permissions on Auto, it runs commands straight away.
 - **Claude Code** needs a small plugin of the city. The chat offers it with a button, **Connect my windows**, and it goes into your
   Claude Code for all your projects. The windows you open afterwards already have it. In those that were open, type `/reload-plugins`.
-  It needs Claude Code 2.1.287 or later. To remove it: `claude plugin uninstall city-inbox@rsc-city`.
+  It needs Claude Code 2.1.287 or later. From 2.1.333, what you write in the chat goes into the turn that is running, as if you had
+  pressed Enter in the window; before, it waits for the turn to end. A card from the board always waits. When the city brings a newer
+  plugin than yours, the chat offers **Update**; then type `/reload-plugins` in the windows that were open. To remove it: `claude plugin uninstall city-inbox@rsc-city`.
 
 > Without the plugin, the city launches another Claude Code on the same session, as it always has: your open window does not find out.
 > If the agent is working at that moment, your message goes to a copy of the session.
@@ -647,6 +649,7 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 | `GET /api/attach?id=&name=` | Yes | That file |
 | `POST /api/agent/send` | Yes | Sends a message; answers in JSON lines |
 | `POST /api/inbox/install` | Yes | Installs the plugin in Claude Code |
+| `POST /api/inbox/update` | Yes | Updates it to the one this city brings |
 | `POST /api/agent/stop` | Yes | Stops an agent launched from the city |
 | `POST /api/agent/tag` | Yes | Sets its tag |
 | `POST /api/agent/delete` | Yes | Moves it to the trash |
