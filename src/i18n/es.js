@@ -244,6 +244,8 @@ export default {
     'Mode': 'Modo',
     'Read the answers aloud': 'Leer en voz alta las respuestas',
     'Voice': 'Voz',
+    'Agent details': 'Detalles del agente',
+    'Write to {name}…': 'Escribe a {name}…',
     'Write to {name}…  (Enter sends · Shift+Enter new line)': 'Escribe a {name}…  (Enter envía · Mayús+Enter salto de línea)',
     'Dictate': 'Dictar por voz',
     'Attach files': 'Adjuntar archivos',
