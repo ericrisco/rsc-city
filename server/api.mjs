@@ -1,5 +1,7 @@
 // Endpoints shared by the production server and the development one (Vite).
 import path from 'node:path';
+import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { collect, knownProject } from './collect.mjs';
 import { brainGraph, noteDetail } from './brain.mjs';
 import { TOKEN, hiddenList, setTag } from './state.mjs';
@@ -11,6 +13,7 @@ import { isWaiting } from './live.mjs';
 import { post, wayTo, lettersOf, hasInbox, installInbox, sweep } from './windows.mjs';
 import { tasksOf, addTask, editTask, moveTask, deleteTask, startTask, settleTasks, runQueues, joinBoards } from './tasks.mjs';
 import { copyOf } from './copies.mjs';
+import { save, find, compose, sweepFiles, MAX_FILES } from './attach.mjs';
 
 export { TOKEN };
 
@@ -110,6 +113,7 @@ export function hangUp() {
 function ensureLoop() {
   if (timer) return;
   sweep();
+  sweepFiles();
   refresh();
   // on a slow computer, a read can take longer than the wait: the next one does not start on top of it
   timer = setInterval(() => { if (!reading) refresh(); }, Number(process.env.RSC_CITY_INTERVAL_MS || 2000));
@@ -157,6 +161,19 @@ export async function handleApi(req, res) {
     if (url.pathname === '/api/update') {
       if (req.method !== 'POST') { json(res, 200, await updateInfo()); return true; }
       try { json(res, 200, await updateAction((await body(req)).action)); } catch (e) { json(res, 409, { error: e.message }); }
+      return true;
+    }
+    // a file for a message: it comes as it is, not inside JSON
+    if (url.pathname === '/api/attach') {
+      const name = url.searchParams.get('name') || '';
+      if (req.method === 'POST') {
+        try { json(res, 200, await save(req, name)); } catch (e) { json(res, 409, { error: e.message }); }
+        return true;
+      }
+      const file = find({ id: url.searchParams.get('id') || '', name });
+      if (!file) { json(res, 404, { error: 'That file is no longer there' }); return true; }
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'attachment', 'Cache-Control': 'no-store' });
+      pipeline(createReadStream(file), res, () => {}); // if you leave halfway, the file is closed too
       return true;
     }
     if (!last) last = withTasks(await collect());
@@ -211,13 +228,16 @@ export async function handleApi(req, res) {
         cwd = c && (c === data.project || c.startsWith(data.project + path.sep)) ? c : data.project;
       }
       if (lack(provider).missing) { json(res, 409, NO_AGY()); return true; }
-      if (!cwd || !String(data.text || '').trim()) { json(res, 400, { error: 'The agent or the message is missing' }); return true; }
+      const given = Array.isArray(data.files) ? data.files : [], files = given.slice(0, MAX_FILES).map((f) => find(f || {}));
+      if (!cwd || (!String(data.text || '').trim() && !given.length)) { json(res, 400, { error: 'The agent or the message is missing' }); return true; }
+      if (given.length > MAX_FILES) { json(res, 400, { error: 'Ten files at most in each message' }); return true; }
+      if (files.includes(null)) { json(res, 409, { error: 'That file is no longer there' }); return true; }
       const model = MODELS[provider].some((m) => m.id === data.model) ? data.model : '';
       const mode = MODES[provider].some((m) => m.id === data.mode) ? data.mode : '';
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
       // If you close the window the agent keeps working: only the stop button stops it.
       const rid = typeof data.rid === 'string' ? data.rid.slice(0, 64) : '';
-      post({ provider, id: data.id, cwd, text: String(data.text), model, mode, fresh: !!data.fresh || !data.id, fork: !!data.fork, rid, tag: typeof data.tag === 'string' ? data.tag : '' },
+      post({ provider, id: data.id, cwd, text: compose(provider, String(data.text || ''), files), files, model, mode, fresh: !!data.fresh || !data.id, fork: !!data.fork, rid, tag: typeof data.tag === 'string' ? data.tag : '' },
         (ev) => { if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify(ev) + '\n'); },
         () => { if (!res.writableEnded) res.end(); });
       return true;

@@ -2,6 +2,7 @@
 // into the state of the city: projects (zones of the HQ) and agents (people).
 // Read-only. It touches nothing of the agents.
 import { gist } from './gist.mjs';
+import { withoutFiles } from './attach.mjs';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -202,6 +203,9 @@ function lastText(content) {
   return t.join('\n');
 }
 
+// what you wrote to it, without the pictures and the files that go with it
+const yours = (content) => withoutFiles(lastText(content).replace(/^(<image\b[^>]*>\n<\/image>\n?)+/, ''));
+
 // A message that ends with a question = it is waiting for the person.
 function endsAsking(text) {
   const lines = String(text || '').trim().split('\n').map((l) => l.trim()).filter(Boolean);
@@ -215,7 +219,7 @@ function claudeState(entries) {
   let title = '', prompt = '', cwd = '', branch = '', model = '';
   for (const e of entries) {
     if (e.type === 'ai-title' && e.aiTitle) title = e.aiTitle;
-    if (e.type === 'last-prompt' && e.lastPrompt) prompt = e.lastPrompt;
+    if (e.type === 'last-prompt' && e.lastPrompt) prompt = withoutFiles(e.lastPrompt);
     if (e.cwd) cwd = e.cwd;
     if (e.gitBranch) branch = e.gitBranch;
     if (e.type === 'assistant' && e.message?.model) model = e.message.model;
@@ -319,9 +323,9 @@ function codexState(entries) {
     if (e.type === 'turn_context') policy = p.approval_policy === 'never' || (p.approvals_reviewer && p.approvals_reviewer !== 'user') ? 'alone' : '';
     if (e.type === 'session_meta' && p.cwd) cwd = p.cwd;
     if (e.type === 'turn_context') { if (p.cwd) cwd = p.cwd; if (p.model) model = p.model; }
-    if (e.type === 'event_msg' && p.type === 'user_message' && p.message) title = clip(p.message, 80);
+    if (e.type === 'event_msg' && p.type === 'user_message' && p.message) title = clip(withoutFiles(p.message), 80);
     if (!title && e.type === 'response_item' && p.type === 'message' && p.role === 'user') {
-      const t = lastText(p.content);
+      const t = yours(p.content);
       if (t.trim() && !/^\s*(<|# AGENTS\.md)/.test(t)) title = clip(t.split('\n').find((l) => l.trim()), 80);
     }
   }
@@ -404,7 +408,7 @@ async function codexMeta(file) {
       if (!l.includes('"role":"user"') && !l.includes('"user_message"')) continue;
       let e; try { e = JSON.parse(l); } catch { continue; }
       const q = e.payload || {};
-      const t = q.type === 'user_message' ? q.message : lastText(q.content);
+      const t = yours(q.type === 'user_message' ? q.message : q.content);
       if (t && t.trim() && !/^\s*(<|# AGENTS\.md)/.test(t)) { meta.title = clip(t.split('\n').find((x) => x.trim()), 80); break; }
     }
     return meta;
@@ -469,7 +473,7 @@ export function agyState(entries, quiet = 0) {
   let status = 'idle', activity = 'Waiting for instructions', pending = false, said = '', model = '', prompt = '', cwd = '';
   for (const e of entries) {
     if (e.model) model = e.model;
-    if (kindOf(e) === 'user') prompt = requestOf(e.content) || prompt;
+    if (kindOf(e) === 'user') prompt = withoutFiles(requestOf(e.content)) || prompt;
     for (const c of callsOf(e)) if (typeof c.args.Cwd === 'string' && path.isAbsolute(c.args.Cwd)) cwd ||= c.args.Cwd;
   }
   const results = new Map(); // answers seen after the step that called the tools, the newest first; of each one, the last thing it said
@@ -519,7 +523,7 @@ async function scanAgy(now, fileCache) {
     if (!cached) {
       const head = await readHead(file), first = agyState(head);
       const you = head.find((e) => kindOf(e) === 'user' && requestOf(e.content));
-      cached = { cwd: first.cwd, title: you ? clip(requestOf(you.content), 80) : '', firstTs: Date.parse(head[0]?.created_at || '') || st.birthtimeMs };
+      cached = { cwd: first.cwd, title: you ? clip(withoutFiles(requestOf(you.content)), 80) : '', firstTs: Date.parse(head[0]?.created_at || '') || st.birthtimeMs };
       if (head.length) fileCache.set(file, cached);
     }
     // the folder: what its database says, the one you gave it when creating it from here, or where it ran its first command

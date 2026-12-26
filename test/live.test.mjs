@@ -111,6 +111,24 @@ test('a message goes to its window, and nobody else is launched', async () => {
   w.close();
 });
 
+test('a message with a file goes to its window too, and the chat shows the file while it is on its way', async () => {
+  const { compose, DIR } = await import('../server/attach.mjs');
+  const kept = path.join(DIR, '0123456789abcdef', 'shot 1.png'), text = compose('claude', 'Look', [kept]), files = [{ id: '0123456789abcdef', name: 'shot 1.png' }];
+  let take;
+  const id = 'session-files', w = await session(id, (said) => new Promise((ok) => { take = () => { fs.appendFileSync(claudeLog(id), line('user', said)); ok({}); }; }));
+  fs.mkdirSync(path.dirname(kept), { recursive: true });
+  const sent = send({ id, text, files: [kept] });
+  assert.ok(await until(() => take));
+  assert.deepEqual(windows.lettersOf(id).map((l) => [l.text, l.files, l.error]), [['Look', files, '']]);
+  assert.equal(windows.lettersOf(id, [{ role: 'user', text: 'Look', ts: new Date().toISOString() }]).length, 1, 'the same words without the file are another message');
+  take();
+  assert.equal((await sent).at(-1).code, 0);
+  assert.deepEqual(w.got, [text]);
+  assert.deepEqual(windows.lettersOf(id), [], 'it is the one in the log');
+  assert.deepEqual((await import('../server/attach.mjs')).foldersOf(id), [path.dirname(kept)], 'and it can read it the day the city launches it');
+  w.close();
+});
+
 test('while its window is busy, the message is on its way; if it is refused later, it says so and stays to be seen', async () => {
   let refuse;
   const id = 'session-stopped', w = await session(id, () => new Promise((ok) => { refuse = () => ok({ drop: 'the session was stopped and nobody has sent input since' }); }));

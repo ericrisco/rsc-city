@@ -8,11 +8,12 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { HOME_DIR } from './state.mjs';
+import { HOME_DIR, rememberSession } from './state.mjs';
 import { cleanEnv } from './env.mjs';
 import { openClaude, openCodex } from './live.mjs';
 import { send, isRunning } from './agents.mjs';
 import { history, sessionFile, stampOf } from './history.mjs';
+import { apart, foldersOf } from './attach.mjs';
 
 const BOX = path.join(HOME_DIR, 'windows');
 const SPEED = Number(process.env.RSC_CITY_SPEED || 1); // the tests do not wait as long
@@ -48,13 +49,14 @@ const letters = new Map(); // session → [{ id, provider, text, at, win, error,
 const KEEP_ERROR_MS = 10 * 60_000, LOOK_MS = 500 / SPEED, GONE_EVERY = 5000 / SPEED;
 const used = new Set(); // entries of a log that already belong to a letter: two equal messages need two entries
 const same = (a, b) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
-const isIt = (l, m) => m.role === 'user' && Date.parse(m.ts) >= l.at - 2000 && same(m.text, l.text);
+const ids = (files) => (files || []).map((f) => f.id).join();
+const isIt = (l, m) => m.role === 'user' && Date.parse(m.ts) >= l.at - 2000 && same(m.text, l.says.text) && ids(m.files) === ids(l.says.files);
 const pending = (id) => (letters.get(id) || []).filter((l) => !l.settled);
 const forget = (id, gone) => { const rest = (letters.get(id) || []).filter((l) => !gone(l)); if (rest.length) letters.set(id, rest); else letters.delete(id); };
 
 export const onItsWay = (id) => pending(id).length > 0;
 // what the chat shows; those that did not get in stay for a while, so that you see it even if you had closed the chat
-export const lettersOf = (id, messages = []) => (letters.get(id) || []).filter((l) => !messages.some((m) => isIt(l, m))).map(({ text, at, error }) => ({ text, at, error }));
+export const lettersOf = (id, messages = []) => (letters.get(id) || []).filter((l) => !messages.some((m) => isIt(l, m))).map(({ says, at, error }) => ({ ...says, at, error }));
 
 function settle(id, l, error = '') {
   if (l.settled) return;
@@ -145,7 +147,7 @@ async function deliver(o, write, end) {
   try { if (!o.fresh) way = await wayTo(o.provider, o.id); } catch { /* as always, then */ }
   if (way === 'deaf') { const s = (await openClaude(5000)).open.get(o.id)?.status; if (s && s !== 'idle') return send({ ...o, fork: true }, write, end); } // it is in the middle of something: to a copy
   if (way !== 'inbox' && way !== 'queue') return send(o, write, end);
-  const l = { id: crypto.randomUUID(), provider: o.provider, text: o.text, at: Date.now(), win: '', error: '', settled: false, left: false, seenOpen: Date.now() };
+  const l = { id: crypto.randomUUID(), provider: o.provider, text: o.text, says: apart(o.text), at: Date.now(), win: '', error: '', settled: false, left: false, seenOpen: Date.now() };
   l.done = new Promise((ok) => { l.finish = ok; });
   letters.set(o.id, [...(letters.get(o.id) || []), l]);
   follow();
@@ -153,6 +155,7 @@ async function deliver(o, write, end) {
   const how = await inLine(o.id, () => (way === 'queue' ? queued(o.id, l.text) : inbox(o.id, l)));
   if (how === 'none' && !l.settled) { forget(o.id, (x) => x === l); return send(o, write, end); }
   if (how === 'failed') settle(o.id, l, 'Its window did not take the message');
+  else if (o.files?.length) rememberSession(o.id, { attached: foldersOf(o.id, o.files) }); // the day the city launches it, it can still read them
   l.left = true; l.seenOpen = Date.now();
   let late;
   await Promise.race([l.done, new Promise((ok) => { late = setTimeout(ok, CONFIRM_MS); })]);

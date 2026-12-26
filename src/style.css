@@ -353,6 +353,17 @@ body.underground .newest:not(:empty) { display: block; }
 .cin textarea { flex: 1; resize: none; min-height: 46px; max-height: 160px; background: #070b1a; color: var(--ink); border: 1px solid rgba(56, 225, 255, .25); border-radius: 12px; padding: 12px 14px; font: 14px inherit; font-family: inherit; outline: none; }
 .cin textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(56, 225, 255, .12); }
 .cin button { width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: rgba(127, 127, 127, .12); color: var(--ink); font-size: 18px; cursor: pointer; flex: none; }
+.cfiles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; max-height: 148px; overflow: auto; } .cfiles[hidden] { display: none; }
+.cfile { display: flex; align-items: center; gap: 10px; max-width: 280px; padding: 6px 6px 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .05); }
+.cfile img { width: 46px; height: 46px; margin-left: -4px; border-radius: 8px; object-fit: cover; } .cfile > .ico { flex: none; color: var(--cyan); }
+.cfile .t { min-width: 0; display: grid; } .cfile b { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cfile small { font-size: 14px; color: var(--muted); }
+.cfile .drop { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; } .cfile .drop:hover { background: rgba(255, 255, 255, .1); color: var(--ink); }
+.files { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; } .md:not(:empty) + .files { margin-top: 8px; }
+.mfile { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(4, 7, 18, .35); color: var(--ink); font-family: inherit; font-size: 16px; cursor: pointer; }
+.mfile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mfile:disabled { opacity: .6; cursor: default; } .mfile .ico { flex: none; }
+.mfile.pic { padding: 0; overflow: hidden; background: none; } .mfile.pic img { display: block; max-width: 260px; max-height: 200px; }
+.chat { position: relative; } .dropnote { display: none; position: absolute; inset: 10px; z-index: 5; align-items: center; justify-content: center; gap: 12px; border: 2px dashed var(--cyan); border-radius: 16px; background: rgba(4, 7, 18, .88); color: var(--ink); font-size: 20px; font-weight: 600; pointer-events: none; }
+.dropping .dropnote { display: flex; }
 .cin .send { background: linear-gradient(135deg, #38e1ff, #3b3fd8); border: 0; color: #fff; box-shadow: 0 0 20px rgba(56, 225, 255, .35); }
 .cin .send.stop { background: var(--help); box-shadow: 0 0 20px rgba(239, 68, 68, .35); }
 .cin .mic.on { background: var(--help); color: #fff; border-color: transparent; animation: micpulse 1.2s infinite; }

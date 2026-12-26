@@ -4,6 +4,7 @@ import { markdown } from './markdown.js';
 import { logo, PROVIDERS } from './providers.js';
 import { askInstall } from './install.js';
 import { chatLog, picsLabel } from './chatlog.js';
+import { fileShelf, filesIn, remember, forgetAll, takeAll, isMine } from './attach.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
 import { agentName } from './ui.js';
 import { tagChip, tagField, wireTagField } from './tags.js';
@@ -24,13 +25,15 @@ async function refreshToken() {
   return false;
 }
 
-export async function api(path, body, retried = false) {
+export async function api(path, body, { retried = false, signal } = {}) {
+  const raw = body instanceof Blob; // a file goes as it is
   const res = await fetch(path, {
+    signal,
     method: body ? 'POST' : 'GET',
-    headers: { 'x-rsc-token': window.RSC_TOKEN || '', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    headers: { 'x-rsc-token': window.RSC_TOKEN || '', ...(body ? { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' } : {}) },
+    body: raw ? body : body ? JSON.stringify(body) : undefined,
   });
-  if (res.status === 403 && !retried && (await refreshToken())) return api(path, body, true);
+  if (res.status === 403 && !retried && (await refreshToken())) return api(path, body, { retried: true, signal });
   if (!res.ok) { const why = await res.json().catch(() => ({})); throw Object.assign(new Error(ts(why.error) || res.statusText), { missing: why.missing }); }
   return res;
 }
@@ -106,6 +109,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   let fresh = isNew;
   let busy = false;
   let reader = null;
+  let uploading = null; // your files are on their way to the city: this stops them
   let sending = false; // a message of yours is on its way
   let stamp = '', shown = ''; // how far its log had got the last time, and what is on screen
   const keep = (html, cls) => log.keep(html, cls); // what the log does not say and you have to go on seeing: an error, what the turn cost
@@ -137,6 +141,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     </header>
     <div class="mbody">
       <section class="chat">
+        <div class="dropnote">${icon('clip', { size: 26 })} ${say('Drop the files here')}</div>
         ${isNew ? `<div class="newtag"><h5>${icon('tag', { size: 13 })} ${say('What will it work on?')}</h5>${tagField()}</div>` : ''}
         <div class="msgs"><div class="hint">${say('Loading the conversation…')}</div></div>
         <div class="composer">
@@ -147,7 +152,10 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
             <span class="ctx"></span>
           </div>
           <div class="cwin" hidden></div>
+          <div class="cfiles" hidden></div>
           <div class="cin">
+            <button class="attach" title="${say('Attach files. You can also drop them here or paste a screenshot')}" aria-label="${say('Attach files')}">${icon('clip', { size: 17 })}</button>
+            <input class="chooser" type="file" multiple hidden>
             <textarea rows="2" placeholder="${say('Write to {name}…  (Enter sends · Shift+Enter new line)', { name: esc(name) })}"></textarea>
             <button class="mic" title="${say('Dictate')}">${icon('mic', { size: 17 })}</button>
             <button class="send" title="${say('Send')}">${icon('send', { size: 17 })}</button>
@@ -161,12 +169,13 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
         <ul class="caplist"></ul>
         <p class="capnote"></p>
       </aside>
-    </div>`, () => { reader?.cancel(); stopMic(); speechSynthesis?.cancel(); });
+    </div>`, () => { reader?.cancel(); stopMic(); speechSynthesis?.cancel(); forgetAll(); });
 
   current.agent = () => sessionId;
   const $ = (s) => m.querySelector(s);
   const msgs = $('.msgs');
   const input = $('textarea');
+  const shelf = fileShelf({ shelf: $('.cfiles'), zone: current.el, input, pick: $('.attach'), chooser: $('.chooser'), warn: (t) => toast?.(t, 'help') });
   const tagInput = isNew ? wireTagField(m.querySelector('.newtag')) : null;
   tagInput?.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); input.focus(); } });
   m.querySelector('.tagedit')?.addEventListener('click', (e) => { const b = e.currentTarget; onTag?.(agent.id, b, (t) => { tag = t; b.innerHTML = tagHtml(); }); });
@@ -183,7 +192,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   }
 
   // one message; the steps are drawn by the log
-  function bubble({ role, text, pics, at, html, cls = '' }) {
+  function bubble({ role, text, pics, files, at, html, cls = '' }) {
     const d = document.createElement('div');
     d.className = `msg ${role === 'cut' ? 'sys divider' : role} ${cls}`;
     if (role === 'assistant') d.innerHTML = `<img src="${logo(provider)}" alt=""><div class="md">${markdown(text)}</div>`;
@@ -191,9 +200,11 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     else if (role === 'cut') d.innerHTML = `<span>${esc(ts(text))}</span>`;
     else d.innerHTML = html;
     if (role === 'user' && html) d.insertAdjacentHTML('beforeend', html);
+    if (files) { const down = log.isDown(); d.append(filesIn(files, bringFile, () => { if (down) log.toEnd(); })); }
     if (pics) showPics(d, pics, at);
     return d;
   }
+  const bringFile = async ({ id, name: called }) => (await api(`/api/attach?id=${id}&name=${encodeURIComponent(called)}`)).blob();
   // the pictures you sent it travel apart: they can weigh several MB
   async function showPics(d, n, at) {
     const p = document.createElement('div');
@@ -309,7 +320,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     if (said !== lettersOn) {
       lettersOn = said;
       letters = (info.letters || []).map((l) => {
-        const b = bubble({ role: 'user', text: l.text, cls: l.error ? 'unread err' : 'unread' });
+        const b = bubble({ role: 'user', text: l.text, files: l.files?.length ? l.files : undefined, cls: l.error ? 'unread err' : 'unread' });
         b.insertAdjacentHTML('beforeend', `<small>${l.error ? `${icon('alert', { size: 15 })} ${esc(ts(l.error))}` : `${icon('spin', { size: 15, cls: 'spin' })} ${say('On its way to the window: it reads it when it is free')}`}</small>`);
         return b;
       });
@@ -349,16 +360,18 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   // ----- send -----
   async function sendMsg() {
     const text = input.value.trim();
-    if (!text || busy) return;
+    if ((!text && !shelf.count) || busy) return;
     if (info?.missing) { install(sendMsg); return; }
     input.value = '';
+    const mine = { text, files: shelf.take() }; // if it does not get there, it comes back whole
     stopMic();
     const prefs = { model: $('.model').value, mode: $('.mode').value };
     localStorage.setItem('rsc-prefs-' + provider, JSON.stringify(prefs));
     setBusy(true);
     sending = true;
+    let given = false, posted = false, reached = false; // reached: the city took the message
     let inWindow = false, failed = false; // it went to a window of yours
-    log.add({ role: 'user', text }, [think()]);
+    log.add({ role: 'user', ...onScreen(mine) }, [think()]);
     log.toEnd();
     let lastText = '';
     const onEvent = (ev) => {
@@ -378,10 +391,19 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       else if (ev.type === 'done') { if (ev.cost != null) keep(`<span>${icon('ok', { size: 12 })} ${tn(ev.turns || 1, '{n} turn', '{n} turns')} · $${ev.cost.toFixed(3)}</span>`, 'divider'); }
     };
     try {
-      if (demo) await demoStream(text, onEvent);
+      if (demo) await demoStream(text || mine.files.map((f) => f.name).join(', '), onEvent);
       else {
+        if (mine.files.length) {
+          think(say('Attaching the files…'));
+          uploading = new AbortController();
+          try { await takeAll(mine.files, async (x, signal) => (await api(`/api/attach?name=${encodeURIComponent(x.name)}`, x.file, { signal })).json(), uploading.signal); } finally { uploading = null; }
+          for (const x of mine.files) remember(x.id, x.url);
+          think();
+        }
         rid = Math.random().toString(36).slice(2) + Date.now().toString(36);
-        const res = await api('/api/agent/send', { rid, provider, id: fresh ? (agent?.id || null) : sessionId, project: project.path, cwd: agent?.cwd, text, tag: isNew ? tag || tagInput.value.trim() : '', ...prefs, fresh, fork: inTheMiddle() });
+        posted = true;
+        const res = await api('/api/agent/send', { rid, provider, id: fresh ? (agent?.id || null) : sessionId, project: project.path, cwd: agent?.cwd, text, files: mine.files.map(({ id, name: called }) => ({ id, name: called })), tag: isNew ? tag || tagInput.value.trim() : '', ...prefs, fresh, fork: inTheMiddle() });
+        reached = true;
         reader = res.body.getReader();
         const dec = new TextDecoder();
         let buf = '';
@@ -397,16 +419,24 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
         }
       }
     } catch (e) {
-      if (e.missing) { info.missing = e.missing; warn(); if (!input.value) input.value = text; install(sendMsg); } else if (current) keep(`<span class="err">${icon('alert', { size: 13 })} ${esc(e.message)}</span>`);
+      if (e.missing) { info.missing = e.missing; warn(); given = comesBack(mine); install(sendMsg); } else if (current && e.name !== 'AbortError') keep(`<span class="err">${icon('alert', { size: 13 })} ${esc(ts(e.message))}</span>`);
       if (!inWindow) failed = true; // if it was already on its way to the window, it goes on
     }
     log.tail([]);
     reader = null;
     sending = false;
     setBusy(false);
-    if (failed && (inWindow || !sessionId) && !input.value) input.value = text; // so you do not write it again
+    if (!demo && failed && !reached) { // the agent knows nothing of it
+      if (posted) for (const x of mine.files) x.id = ''; // the city may not have them any more: next time they go again
+      if (info) draw(); else log.reset(); // the chat may not have loaded
+      if (!given) giveBack(mine);
+      if (!m.isConnected) toast?.(say('It was not sent'), 'help');
+      return;
+    }
+    if (failed && inWindow) comesBack(mine); // so you do not write it again
+    else if (failed && !sessionId) giveBack(mine);
     if (inWindow && !failed) { shown = ''; owed = true; } // the next look draws what its window says
-    else if (!demo && !inWindow && sessionId) settle(failed && text);
+    else if (!demo && !inWindow && sessionId) settle(failed && mine);
     read(lastText);
   }
 
@@ -418,15 +448,20 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       Object.assign(info, next); stamp = next.stamp;
       draw();
       shown = seen();
-      if (unsent && !info.messages?.some((x) => x.role === 'user' && x.text.trim() === unsent)) giveBack(unsent);
+      if (unsent && !info.messages?.some((x) => isMine(x, unsent))) giveBack(unsent);
       warn();
-    } catch { if (unsent) { draw(); giveBack(unsent); } } // the next look will do the rest
+    } catch { if (unsent) { if (info) draw(); else log.reset(); giveBack(unsent); } } // the next look will do the rest
   }
   // it did not get to the agent: back to the box or, if you are already writing another one, it stays in sight
-  function giveBack(text) {
-    if (!input.value) input.value = text;
-    else log.keep(`<small>${icon('alert', { size: 15 })} ${say('It was not sent')}</small>`, 'unread err', { role: 'user', text });
+  function giveBack(it) {
+    if (!comesBack(it)) log.keep(`<small>${icon('alert', { size: 15 })} ${say('It was not sent')}</small>`, 'unread err', { role: 'user', ...onScreen(it) });
   }
+  function comesBack({ text, files }) {
+    if (input.value || shelf.count) return false;
+    input.value = text; shelf.put(files);
+    return true;
+  }
+  const onScreen = ({ text, files }) => ({ text, ...(files.length ? { files: files.map(({ id, name: called, url }) => ({ id, name: called, url })) } : {}) });
 
   function read(text) {
     if (speak && text && 'speechSynthesis' in window) {
@@ -487,6 +522,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   });
   $('.send').addEventListener('click', () => {
     if (!busy) return sendMsg();
+    if (uploading) return uploading.abort();
     reader?.cancel();
     if (!demo && (sessionId || rid)) api('/api/agent/stop', { id: sessionId, rid }).catch(() => {});
   });
@@ -504,7 +540,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   });
   m.querySelector('.seg')?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-p]');
-    if (!b || b.dataset.p === provider) return;
+    if (!b || b.dataset.p === provider || busy) return;
     provider = b.dataset.p;
     m.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b));
     $('.mlogo').src = logo(provider);
