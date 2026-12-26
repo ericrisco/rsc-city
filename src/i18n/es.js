@@ -648,6 +648,10 @@ export default {
     // themes/space.js
     'Spaceport': 'Puerto espacial',
 
+    // themes/tron.js and themes/friends.js
+    'Tron grid': 'Rejilla Tron',
+    'Café & flats': 'Café y departamentos',
+
     // with a number, a name or a word that changes
     'baskets': 'canastas',
     '{n} baskets': '{n} canastas',
