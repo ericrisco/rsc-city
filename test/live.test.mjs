@@ -81,16 +81,16 @@ async function openWindow(id, submit, { env = {}, now = () => id } = {}) {
   const file = path.join(tmp, `plugin-${modules++}.mjs`);
   fs.writeFileSync(file, fs.readFileSync(new URL('../server/inbox/city-inbox/hooks/register.js', import.meta.url), 'utf8').replace("'__BOX__'", JSON.stringify(box)));
   let t = null;
-  const got = [], $ = {
+  const got = [], asked = [], $ = {
     env: { get: async (k) => env[k] }, session: { id: async () => now() }, clock: { every: (ms, f) => { t = setInterval(f, ms / 10).unref(); } },
     fs: { read: async (p) => fs.readFileSync(p, 'utf8'), write: async (p, text) => fs.writeFileSync(p, text), exists: async (p) => fs.existsSync(p) },
-    prompt: { submit: async ({ text }) => { got.push(text); return submit(text); } },
+    prompt: { submit: async (o) => { got.push(o.text); asked.push(o); return submit(o.text); } },
   };
   let started;
   (await import(file)).register((_, hook) => { started = hook($, {}, () => {}); });
   await started;
   await until(() => !t || fs.readdirSync(box).some((f) => f.startsWith(id + '.')));
-  return { got, close: () => clearInterval(t) };
+  return { got, asked, close: () => clearInterval(t) };
 }
 async function session(id, ...plugin) {
   fs.writeFileSync(claudeLog(id), line('assistant', [{ type: 'text', text: 'Ready' }], { stop_reason: 'end_turn' }));
@@ -108,6 +108,27 @@ test('a message goes to its window, and nobody else is launched', async () => {
   assert.deepEqual(w.got, ['Carry on\nplease']);
   assert.deepEqual(windows.lettersOf(id), []);
   assert.ok(!fs.existsSync(ran), 'no other Claude was launched');
+  w.close();
+});
+
+test('what you write in the chat goes into the turn that is running; a card, and a letter from an older city, wait for it to end', async () => {
+  const id = 'session-turn', w = await session(id, () => ({}));
+  await send({ id, text: 'Not that file' });
+  await send({ id, text: 'Another job', lost: () => {} });
+  fs.writeFileSync(path.join(box, fs.readdirSync(box).find((f) => f.startsWith(id) && f.endsWith('.out')).replace(/out$/, 'in')), JSON.stringify({ id: 'older', text: 'As before', at: Date.now() }));
+  assert.ok(await until(() => w.asked.length === 3));
+  assert.deepEqual(w.asked, [{ text: 'Not that file', asUser: true, wait: false }, { text: 'Another job', asUser: true }, { text: 'As before', asUser: true }]);
+  w.close();
+});
+
+test('a message that went in halfway through the turn is found in the log, and it is yours', async () => {
+  const id = 'session-absorbed', w = await session(id, never), sent = send({ id, text: 'Use the other one' });
+  assert.ok(await until(() => w.got.length));
+  fs.appendFileSync(claudeLog(id), JSON.stringify({ type: 'attachment', cwd: project, timestamp: new Date().toISOString(), attachment: { type: 'queued_command', prompt: 'Use the other one', commandMode: 'prompt', origin: { kind: 'plugin', name: 'city-inbox', asUser: true } } }) + '\n');
+  assert.equal((await sent).at(-1).code, 0);
+  assert.deepEqual(windows.lettersOf(id), []);
+  const { messages } = await (await import('../server/history.mjs')).history('claude', id);
+  assert.deepEqual([messages.at(-1).role, messages.at(-1).text], ['user', 'Use the other one']);
   w.close();
 });
 
@@ -283,6 +304,45 @@ test('the plugin is installed from a folder that stays, and knows where the mess
   const js = fs.readFileSync(path.join(root, 'city-inbox', 'hooks', 'register.js'), 'utf8');
   assert.ok(js.includes(`const BOX = ${JSON.stringify(box)}`));
   assert.deepEqual(fs.readFileSync(ran, 'utf8').trim().split('\n'), [`plugin marketplace add ${root}`, 'plugin install city-inbox@rsc-city --scope user']);
+});
+
+const versions = (list) => {
+  fs.mkdirSync(path.join(tmp, 'config', 'plugins'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'config', 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: list ? { 'city-inbox@rsc-city': list } : {} }));
+};
+const BROUGHT = JSON.parse(fs.readFileSync(new URL('../server/inbox/city-inbox/.claude-plugin/plugin.json', import.meta.url), 'utf8')).version;
+
+test('the plugin you have is old only if the city brings a newer one', () => {
+  const old = (list) => { versions(list); return windows.oldInbox(); };
+  assert.equal(old(null), false, 'not installed: it is connected, not updated');
+  assert.equal(old([{ scope: 'user', version: '1.0.0' }]), true);
+  assert.equal(old([{ scope: 'user', version: BROUGHT }]), false);
+  assert.equal(old([{ scope: 'user', version: '1.10.0' }]), false, 'numbers, not letters');
+  assert.equal(old([{ scope: 'user', version: 'unknown' }]), false);
+  assert.equal(old([{ scope: 'project', version: '1.0.0' }]), false, 'the city only touches the one for all your projects');
+  assert.equal(old({ odd: true }), false);
+});
+
+test('updating the plugin: the folder that stays is refreshed and Claude Code is told; if it goes wrong, it is said', async () => {
+  const root = path.join(tmp, 'home', 'claude-plugin'), js = path.join(root, 'city-inbox', 'hooks', 'register.js'), about = path.join(root, 'city-inbox', '.claude-plugin', 'plugin.json');
+  const list = path.join(tmp, 'config', 'plugins', 'installed_plugins.json'), before = fs.readFileSync(path.join(bin, 'claude'), 'utf8');
+  fs.mkdirSync(path.dirname(js), { recursive: true }); fs.mkdirSync(path.dirname(about), { recursive: true });
+  fs.writeFileSync(js, 'old'); fs.writeFileSync(about, '{"version":"1.0.0"}');
+  versions([{ scope: 'user', version: '1.0.0' }]);
+  try {
+    fs.rmSync(ran, { force: true });
+    await assert.rejects(windows.updateInbox(), /still has the old one/, 'it says it went well, but nothing changed');
+    program('claude', 'echo "no network" >&2; exit 1');
+    await assert.rejects(windows.updateInbox(), /no network/);
+    assert.equal(windows.oldInbox(), true, 'the button is still there');
+    fs.rmSync(ran, { force: true });
+    program('claude', `echo "$@" >> '${ran}'; echo '${JSON.stringify({ plugins: { 'city-inbox@rsc-city': [{ scope: 'user', version: BROUGHT }] } })}' > '${list}'`);
+    await windows.updateInbox();
+    assert.equal(fs.readFileSync(ran, 'utf8'), 'plugin update city-inbox@rsc-city --scope user\n');
+    assert.ok(fs.readFileSync(js, 'utf8').includes(`const BOX = ${JSON.stringify(box)}`));
+    assert.equal(JSON.parse(fs.readFileSync(about, 'utf8')).version, BROUGHT);
+    assert.equal(windows.oldInbox(), false);
+  } finally { fs.writeFileSync(path.join(bin, 'claude'), before, { mode: 0o755 }); versions(null); }
 });
 
 test('a long log: only its end is read, and the conversation is the same', async () => {

@@ -26,9 +26,10 @@ export function register(on) {
         mine[m.id] = 'taken'
         for (const old of Object.keys(mine).slice(0, -20)) delete mine[old]
         await tell(sid, mine)
-        // it waits for the session to be free, so it is not awaited here
+        // `now` goes into the turn that is running, like Enter in the window (Claude Code 2.1.333; an older one ignores it and
+        // waits, as without it). Either way it can take long, so it is not awaited here
         const done = (state) => { mine[m.id] = state; return tell(sid, mine) }
-        $.prompt.submit({ text: m.text, asUser: true }).then((r) => done(r?.drop ? `refused: ${r.drop}` : 'read'), (err) => done(`refused: ${err?.message || err}`)).catch(() => {})
+        $.prompt.submit({ text: m.text, asUser: true, ...(m.now ? { wait: false } : {}) }).then((r) => done(r?.drop ? `refused: ${r.drop}` : 'read'), (err) => done(`refused: ${err?.message || err}`)).catch(() => {})
       } catch { /* the city's folder is not there: nothing to do */ } finally { busy = false }
     })
     return next(e)
