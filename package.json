@@ -1,17 +1,17 @@
 {
   "name": "rsc-city",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "Hold the five stars for two minutes and two giants come to fight in your city: Brinehulk, a colossal crustacean, and Overtime, a building-site robot.",
-      "You can help one of them with your weapons. If your side wins, you get 3,000 points.",
-      "Do not stay under them. Your agents are safe: the giants never touch them."
+      "Attach pictures and files in the chat: press the clip, drop them on the window or paste a screenshot.",
+      "They reach Claude Code, Codex and Antigravity, and you see them in the conversation.",
+      "Up to 10 in each message, 50 MB each. The copy stays on your computer and is deleted after 30 days."
     ],
     "es": [
-      "Aguanta dos minutos con las cinco estrellas y dos gigantes vienen a pelearse a tu ciudad: Brinehulk, un crustáceo colosal, y Overtime, un robot de obra.",
-      "Puedes ayudar a uno con tus armas. Si gana el tuyo, te llevas 3.000 puntos.",
-      "No te quedes debajo. Tus agentes están a salvo: los gigantes nunca los tocan."
+      "Adjunta imágenes y archivos en el chat: pulsa el clip, suéltalos en la ventana o pega una captura.",
+      "Llegan a Claude Code, Codex y Antigravity, y los ves en la conversación.",
+      "Hasta 10 en cada mensaje, de 50 MB cada uno. La copia se queda en tu ordenador y se borra a los 30 días."
     ]
   },
   "type": "module",

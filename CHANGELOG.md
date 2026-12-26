@@ -5,6 +5,28 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.16.0 (2026-12-26)
+
+You can attach pictures and files in the chat. Somebody who uses it asked for this in a YouTube comment.
+
+**New**
+
+- **The clip.** It is next to the box where you write. You can also drop the files on the window, or paste a screenshot.
+- **They reach the three programs.** Claude Code opens them with the message. Codex gets the pictures with it and reads the rest. For
+  Antigravity, the message carries their path.
+- **You see them in the conversation,** the pictures as pictures. Click one to save it.
+- If something fails on the way, your text and your files go back to the box.
+
+**Good to know**
+
+- Up to 10 files in each message, 50 MB each. A folder cannot be attached: write its path.
+- The city keeps a copy in `~/.rsc-city/attachments/`, only for your user, and deletes it after 30 days.
+- If the agent is open in a window of yours, that window may ask you for permission to read the file.
+
+**Fixed**
+
+- In a Codex conversation, a message with a picture showed some odd labels in its text.
+
 ## v0.15.0 (2026-12-24)
 
 Two giants fight in your city.

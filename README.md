@@ -155,6 +155,8 @@ Click the name, the person or "Talk". Your message carries on the same conversat
   the command, what it answered and the lines it changed in each file. In your window, the text also appears letter by letter, and
   permissions are answered there.
 - **Model and mode** are chosen under the conversation. The city remembers the last ones you used with each program.
+- **Attach files.** Press the clip, drop them on the window or paste a screenshot: up to 10 in each message, 50 MB each. The agent gets
+  the pictures and the documents, and you see them in the conversation. The city keeps a copy on your computer for 30 days.
 - **Dictate and listen.** The microphone writes what you say, in the language of the page, and needs Chrome or Edge. "Voice"
   reads the answers aloud.
 - **Skills and MCPs.** On the right you see the ones it has. After the first message, also whether each MCP is connected.
@@ -472,6 +474,7 @@ see it in the chat.
 | `~/.rsc-city/state.json` | Tags, boards, hidden agents and data from the last 300 sessions you talked to from the city |
 | `~/.rsc-city/trash/` | The sessions of deleted agents. Those deleted with an earlier version are still in `~/.rsc-city/papelera/` |
 | `~/.rsc-city/windows/` | The last message for each Claude Code window, and what became of it. What nobody has touched for 3 days is deleted |
+| `~/.rsc-city/attachments/` | A copy of the files you attach in the chat, only for your user. Each one is deleted after 30 days, the next time the city starts |
 | `~/.rsc-city/claude-plugin/` | The plugin for Claude Code, if you connected your windows |
 | `~/.rsc-city/no-updates` | Only if you turned off the notice of new versions |
 | Your browser | Your preferences |
@@ -498,6 +501,8 @@ From the city you give orders to agents that can touch your code. That is why it
 - **It turns down requests with another host name.** That way a malicious site cannot pass itself off as `localhost`.
 - **Anything that opens a chat or runs something needs a key** that changes on every start and travels inside the page. Another site
   open in your browser cannot read it.
+- **A file you attach stays on your computer** until an agent reads it. Then it goes to its maker, like the rest of the conversation.
+  Claude Code and Antigravity get leave to read the files you attach in that conversation, and nothing else of the city's folder.
 - **An agent is only launched inside a project the city already knows** from the logs, never in just any folder.
 - **The text of agents and notes cannot run anything** in the page. There is a test with crafted texts.
 - **It asks npm one thing: which is the latest version of `rsc-city`.** It does so each time you start it and
@@ -508,7 +513,7 @@ From the city you give orders to agents that can touch your code. That is why it
   account if you are logged in.
 
 - **The plugin uses no network.** It reads only the messages for its own window, and hands them over as if you had sent them from there. A file
-  mentioned with `@` goes as plain text. It only installs when you press the button.
+  mentioned with `@` goes as plain text, so with an attached file its window may ask you for permission to read it. It only installs when you press the button.
 
 Worth knowing:
 
@@ -584,6 +589,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `agents.mjs` | Launches an agent, stops it, deletes it; its skills and MCPs |
 | `history.mjs` | Its conversation, page by page, and what each step ran, answered and changed |
 | `windows.mjs`, `inbox/` | Takes your message to the window you have open, and the plugin for Claude Code |
+| `attach.mjs` | The files you attach: their copy, and how each program is told |
 | `live.mjs` | Which sessions are open and which ones wait for your permission |
 | `env.mjs` | A clean environment for what it launches |
 | `tasks.mjs` | Boards, assignments and queues |
@@ -597,7 +603,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `copies.js` | The working copies: their colour and who sits where |
 | `crew.js` | Where each agent goes and its floating name |
 | `ui.js`, `modals.js` | Panels, chat, projects and notes |
-| `chatlog.js` | The conversation in the chat, with its steps |
+| `chatlog.js`, `attach.js` | The conversation in the chat, with its steps, and the files you attach |
 | `i18n.js`, `i18n/es.js` | The language and the Spanish catalog |
 | `markdown.js` | Draws the text of agents and notes so that it cannot run anything |
 | `board.js`, `tasks.js`, `tags.js` | Board and tags |
@@ -637,6 +643,8 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 | `GET /api/agent/older?provider=&id=&before=` | Yes | The messages before a point |
 | `GET /api/agent/step?provider=&id=&step=&at=` | Yes | What a step ran, answered and changed |
 | `GET /api/project/caps?project=&provider=` | Yes | Skills and MCPs for a new agent |
+| `POST /api/attach?name=` | Yes | Keeps a file for a message; the body is the file |
+| `GET /api/attach?id=&name=` | Yes | That file |
 | `POST /api/agent/send` | Yes | Sends a message; answers in JSON lines |
 | `POST /api/inbox/install` | Yes | Installs the plugin in Claude Code |
 | `POST /api/agent/stop` | Yes | Stops an agent launched from the city |

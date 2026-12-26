@@ -155,6 +155,8 @@ Haz clic en su nombre, en la persona o en «Hablar». Escribes y el mensaje sigu
   orden, lo que respondió y las líneas que cambió en cada fichero. En tu ventana, además, el texto sale letra a letra y los permisos se
   contestan allí.
 - **Modelo y modo** se eligen debajo de la conversación. La ciudad recuerda los últimos que usaste con cada programa.
+- **Adjuntar archivos.** Pulsa el clip, suéltalos en la ventana o pega una captura: hasta 10 en cada mensaje, de 50 MB cada uno. Al agente
+  le llegan las imágenes y los documentos, y tú los ves en la conversación. La ciudad guarda una copia en tu ordenador durante 30 días.
 - **Dictar y escuchar.** El micrófono escribe lo que dices, en el idioma de la pantalla, y necesita Chrome o Edge. «Voz» lee en alto las respuestas.
 - **Skills y MCPs.** A la derecha ves los que tiene. Tras el primer mensaje, también si cada MCP está conectado.
 - **Limpiar contexto** abre una sesión nueva en la misma carpeta y esconde la anterior.
@@ -471,6 +473,7 @@ el chat.
 | `~/.rsc-city/state.json` | Etiquetas, tablones, agentes escondidos y datos de las últimas 300 sesiones con las que hablaste desde la ciudad |
 | `~/.rsc-city/trash/` | Las sesiones de los agentes borrados. Las que borraste con una versión anterior siguen en `~/.rsc-city/papelera/` |
 | `~/.rsc-city/windows/` | El último mensaje para cada ventana de Claude Code y qué fue de él. Lo que nadie toca en 3 días se borra |
+| `~/.rsc-city/attachments/` | Una copia de los archivos que adjuntas en el chat, solo para tu usuario. Cada una se borra a los 30 días, la siguiente vez que arranca la ciudad |
 | `~/.rsc-city/claude-plugin/` | El complemento de Claude Code, si conectaste tus ventanas |
 | `~/.rsc-city/no-updates` | Solo si apagaste el aviso de versiones nuevas |
 | Tu navegador | Tus preferencias |
@@ -496,6 +499,8 @@ Desde la ciudad se dan órdenes a agentes que pueden tocar tu código. Por eso n
 - **Rechaza peticiones con otro nombre de servidor.** Así una web maliciosa no puede hacerse pasar por `localhost`.
 - **Todo lo que abre un chat o ejecuta algo pide una clave** que cambia en cada arranque y va dentro de la página. Otra web abierta en tu
   navegador no puede leerla.
+- **Un archivo que adjuntas se queda en tu ordenador** hasta que un agente lo lee. Entonces va a su fabricante, como el resto de la conversación.
+  Claude Code y Antigravity reciben permiso para leer los archivos que adjuntas en esa conversación, y nada más de la carpeta de la ciudad.
 - **Un agente solo se lanza dentro de un proyecto que la ciudad ya conoce** por los registros, nunca en una carpeta cualquiera.
 - **El texto de los agentes y de las notas no puede ejecutar nada** en la página. Hay una prueba con textos trucados.
 - **A npm le pregunta una sola cosa: cuál es la última versión de `rsc-city`.** Lo hace cada vez que la arrancas y
@@ -506,7 +511,7 @@ Desde la ciudad se dan órdenes a agentes que pueden tocar tu código. Por eso n
   cuenta de npm si has iniciado sesión.
 
 - **El complemento no usa la red.** Lee solo los mensajes de su propia ventana, y se los da como si los hubieras mandado desde ella. Un fichero
-  mencionado con `@` va como texto normal. Solo se instala cuando pulsas el botón.
+  mencionado con `@` va como texto normal, así que con un archivo adjunto su ventana puede pedirte permiso para leerlo. Solo se instala cuando pulsas el botón.
 
 Lo que conviene saber:
 
@@ -582,6 +587,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `agents.mjs` | Lanza un agente, lo para, lo borra; sus skills y MCPs |
 | `history.mjs` | Su conversación, por páginas, y qué ejecutó, respondió y cambió cada paso |
 | `windows.mjs`, `inbox/` | Lleva tu mensaje a la ventana que tienes abierta, y el complemento de Claude Code |
+| `attach.mjs` | Los archivos que adjuntas: su copia y cómo se le dice a cada programa |
 | `live.mjs` | Qué sesiones están abiertas y cuáles esperan tu permiso |
 | `env.mjs` | Un entorno limpio para lo que lanza |
 | `tasks.mjs` | Tablones, encargos y colas |
@@ -595,7 +601,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `copies.js` | Las copias de trabajo: su color y quién se sienta dónde |
 | `crew.js` | Dónde va cada agente y su nombre flotante |
 | `ui.js`, `modals.js` | Paneles, chat, proyectos y ficha de nota |
-| `chatlog.js` | La conversación del chat, con sus pasos |
+| `chatlog.js`, `attach.js` | La conversación del chat, con sus pasos, y los archivos que adjuntas |
 | `i18n.js`, `i18n/es.js` | El idioma y el catálogo español |
 | `markdown.js` | Pinta el texto de agentes y notas sin que pueda ejecutar nada |
 | `board.js`, `tasks.js`, `tags.js` | Tablón y etiquetas |
@@ -635,6 +641,8 @@ Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
 | `GET /api/agent/older?provider=&id=&before=` | Sí | Los mensajes anteriores a un punto |
 | `GET /api/agent/step?provider=&id=&step=&at=` | Sí | Qué ejecutó, respondió y cambió un paso |
 | `GET /api/project/caps?project=&provider=` | Sí | Skills y MCPs para un agente nuevo |
+| `POST /api/attach?name=` | Sí | Guarda un archivo para un mensaje; el cuerpo es el archivo |
+| `GET /api/attach?id=&name=` | Sí | Ese archivo |
 | `POST /api/agent/send` | Sí | Manda un mensaje; responde por líneas JSON |
 | `POST /api/inbox/install` | Sí | Instala el complemento en Claude Code |
 | `POST /api/agent/stop` | Sí | Para a un agente lanzado desde la ciudad |

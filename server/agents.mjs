@@ -9,6 +9,7 @@ import { cleanEnv, LAUNCHED } from './env.mjs';
 import { describeTool, describeAgy } from './collect.mjs';
 import { sessionFile, forgetFile } from './history.mjs';
 import { ANTIGRAVITY_DIR, findAgy, signIn } from './antigravity.mjs';
+import { isPicture, foldersOf } from './attach.mjs';
 import { hide, unhide, TRASH_DIR, rememberSession, sessionInfo, tagOf, setTag } from './state.mjs';
 
 const HOME = os.homedir();
@@ -127,7 +128,7 @@ export async function capabilities(provider, cwd, sessionId) {
   return {
     skills: skills.filter((s) => (seen.has(s.name) ? false : seen.add(s.name))).sort((a, b) => a.name.localeCompare(b.name)),
     mcps,
-    live,
+    live: live?.cwd ? live : null,
   };
 }
 
@@ -157,9 +158,10 @@ export function stop(id) {
 // the city is closing: the agents launched from it stop too
 export function stopAll() { for (const child of new Set(running.values())) child.kill('SIGINT'); running.clear(); }
 
-export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, tag }, write, end) {
+export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, tag, files = [] }, write, end) {
   if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: "I can't find the agent's folder." }); return end(); }
   let cmd, args, input = text;
+  const theirs = foldersOf(fresh ? '' : id, files);
   if (provider === 'claude') {
     cmd = 'claude';
     args = ['-p', '--output-format', 'stream-json', '--verbose'];
@@ -167,6 +169,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
     if (!fresh && id && fork) args.push('--fork-session'); // the session is still alive in another terminal
     if (model) args.push('--model', model);
     if (mode) args.push('--permission-mode', mode);
+    if (theirs.length) args.push('--add-dir', ...theirs);
   } else if (provider === 'antigravity') {
     cmd = findAgy();
     if (!cmd) { write({ type: 'error', text: 'The Antigravity program, agy, is not installed on this computer' }); write({ type: 'end', code: 1, sessionId: null }); return end(); }
@@ -174,6 +177,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
     if (!fresh && id) args.push('--conversation', id);
     if (model) args.push('--model', model);
     if (mode === 'bypass') args.push('--dangerously-skip-permissions'); else if (mode) args.push('--mode', mode);
+    for (const d of theirs) args.push('--add-dir', d);
     input = JSON.stringify({ event: 'user', message: { content: text } }) + '\n';
   } else {
     cmd = 'codex';
@@ -182,7 +186,8 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
     if (mode === 'bypass') args.push('--dangerously-bypass-approvals-and-sandbox');
     else if (mode === 'read-only') args.push('-s', 'read-only');
     else args.push('-s', 'workspace-write');
-    if (!fresh && id) args.push('resume', id);
+    const pics = files.filter((f) => !f.includes(',') && isPicture(f)).map((f) => `--image=${f}`); // a comma would split the path in two
+    if (!fresh && id) args.push('resume', ...pics, id); else args.unshift(args.shift(), ...pics);
     args.push('-');
   }
   const child = spawn(cmd, args, { cwd, env: { ...cleanEnv(), [LAUNCHED]: '1' }, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -225,7 +230,7 @@ export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, t
         if (ev.type === 'init') {
           newId = ev.sessionId;
           if (newId) running.set(newId, child);
-          if (newId) rememberSession(newId, { cwd, model: ev.model, mode: ev.mode, mcps: ev.mcps, tools: ev.tools, skills: ev.skills });
+          if (newId) rememberSession(newId, { cwd, model: ev.model, mode: ev.mode, mcps: ev.mcps, tools: ev.tools, skills: ev.skills, attached: theirs });
           // the tag: the one you gave it when creating it, or the one of the session this one comes from
           const label = tag || (id && id !== newId ? tagOf(id) : '');
           if (newId && label) setTag(newId, label);

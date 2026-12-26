@@ -6,6 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { describeTool, describeCodexCall, describeAgy } from './collect.mjs';
 import { logOf, kindOf, callsOf, requestOf, changesOf, askedOf, failedStep, answerOf } from './antigravity.mjs';
+import { apart } from './attach.mjs';
 
 const CLAUDE_DIR = process.env.RSC_CITY_CLAUDE_DIR || path.join(os.homedir(), '.claude', 'projects');
 const CODEX_DIR = process.env.RSC_CITY_CODEX_DIR || path.join(os.homedir(), '.codex', 'sessions');
@@ -47,16 +48,17 @@ export async function stampOf(provider, id) {
 // ---------- each line, what it says ----------
 const SYSTEM_TEXT = /^\s*(<(command-|local-command|system-reminder|environment_context|user_instructions|permissions|collaboration_mode|skills_instructions|task-notification|bash-|user-prompt)|# AGENTS\.md instructions)/;
 const list = (x) => (Array.isArray(x) ? x.filter((c) => c && typeof c === 'object') : []);
+const PIC_TAG = /^<(image\b[^>]*|\/image)>$/; // Codex puts them around each picture
 const textOf = (content) => (typeof content === 'string' ? content
-  : list(content).filter((c) => ['text', 'input_text', 'output_text'].includes(c.type)).map((c) => c.text).join('\n'));
+  : list(content).filter((c) => ['text', 'input_text', 'output_text'].includes(c.type) && !PIC_TAG.test(c.text)).map((c) => c.text).join('\n'));
 const isPic = (c) => c.type === 'image' || c.type === 'input_image';
 
 function describeOther(isCut) { return isCut ? 'Here the conversation was summarised to make room' : 'Thought about it'; }
 const CUT = describeOther(true);
 const said = (role, content, ts) => {
-  const text = textOf(content).trim(), pics = list(content).filter(isPic).length;
-  if (SYSTEM_TEXT.test(text) || (!text && !pics)) return [];
-  return [{ role, text, ts, ...(pics ? { pics } : {}) }];
+  const { text, files } = role === 'user' ? apart(textOf(content).trim()) : { text: textOf(content).trim(), files: [] }, pics = list(content).filter(isPic).length;
+  if (SYSTEM_TEXT.test(text) || (!text && !pics && !files.length)) return [];
+  return [{ role, text, ts, ...(files.length ? { files } : pics ? { pics } : {}) }]; // the pictures are among the files
 };
 const step = (id, text, ts) => ({ role: 'tool', text, ts, id });
 const thought = (id, text, ts) => (id && String(text || '').trim() ? [{ ...step(id, describeOther(false), ts), state: 'ok' }] : []);
@@ -132,7 +134,7 @@ function together(items) {
   const out = [], steps = new Map();
   let lastStep = null, queue = [], turn = null; const told = new Map(); // queue: the steps of Antigravity that wait for their answer
   for (const x of items) {
-    if (x.files) { if (lastStep && x.files.plus != null) { lastStep.plus = (lastStep.plus || 0) + x.files.plus; lastStep.minus = (lastStep.minus || 0) + x.files.minus; } continue; } // Codex tells the changes between the step and its answer
+    if (x.files && !x.role) { if (lastStep && x.files.plus != null) { lastStep.plus = (lastStep.plus || 0) + x.files.plus; lastStep.minus = (lastStep.minus || 0) + x.files.minus; } continue; } // Codex tells the changes between the step and its answer
     if ('back' in x) {
       // the same step can be told twice, first while it runs and then when it ends
       const s = x.back !== 'next' ? steps.get(x.back) : x.n != null && told.has(x.n) ? told.get(x.n) : queue.shift();

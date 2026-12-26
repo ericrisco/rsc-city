@@ -179,7 +179,7 @@ test('every text of the server is in the catalog, and none is left over', () => 
     if (n?.type === 'CallExpression' && n.callee.name === 'clean') text(n.arguments[0]);
   };
   const FIELDS = ['activity', 'error', 'label', 'source', 'held'];
-  for (const f of ['agents', 'api', 'brain', 'collect', 'history', 'live', 'tasks', 'update', 'windows']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
+  for (const f of ['agents', 'api', 'attach', 'brain', 'collect', 'history', 'live', 'tasks', 'update', 'windows']) visit(parseAst(read(`server/${f}.mjs`)), (n) => {
     if (n.type === 'Property' && FIELDS.includes(n.key.name)) text(n.value);
     if (n.type === 'AssignmentExpression' && FIELDS.includes(n.left.property?.name || n.left.name)) text(n.right);
     if (n.type === 'VariableDeclarator' && FIELDS.includes(n.id.name)) text(n.init);
