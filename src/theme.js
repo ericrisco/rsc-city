@@ -3,8 +3,10 @@ import space from './themes/space.js';
 import urban from './themes/urban.js';
 import medieval from './themes/medieval.js';
 import mars from './themes/mars.js';
+import tron from './themes/tron.js';
+import friends from './themes/friends.js';
 
-export const THEMES = [space, urban, medieval, mars];
+export const THEMES = [space, urban, medieval, mars, tron, friends];
 
 function pickTheme() {
   const q = new URLSearchParams(location.search).get('style');
