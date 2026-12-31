@@ -4,6 +4,7 @@ import { say, num } from '../i18n.js';
 import { GANGS } from './raiders.js';
 import { ARMS } from './ammo.js';
 import './play.css';
+import './courtside.css';
 
 const row = (keys, text) => `<span>${keys.map((k) => `<kbd>${k}</kbd>`).join('')} ${text}</span>`;
 
@@ -25,7 +26,6 @@ export function createHud({ best, onRealm }) {
     <div class="hgangs"><small>${icon('warn', { size: 14 })} ${say('Danger · your kills')}</small>${GANGS.map((g) => `<p style="--c:${g.css}"><i></i><b>${g.name}</b><u><s></s></u><em>0</em></p>`).join('')}<span class="hloot">${icon('tool', { size: 14 })} ${say('Loot <b>0</b>')}</span></div>
     <button class="hrealm"></button>
     <div class="hguns"><span>${icon('zap', { size: 16 })} ${say('Machine gun <kbd>Click</kbd>')}</span><span class="hflame">${icon('flame', { size: 16 })} ${say('Fire <kbd>Click</kbd>')}</span><span class="hcannon">${icon('rocket', { size: 16 })} <span class="hcn">${say('Cannon <kbd>Right click</kbd>')}</span><span class="hfb">${say('Fireball <kbd>Right click</kbd>')}</span><i><u></u></i></span><span class="hsiren">${icon('siren', { size: 16 })} ${say('Siren <kbd>H</kbd>')}</span></div>
-    <div class="hmatch"><p><span class="hus"></span><b class="ha">0</b><i>–</i><b class="hb">0</b><span class="hthem"></span></p><small></small></div>
     <div class="hmeter"><s></s><u></u></div>
     <div class="hacts"></div>
     <div class="hbanner"></div>
@@ -97,12 +97,6 @@ export function createHud({ best, onRealm }) {
     court(on) { el.classList.toggle('court', on); if (!on) { this.meter(null); this.actions([]); } },
     seated(on) { el.classList.toggle('seated', on); if (!on) this.actions([]); },
     actions(list) { put('acts', list.map(([k, t]) => `<span><kbd>${k}</kbd> ${t}</span>`).join(''), (v) => { $('.hacts').innerHTML = v; }); },
-    match({ us, them, a, b, note }) {
-      put('us', us, (v) => { $('.hus').innerHTML = v; }); put('them', them, (v) => { $('.hthem').innerHTML = v; });
-      put('ma', a, (v) => { $('.ha').textContent = v; again($('.ha'), 'pump'); });
-      put('mb', b, (v) => { $('.hb').textContent = v ?? ''; $('.hmatch').classList.toggle('solo', v == null); again($('.hb'), 'pump'); });
-      put('mnote', note, (v) => { $('.hmatch small').textContent = v; });
-    },
     meter(m) { // m: { x, y, k: how full, from, to: the good part }, or null
       put('meter', !!m, (v) => $('.hmeter').classList.toggle('on', v));
       if (!m) return;

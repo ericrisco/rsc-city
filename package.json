@@ -1,13 +1,13 @@
 {
   "name": "rsc-city",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "Whoever has scored the most on the court wears a golden crown, wherever they go. You too, if you play and you are first. Thanks to @Sermodi."
+      "Basketball has two games now: arcade, with dunks from the clouds and three in a row to catch fire, and pro, with a clock, dribble moves and tired legs."
     ],
     "es": [
-      "Quien ha metido más canastas en la cancha lleva una corona dorada, vaya donde vaya. Tú también, si juegas y vas primero. Gracias a @Sermodi."
+      "El baloncesto tiene ahora dos juegos: recreativa, con mates desde las nubes y tres seguidas para arder, y profesional, con reloj, regates y piernas que se cansan."
     ]
   },
   "type": "module",

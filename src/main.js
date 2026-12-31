@@ -571,7 +571,7 @@ function buildCity(n, m) {
   if (city) { retire(city.group); scene.remove(city.group); }
   city = createCity(n, m);
   scene.add(city.group);
-  if (hq) { retire(hq.group); hq.court.dispose?.(); scene.remove(hq.group); disposeLabels(hq.group); hq = null; }
+  if (hq) { retire(hq.group); hq.court.dispose(); scene.remove(hq.group); disposeLabels(hq.group); hq = null; }
 }
 
 // CSS2DRenderer does not remove from the DOM the labels of objects taken out of the scene
@@ -583,7 +583,7 @@ let signTags = [];
 const areaTags = {}; // café and court signs
 function buildHQ(projects) {
   const before = hq;
-  if (hq) { retire(hq.group); if (hq.staff) { retire(hq.staff); hq.staff.parent?.remove(hq.staff); } scene.remove(hq.group); disposeLabels(hq.group); }
+  if (hq) { retire(hq.group); hq.court.dispose(); if (hq.staff) { retire(hq.staff); hq.staff.parent?.remove(hq.staff); } scene.remove(hq.group); disposeLabels(hq.group); }
   for (const e of zones.values()) { if (e.basement) { scene.remove(e.basement.group); retire(e.basement.group); e.basement.dispose(); } }
   zones.clear();
   hq = createHQ(projects, city);

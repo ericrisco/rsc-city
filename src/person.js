@@ -189,9 +189,9 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
   model.scale.setScalar(K);
   model.position.y = -meta.floor * K;
   body.add(model);
-  for (const m of rig.meshes) {
-    m.material = Array.isArray(m.material) ? m.material.map((x) => tintedMaterial(L.model, x, L.tint)) : tintedMaterial(L.model, m.material, L.tint);
-  }
+  const plain = rig.meshes.map((m) => m.material);
+  const dye = (color) => rig.meshes.forEach((m, i) => { m.material = Array.isArray(plain[i]) ? plain[i].map((x) => tintedMaterial(L.model, x, color)) : tintedMaterial(L.model, plain[i], color); });
+  dye(L.tint);
   const B = rig.bones;
   const bones = rig.allBones;
   const bind = bones.map((b) => ({ q: b.quaternion.clone(), p: b.position.clone() }));
@@ -423,6 +423,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
     moveYaw: null, // where it walks (world yaw) when that is not where it looks: it goes sideways or backwards
     aiming: false, // with a long weapon: at the shoulder (true) or across the chest
     aimPitch: 0, // and how far up it points (radians)
+    airPose: null, // (aim, weight, T): the legs in the air, instead of the ones of any jump
     hands: null, // { R, L }: points of the world where each hand goes (null: that hand does as it likes)
     // on a skateboard: { L, R: where each ankle goes (world), low: how far the hips go down, lean, twist: how the back bends
     // and turns, look: where the head turns, arms(aim, T) }. Whoever sets it also places and tilts `root`
@@ -510,6 +511,8 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
       return d;
     },
     revive() { dead = false; baseKey = ''; },
+    // the shirt of a team, or null for its own
+    wear(color) { dye(color ?? L.tint); },
     // the crown of whoever leads the ranking of the court
     setCrown(on) {
       crownAt.clear();
@@ -708,7 +711,7 @@ export function createPerson(id, provider, { small = false, shirt: shirtColor = 
         if (typeW > 0.001) A.typing?.(aim, typeW, T);
         else if (sitW > 0.001 && handW < 0.5) A.sitIdle?.(aim, sitW * (1 - handW), T);
         if (rideW > 0.001) A.ride?.(aim, rideW, T);
-        if (airW > 0.001) A.air?.(aim, airW, T);
+        if (airW > 0.001) (this.airPose || A.air)?.(aim, airW, T);
         if (bagW > 0.001 && !over) A.bag?.(aim, bagW, T);
         // feet with IK (they hang from the root): at the end of the bent shin
         const fw = Math.max(sitW, rideW, airW);
