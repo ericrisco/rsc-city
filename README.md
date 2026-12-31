@@ -323,7 +323,7 @@ Want to make one? The contract is in [src/themes/README.md](src/themes/README.md
 <td width="50%"><img alt="A stolen patrol goes down the avenue with its lights on." src="docs/assets/game-car.webp" /></td>
 </tr>
 <tr>
-<td width="50%"><img alt="A match on the court of the HQ: your team in blue against three agents in orange." src="docs/assets/game-court.webp" /></td>
+<td width="50%"><img alt="The arcade match: you fly over the rim with the ball on fire, and the stands behind." src="docs/assets/game-court.webp" /></td>
 <td width="50%"><img alt="You and three of your agents raise your cups at a table of the café." src="docs/assets/game-cafe.webp" /></td>
 </tr>
 <tr>
@@ -338,9 +338,12 @@ Want to make one? The contract is in [src/themes/README.md](src/themes/README.md
 
 Press `G` and you appear at the door. Walk in, go round the zones and, next to an agent, `Enter` opens its chat.
 
-- **Play basketball against your agents.** Step on the court and press `F`. The agents who are resting come and play, in two teams,
-  first to 15. Hold the click and let go in the green to shoot; from behind the line it is worth three. Run to the rim and it is a dunk.
-  Pass, steal and block. Win and the next match is harder.
+- **Play basketball against your agents.** Step on the court, press `F` and choose. The agents who are resting come and play, in two
+  teams, and the stands fill up. Hold the click and let go in the green to shoot. Win and the next match is harder.
+  - **Arcade.** With turbo you take off from far away and dunk from above the rim. Three baskets in a row and you catch fire. Shoving
+    is allowed. First to 21.
+  - **Pro.** A camera like on television, four quarters of a minute and 24 seconds to shoot. `Q` does a crossover, a spin, a step back or a
+    hesitation, depending on where you push. Your legs get tired, and after each shot you read your timing and the defence.
 - **Skate in front of the HQ.** Walk up to the skatepark and press `F`. Hold `Space` and let go to jump; load it on a ramp to go
   higher. In the air, `J` turns the board, `K` grabs it and the arrows choose the trick and spin you. `L` next to a rail or a lip grinds it.
   `W` and `S` one after the other hold a manual, which links one jump with the next. `R` starts a two-minute run with seven goals. The
@@ -423,8 +426,11 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 | :--- | :--- | :--- |
 | Click or `Space` | With the ball, hold and let go to shoot | |
 | Click · `Space` | Without the ball, steal · jump to block | |
+| `Shift` + click | Arcade: with the ball, take off for a dunk; without it, shove | |
+| `Q` | Pro: dribble move, where you push | |
 | `E` | Pass, or ask for the ball (right click too) | Drink |
 | `Shift` | Run. Next to the rim, dunk | |
+| `T` | Change game | |
 | `R` · `B` | | Toast · take them to the court |
 | `Enter` | | Talk to the agent |
 | `F` or `Esc` | Leave the match | Stand up |

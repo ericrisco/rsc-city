@@ -5,6 +5,21 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.32.0 (2026-12-31)
+
+Two basketball games instead of one. You choose when you step on the court, and `T` changes game.
+
+**New**
+
+- Arcade: with turbo you take off from far away and dunk from above the rim, with somersaults and slow motion. Three baskets in a row and you catch fire, and a dunk on fire breaks the glass. Shoving is allowed, and a pass to a mate near the rim ends in a dunk. First to 21.
+- Pro: a camera like on television, four quarters of a minute, 24 seconds to shoot and extra time. `Q` does a crossover, a spin, a step back or a hesitation. Your legs get tired, and a panel reads each shot.
+- In both, stands full of people, boards of light, shirts for each team and the numbers of the match at the end.
+
+**Changed**
+
+- Your record before this version counts as the pro one.
+- During a match only one message from your agents shows, small and away from the rim you attack.
+
 ## v0.31.0 (2026-12-31)
 
 A crown for whoever leads the court. Thanks to @Sermodi.

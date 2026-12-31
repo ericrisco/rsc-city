@@ -323,7 +323,7 @@ espacial y en la rejilla de neón, donde siempre es de noche.
 <td width="50%"><img alt="Una patrulla robada baja por la avenida con las luces encendidas." src="docs/assets/game-car.webp" /></td>
 </tr>
 <tr>
-<td width="50%"><img alt="Un partido en la cancha de la sede: tu equipo, de azul, contra tres agentes de naranja." src="docs/assets/game-court.webp" /></td>
+<td width="50%"><img alt="El partido en modo recreativa: vuelas por encima del aro con el balón en llamas y la grada detrás." src="docs/assets/game-court.webp" /></td>
 <td width="50%"><img alt="Tú y tres de tus agentes levantáis la taza en una mesa del café." src="docs/assets/game-cafe.webp" /></td>
 </tr>
 <tr>
@@ -338,9 +338,12 @@ espacial y en la rejilla de neón, donde siempre es de noche.
 
 Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a un agente, `Intro` abre su chat.
 
-- **Juega al baloncesto contra tus agentes.** Entra en la cancha y pulsa `F`. Los que están descansando vienen a jugar, en dos equipos,
-  a 15 puntos. Para tirar, mantén el clic y suelta en el verde; desde detrás de la línea vale tres. Si corres hasta el aro, es un mate.
-  Pasa, roba y tapona. Si ganas, el siguiente partido es más difícil.
+- **Juega al baloncesto contra tus agentes.** Entra en la cancha, pulsa `F` y elige. Los que están descansando vienen a jugar, en dos
+  equipos, y la grada se llena. Para tirar, mantén el clic y suelta en el verde. Si ganas, el siguiente partido es más difícil.
+  - **Recreativa.** Con turbo despegas desde lejos y machacas desde encima del aro. Con tres canastas seguidas, ardes. Se puede empujar.
+    Gana quien llega a 21.
+  - **Profesional.** Cámara de televisión, cuatro cuartos de un minuto y 24 segundos para tirar. `Q` hace un cambio de mano, un giro, un paso
+    atrás o un amago, según hacia dónde pulses. Las piernas se cansan, y tras cada tiro lees tu precisión y la defensa.
 - **Patina delante de la sede.** Acércate al skatepark y pulsa `F`. Mantén `Espacio` y suelta para saltar; cárgalo en una rampa para subir
   más. En el aire, `J` gira la tabla, `K` la agarra, y las flechas eligen el truco y te hacen girar. `L` junto a una barandilla o un borde
   te engancha a ellos. `W` y `S` seguidas hacen un manual, que une un salto con el siguiente. `R` empieza una partida de dos minutos con
@@ -423,8 +426,11 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 | :--- | :--- | :--- |
 | Clic o `Espacio` | Con el balón, mantén y suelta para tirar | |
 | Clic · `Espacio` | Sin el balón, robar · saltar para taponar | |
+| `Mayús` + clic | Recreativa: con el balón, despegar para un mate; sin él, empujar | |
+| `Q` | Profesional: regate, hacia donde pulses | |
 | `E` | Pasar, o pedir el balón (también clic derecho) | Beber |
 | `Mayús` | Correr. Junto al aro, mate | |
+| `T` | Cambiar de juego | |
 | `R` · `B` | | Brindar · llevártelos a la cancha |
 | `Intro` | | Hablar con el agente |
 | `F` o `Esc` | Dejar el partido | Levantarte |

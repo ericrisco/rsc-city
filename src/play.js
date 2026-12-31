@@ -1222,7 +1222,7 @@ export function createPlay({ scene, renderPass, labels, backdrop, orthoCamera, g
   function update(real, t) {
     if (!active) return;
     { const c = hqNow()?.court; if (c) c.paused = paused || isBlocked(); }
-    if (paused || isBlocked()) { if (keys.size || held.fire || held.mg || held.cannon || aimHeld) letGo(); document.body.classList.remove('aiming'); sound.engine(0, 0, 1, false); sound.skid(0); skate.quiet(); fly.quiet(); return; }
+    if (paused || isBlocked()) { if (keys.size || held.fire || held.mg || held.cannon || aimHeld) letGo(); document.body.classList.remove('aiming'); sound.engine(0, 0, 1, false); sound.skid(0); sound.crowd(0); skate.quiet(); fly.quiet(); return; }
     agents.update(real);
     if (paused) return;
     let dt = real;

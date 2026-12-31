@@ -52,6 +52,10 @@ export function createSound() {
   const perfect = () => { blip(880, 880, 0.08, 'sine', 0.16); blip(1320, 1320, 0.16, 'sine', 0.16, null, 0.07); };
   const cheer = (v = 1) => { for (const [f, q, d] of [[900, 1.2, 0], [1500, 1.6, 0.05], [2300, 2, 0.1]]) noise(1.3, 0.13 * v, f, { to: f * 1.25, q, delay: d }); };
   const whistle = () => { for (const d of [0, 0.05, 0.1, 0.15, 0.2]) blip(2350, 2280, 0.07, 'square', 0.05, null, d); };
+  // the match: a buzzer, glass that breaks, something that catches fire, and the people of the stands
+  const buzzer = () => { blip(196, 194, 0.9, 'sawtooth', 0.16); blip(147, 146, 0.9, 'square', 0.1); };
+  const glass = () => { noise(0.5, 0.5, 6800, { to: 3200, q: 1.2 }); for (let i = 0; i < 9; i++) blip(2200 + Math.random() * 3800, 1800, 0.18 + Math.random() * 0.2, 'sine', 0.07, null, Math.random() * 0.5); };
+  const ignite = () => { noise(0.9, 0.5, 300, { to: 2600, type: 'lowpass' }); noise(1.3, 0.3, 900, { to: 160, type: 'lowpass', delay: 0.35 }); blip(70, 160, 0.6, 'sine', 0.4); };
   const clink = () => { blip(2600, 2560, 0.35, 'sine', 0.14); blip(3900, 3860, 0.25, 'sine', 0.08, null, 0.015); };
   const horn = () => { blip(392, 392, 0.35, 'square', 0.14); blip(494, 494, 0.35, 'square', 0.1); };
 
@@ -61,6 +65,7 @@ export function createSound() {
   engF.type = 'lowpass'; engF.frequency.value = 400; engG.gain.value = 0;
   engA.connect(engF); engB.connect(engF); engF.connect(engG); engG.connect(master);
   const loop = (freq, q, type = 'bandpass') => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = hiss; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start(); return { f, g }; };
+  const stands = loop(620, 0.6), high = loop(1500, 1.4);
   const tyre = loop(1150, 7), wheels = loop(420, 0.7), steel = loop(3100, 5), blades = loop(260, 1.2, 'lowpass');
   const chop = hum('square'), chopG = ctx.createGain();
   chop.frequency.value = 11; chopG.gain.value = 0; chop.connect(chopG); chopG.connect(blades.g.gain);
@@ -79,6 +84,7 @@ export function createSound() {
   // the skateboard: wheels on the concrete, and metal on a rail
   const roll = (v, rough = false) => { glide(wheels.g.gain, v * (rough ? 0.42 : 0.2), 0.05); glide(wheels.f.frequency, (rough ? 240 : 380) + v * 520); };
   const scrape = (v) => glide(steel.g.gain, v * 0.12, 0.03);
+  const crowd = (v) => { glide(stands.g.gain, v * 0.09, 0.25); glide(high.g.gain, Math.max(0, v - 0.45) * 0.1, 0.2); glide(stands.f.frequency, 480 + v * 420, 0.3); };
   const skid = (v) => glide(tyre.g.gain, Math.min(0.13, v * 0.13), 0.05);
   // power: 0-1 · push: how fast it goes
   const HOVER = { heli: { hiss: 0.26, beat: 0.24, hz: 11, air: 260, song: 0.012, note: 74 }, tilt: { hiss: 0.17, beat: 0.1, hz: 26, air: 620, song: 0.03, note: 168 }, ship: { hiss: 0.2, beat: 0, hz: 6, air: 340, song: 0.05, note: 58 }, dragon: { hiss: 0.16, beat: 0, hz: 6, air: 380, song: 0, note: 60 } };
@@ -91,9 +97,9 @@ export function createSound() {
   function rotor(at) { const v = at ? far(at) : 0; glide(blades.g.gain, v * 0.3, 0.15); glide(chopG.gain, v * 0.28, 0.15); }
 
   return {
-    ctx, master, blip, noise, shot, boom, launch, click, reload, draw, whoosh, thud, crash, whizz, pickup, horn, bounce, swish, rim, perfect, cheer, whistle, clink, engine, skid, roll, scrape, rotor, hover,
+    ctx, master, blip, noise, shot, boom, launch, click, reload, draw, whoosh, thud, crash, whizz, pickup, horn, bounce, swish, rim, perfect, cheer, whistle, buzzer, glass, ignite, crowd, clink, engine, skid, roll, scrape, rotor, hover,
     listen(p) { ear = p; },
-    quiet() { engine(0, 0, 1, false); skid(0); roll(0); scrape(0); rotor(null); hover(null); },
+    quiet() { engine(0, 0, 1, false); skid(0); roll(0); scrape(0); crowd(0); rotor(null); hover(null); },
     mute() { const m = master.gain.value > 0; master.gain.value = m ? 0 : 0.5; localStorage.setItem('rsc-mute', m ? '1' : '0'); return m; },
   };
 }
